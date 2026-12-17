@@ -31,3 +31,24 @@ test('statLine: 한국어 이름, 정수 값, 상한 대비 %', () => {
   a.career.stats.speed = 150.6;
   expect(statLine(a, 'speed', 600)).toEqual({ label: '속도', value: 151, pct: 25.1 });
 });
+
+test('trainPreview: 실제 훈련 증가량·실패 확률과 같음', async () => {
+  const { trainPreview } = await import('./format');
+  const { train, failChance } = await import('../core/training');
+  const { trainingBonus } = await import('../core/coaching');
+  const s = newGame(3);
+  const a = makeAthlete(s, { grade: 5, genome: baseGenome(), origin: 'gacha' });
+  a.career.length = 10; a.career.condition = 3; a.career.hp = 40;
+  s.athletes.push(a);
+  const pv = trainPreview(s, a, 'guts');
+  expect(pv.fail).toBe(Math.round(failChance(a) * 100));
+  for (let seed = 1; seed < 50; seed++) {
+    const t = structuredClone(s); t.rng.s = seed;
+    const b = t.athletes[0];
+    const o = train(t, b, 'guts', trainingBonus(t, b, 'guts'));
+    if (o.failed) continue;
+    expect(pv.gain).toBe(Math.round(o.gains.guts!));
+    expect(pv.sub).toBe(Math.round(o.gains.speed!));
+    return;
+  }
+});

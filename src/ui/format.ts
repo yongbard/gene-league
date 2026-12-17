@@ -3,7 +3,10 @@ import { CHARACTERS } from '../data/characters';
 import { LOCI, PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import type { AptLetter, Genome, Phenotype } from '../core/genome';
 import { GRADE_NAMES, type Grade } from '../core/grades';
-import type { Athlete, Stat } from '../core/state';
+import type { Athlete, GameState, Stat } from '../core/state';
+import { statCap } from '../core/career';
+import { trainingBonus } from '../core/coaching';
+import { breakLevelOf, failChance, SUB_STAT, trainMult } from '../core/training';
 
 export const STAT_NAMES: Record<Stat, string> = { speed: '속도', stamina: '지구력', power: '힘', guts: '근성', wits: '판단' };
 export const SPECIES_NAMES = { heavy: '고중력', wing: '저중력', ocean: '해양', mix: '혼혈', plain: '기본' } as const;
@@ -60,3 +63,13 @@ export function geneRows(g: Genome): GeneRow[] {
 }
 
 export const focusName = (f: string): string => (STAT_NAMES as Record<string, string>)[f] ?? APT_NAMES[f] ?? ({ recovery: '회복', events: '사건' } as Record<string, string>)[f] ?? f;
+
+export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: number; sub: number; fail: number } {
+  const m = trainMult(a, trainingBonus(s, a, stat));
+  const cap = statCap(a, breakLevelOf(s, a));
+  return {
+    gain: Math.round(Math.min(10 * m, cap - a.career.stats[stat])),
+    sub: Math.round(Math.min(3 * m, cap - a.career.stats[SUB_STAT[stat]])),
+    fail: Math.round(failChance(a) * 100),
+  };
+}

@@ -5,7 +5,8 @@
 
 ## 현재 상태
 
-- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 62개 통과(main, 화면 없음, 원격 레포 없음). 계획 2(연구소와 턴) 구현: 시즌 24턴·훈련·코치·기술·경기(숫자 간단판)·라이벌·사건·은퇴 규칙과 폰 메뉴 화면 11개, 시험 126개(브랜치 plan2-lab-turns). 12-17 균형 조정(훈련 x3, 라이벌 60%, 턴 자금 100, 탄생 천장 20 ~ 80)과 리그 5단계·승강(1위 승격·6위 강등)·컵 대회·선수별 대회 목표(계획 2b docs/plans/2026-12-17-plan2b-leagues.md) 넣음. 합성 비용 600(12-17). 자동 플레이 30시즌 우승 89, 탄생 시즌 4 ~ 15번, 기원 천장 25시즌, 28시즌에 1부. main 에 합침.. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함. 비교 시험판에서 도트 다듬는 중.
+- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 62개 통과(main, 화면 없음, 원격 레포 없음). 계획 2(연구소와 턴) 구현: 시즌 24턴·훈련·코치·기술·경기(숫자 간단판)·라이벌·사건·은퇴 규칙과 폰 메뉴 화면 11개, 시험 126개(브랜치 plan2-lab-turns). 12-17 균형 조정(훈련 x3, 라이벌 60%, 턴 자금 100, 탄생 천장 20 ~ 80)과 리그 5단계·승강(1위 승격·6위 강등)·컵 대회·선수별 대회 목표(계획 2b docs/plans/2026-12-17-plan2b-leagues.md) 넣음. 합성 비용 600(12-17). 자동 플레이 30시즌 우승 89, 탄생 시즌 4 ~ 15번, 기원 천장 25시즌, 28시즌에 1부. main 에 합침. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함.
+- 2026-12-17 계획 3(경기 시뮬레이션과 3D 중계, docs/plans/2026-12-17-plan3-race.md) 구현, 브랜치 plan3-race. 경기는 0.1초 단위 시뮬레이션(능력은 출전 평균 대비, 작전 4개·막판 스퍼트·선두 다툼·혼잡·막힘·기술·특성·성격). 사용자 결정: 능력 10% 가 너무 유리하지 않게(6명 중 우승 약 35%), 작전·성격 맞춤과 상대 작전 읽기가 이기게, 경기마다 작전을 고름(◎○△), 출전 선수 미리보기. 3D 화면(Babylon.js, 경기 볼 때만 받음): 달리기·수영·비행 코스, LPC 선수 그림, 중계 카메라, 컷인(고유 기술은 띠와 느린 화면), 사진 판정, 실황, 응원 줄, 우승 연출, 결과, 다시 보기. 자동 플레이 30시즌 우승 56, 15시즌에 1부. 시험 184개.
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -49,13 +50,16 @@ gene_league_261216/
 │   ├── training.ts          훈련·휴식·체력·컨디션·부상
 │   ├── coaching.ts          코치 칸 3, 코치 효과, 친밀도·코치 사건
 │   ├── skills.ts            기술 배우기, 힌트, 부모 기술 힌트
-│   ├── race.ts              경기 결과 간단판(숫자 순위), 상금 (계획 3 에서 시뮬레이션으로)
-│   ├── rivals.ts            라이벌 연구소 5곳과 에이스 (리그 능력 합 범위), 컵 손님
+│   ├── race.ts              경기 출전 정보(작전·성격·특성·기술·모습), 맞춤 점수, 세기 추정(score), 상금
+│   ├── sim.ts               경기 시뮬레이션(0.1초 단위, 재생 기록), 보정값 BALANCE
+│   ├── rivals.ts            라이벌 연구소 5곳과 에이스 (리그 능력 합 범위, 기술), 컵 손님(시즌·경기마다 정해짐), 출전 미리보기
 │   ├── turn.ts              턴 진행, 선택지 사건, 리그 점수, 시즌 끝(목표·은퇴·승강), 대회 목표 고르기
 │   └── testGenomes.ts       시험용 유전체
-├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만), skills.ts (기술 20 + 고유), races.ts (리그 5단계 일정), events.ts (사건 8)
+├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만), skills.ts (기술 20 + 고유), raceEffects.ts (기술·특성·성격 경기 효과, 성격·거리와 작전 맞춤), races.ts (리그 5단계 일정), events.ts (사건 8)
+├── src/race/            경기 화면: viewer.ts (덮개·재생·컷인·결과), scene.ts (Babylon.js 코스 3종·선수 판·시점), director.ts (중계 카메라), commentary.ts (실황), playback.ts (보간·빠르기), sprites.ts (LPC 부품 겹치기·다시 칠하기)
+├── src/assets/lpc/      경기 선수 그림 33장(2줄만), meta.json (공식 팔레트·원래 팔레트), credits.json (출처, 만든 사람 화면은 계획 4)
 ├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more
-├── src/tools/           sim.test.ts (SIM=1 자동 플레이), shot.mjs (폰 크기 스크린숏, logs/shots/)
+├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦
@@ -82,6 +86,15 @@ npm run dev          개발 서버
 npm run build && npx vite preview    빌드 확인 (주소 뒤 ?demo=1 이면 시험용 상태, 저장 안 함)
 SIM=1 npx vitest run src/tools/sim.test.ts    30시즌 자동 플레이 → logs/sim-{날짜}.txt
 node src/tools/shot.mjs lab turn synth    preview 가 떠 있을 때 폰 크기 스크린숏
+TUNE='[{"b":{"speedExp":0.07}}]' npx vitest run src/tools/tune.test.ts    경기 보정 지표 → logs/tune.txt
+```
+
+경기 화면 확인: preview 주소 뒤 ?demo=1#watch (달리기·수영·비행 경기를 바로 재생)
+
+경기 선수 그림 다시 묶기 (conda env pixelgen, Pillow):
+
+```
+PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/lpc_pack.py
 ```
 
 그림 비교 시험판:

@@ -4,6 +4,7 @@ import { LOCI, PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import type { AptLetter, Genome, Phenotype } from '../core/genome';
 import { GRADE_NAMES, type Grade } from '../core/grades';
 import type { Athlete, GameState, Stat } from '../core/state';
+import type { Strategy } from '../core/race';
 import { statCap } from '../core/career';
 import { BIRTH_PITY } from '../core/birth';
 import { PITY_MAX } from '../core/gacha';
@@ -83,4 +84,17 @@ export function pityText(s: GameState): { athlete: string; coach: string; birth:
     coach: `천장 ${s.pity.coach} / ${PITY_MAX}`,
     birth: `${gradeName(step.grade)} 이상 확정까지 ${step.at - s.pity.birthGauge}번`,
   };
+}
+
+// 출전 선수 미리보기 (계획 3): 내 선수와 견준 세기, 작전 분포로 본 판
+export function strengthWord(ratio: number): '훨씬 셈' | '셈' | '비슷' | '약함' {
+  return ratio >= 1.15 ? '훨씬 셈' : ratio >= 1.05 ? '셈' : ratio >= 0.95 ? '비슷' : '약함';
+}
+
+export function fieldNote(counts: Record<Strategy, number>): string {
+  const n = counts.front + counts.stalker + counts.mid + counts.closer;
+  const notes: string[] = [];
+  if (counts.front >= 3) notes.push('선두 다툼 예상');
+  if (n >= 5 && (counts.mid + counts.closer) / n >= 0.6) notes.push('혼잡 예상');
+  return notes.join(' · ');
 }

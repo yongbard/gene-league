@@ -5,6 +5,7 @@ import { makeRng } from './rng';
 import { makeAthlete, newGame, type GameState } from './state';
 import { availableRaces, endTurn, resolveEvent, setTargets, type Action } from './turn';
 import { strategyOf } from './race';
+import { rivalEntrants } from './rivals';
 import { leagueRaces } from '../data/races';
 
 function setup(n = 2): GameState {
@@ -302,4 +303,21 @@ test('없는 작전은 거절', () => {
   s.turn = 3;
   expect(endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'L0-3', strategy: 'zzz' as never } }).ok).toBe(false);
   expect(endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'L0-3', strategy: 'closer' } }).ok).toBe(true);
+});
+
+test('미리보기(rivalEntrants)는 상태를 안 바꾸고, 실제 경기 출전과 같음 (정규전·컵)', () => {
+  for (const [turn, raceId] of [[3, 'L0-3'], [12, 'C0-12']] as const) {
+    const s = setup(1);
+    s.turn = turn;
+    const race = leagueRaces(0).find((r) => r.id === raceId)!;
+    const before = JSON.stringify(s);
+    const preview = rivalEntrants(s, race);
+    expect(JSON.stringify(s)).toBe(before);
+    const me = s.athletes[0];
+    const r = endTurn(s, { [me.id]: { kind: 'race', raceId } });
+    expect(r.ok).toBe(true);
+    const order = r.ok ? r.value.races[0].order : [];
+    expect(new Set(preview.map((e) => e.id))).toEqual(new Set(order.filter((id) => id !== me.id)));
+    expect(r.ok && r.value.races[0].show.strategies[preview[0].id]).toBe(preview[0].strategy);
+  }
 });

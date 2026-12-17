@@ -4,7 +4,7 @@ import { SKILLS } from '../data/skills';
 import { randomGenome } from './genome';
 import { rollBirthGrade, type Grade } from './grades';
 import { entrantOf, score, type Entrant } from './race';
-import { rand, randInt } from './rng';
+import { makeRng, rand, randInt } from './rng';
 import { makeAthlete, STATS, type Athlete, type GameState } from './state';
 import { driftCondition } from './training';
 
@@ -82,12 +82,20 @@ export function rivalTurn(s: GameState): void {
   }
 }
 
-// 컵 대회 손님: 다른 리그마다 2명을 그 리그 범위로 즉석에서 만듦 (저장 안 함)
+// 컵 대회 손님: 다른 리그마다 2명을 그 리그 범위로 (저장 안 함). 미리보기와 실제가 같게 시즌·경기 id 로 정한 씨앗을 쓰고,
+// s 는 바꾸지 않음(얕은 복사본의 rng·nextId 만 씀)
 export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
+  let seed = 0;
+  for (const ch of `${s.season}:${race.id}`) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+  const g: GameState = { ...s, rng: makeRng(seed), nextId: 0 };
   const out: Entrant[] = [];
   for (let l = 0; l < LEAGUE_COUNT; l++) {
     if (l === s.league) continue;
-    for (let i = 0; i < 2; i++) out.push(entrantOf(s, rivalAthlete(s, l, 0.4 + 0.6 * rand(s.rng)), race, `guest${l}`));
+    for (let i = 0; i < 2; i++) {
+      const a = rivalAthlete(g, l, 0.4 + 0.6 * rand(g.rng));
+      a.id = `g${s.season}-${race.id}-${out.length}`;
+      out.push(entrantOf(g, a, race, `guest${l}`));
+    }
   }
   return out;
 }

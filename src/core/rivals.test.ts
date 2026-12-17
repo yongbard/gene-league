@@ -113,3 +113,16 @@ test('라이벌 기술: 루키 0개(에이스 2개), 2부 라이벌 2개·에이
     for (const a of [...l.athletes, l.ace]) { expect(new Set(a.career.skills).size).toBe(a.career.skills.length); for (const k of a.career.skills) expect(general.has(k)).toBe(true); }
   }
 });
+
+test('컵 손님은 시즌·경기마다 정해짐, 부르기만 해서는 상태가 안 바뀜', () => {
+  const s = newGame(4);
+  const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
+  const before = JSON.stringify(s);
+  const a = cupGuests(s, cup), b = cupGuests(s, cup);
+  expect(JSON.stringify(s)).toBe(before);
+  expect(b).toEqual(a);
+  expect(a.length).toBe(8);
+  expect(a[0].id).toBe(`g1-${cup.id}-0`);
+  s.season = 2;
+  expect(cupGuests(s, cup)[0].stats).not.toEqual(a[0].stats);
+});

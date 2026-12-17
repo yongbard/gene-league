@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { express } from '../core/genome';
 import { makeAthlete, newGame } from '../core/state';
 import { baseGenome, carrierOf } from '../core/testGenomes';
-import { aptRow, geneRows, gradeColor, gradeName, statLine } from './format';
+import { aptRow, fieldNote, geneRows, gradeColor, gradeName, statLine, strengthWord } from './format';
 
 test('gradeName 10개, gradeColor 는 모두 값이 있음', () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => gradeName(g as never))).toEqual(['일반', '고급', '희귀', '영웅', '유니크', '전설', '신화', '초월', '불멸', '기원']);
@@ -60,4 +60,16 @@ test('pityText: 뽑기 천장 글과 탄생 천장 남은 횟수', async () => {
   expect(pityText(s)).toEqual({ athlete: '천장 37 / 200', coach: '천장 0 / 200', birth: '유니크 이상 확정까지 3번' });
   s.pity.birthStep = 5; s.pity.birthGauge = 0;
   expect(pityText(s).birth).toBe('기원 이상 확정까지 80번');
+});
+
+test('strengthWord: 1.15 / 1.05 / 0.95 경계', () => {
+  expect([1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9].map(strengthWord)).toEqual(['훨씬 셈', '훨씬 셈', '셈', '셈', '비슷', '비슷', '약함']);
+});
+
+test('fieldNote: 선두 다툼, 혼잡, 둘 다, 없음', () => {
+  expect(fieldNote({ front: 3, stalker: 1, mid: 0, closer: 0 })).toBe('선두 다툼 예상');
+  expect(fieldNote({ front: 1, stalker: 1, mid: 2, closer: 2 })).toBe('혼잡 예상');
+  expect(fieldNote({ front: 3, stalker: 0, mid: 3, closer: 3 })).toBe('선두 다툼 예상 · 혼잡 예상');
+  expect(fieldNote({ front: 1, stalker: 2, mid: 1, closer: 0 })).toBe('');
+  expect(fieldNote({ front: 0, stalker: 0, mid: 2, closer: 2 })).toBe(''); // 4명은 혼잡 아님
 });

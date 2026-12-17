@@ -20,7 +20,7 @@ const isStr = (x: unknown) => typeof x === 'string';
 const allValues = (o: unknown, f: (v: unknown) => boolean) => isObj(o) && Object.values(o).every(f);
 const validGenome = (g: unknown) => isObj(g) && LOCI.every((l) => Array.isArray(g[l.id]) && (g[l.id] as unknown[]).length === 2
   && (g[l.id] as unknown[]).every((a) => isObj(a) && isStr(a.id) && typeof a.dom === 'boolean'));
-const validTarget = (t: unknown) => t === null || (isObj(t) && ['any', 'G3', 'G2'].includes(t.tier as string) && isNum(t.place) && typeof t.met === 'boolean');
+const validTarget = (t: unknown) => t === null || (isObj(t) && /^[LC]\d-\d{1,2}$/.test(String(t.raceId)) && isNum(t.place) && typeof t.met === 'boolean');
 const validCareer = (c: unknown) => isObj(c) && isObj(c.stats) && STATS.every((k) => isNum((c.stats as Record<string, unknown>)[k]))
   && ['hp', 'season', 'length', 'injured', 'skillPoints', 'wins', 'races'].every((k) => isNum(c[k])) && isInt(c.condition, 0, 4)
   && Array.isArray(c.skills) && c.skills.every(isStr) && Array.isArray(c.coaches) && c.coaches.length === 3
@@ -42,6 +42,7 @@ function valid(x: unknown): x is GameState {
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;
+  if (!isInt(x.league, 0, 4) || !allValues(x.standings, isNum)) return false;
   const lab = new Set((x.athletes as Record<string, unknown>[]).map((a) => a.id));
   if (!Array.isArray(x.pending) || !x.pending.every((e) => isObj(e) && lab.has(e.athleteId) && EVENTS.some((ev) => ev.id === e.eventId))) return false;
   if (!Array.isArray(x.rivals) || !x.rivals.every((l) => isObj(l) && isStr(l.name) && validEntries(l.athletes, true, true)

@@ -1,5 +1,6 @@
 // 선수 상세: 능력, 적성, 성격·특성, 유전자 표, 기술, 코치 칸, 은퇴 (계획 2 작업 9)
 import { SKILLS } from '../data/skills';
+import { leagueRaces } from '../data/races';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import { retire } from '../core/birth';
 import { phase, statCap } from '../core/career';
@@ -12,6 +13,8 @@ import { esc, register } from './app';
 import { aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
 
 let confirmRetire = '';
+
+const raceName = (s: GameState, id: string) => { const r = leagueRaces(s.league).find((x) => x.id === id); return r ? `${r.turn}턴 ${r.name}` : id; };
 
 register('athlete', {
   title: '선수',
@@ -29,7 +32,7 @@ register('athlete', {
       <a class="back" href="#lab">← 연구소</a>
       <h1>${esc(athleteName(a))} <span class="grade">${gradeName(a.grade)}</span></h1>
       <div class="sub">${SPECIES_NAMES[p.species]} · ${phase(a)} · ${c.season}/${c.length}시즌 · 체력 ${Math.round(c.hp)} · 우승 ${c.wins}/${c.races}${inLab ? '' : ' · 대기 명단'}</div>
-      ${c.target ? `<div class="sub">이번 시즌 목표: ${c.target.tier === 'any' ? '아무 경기' : esc(c.target.tier) + ' 이상'} ${c.target.place === 1 ? '우승' : esc(c.target.place) + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
+      ${c.target ? `<div class="sub">이번 시즌 목표: ${esc(raceName(s, c.target.raceId))} ${c.target.place === 1 ? '우승' : esc(c.target.place) + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
     </header>
     <h2>능력</h2>
     ${STATS.map((k) => { const l = statLine(a, k, cap); return `<div class="stat"><span>${l.label}</span><div class="bar"><i style="width:${Math.min(100, l.pct)}%"></i></div><b>${l.value}</b></div>`; }).join('')}

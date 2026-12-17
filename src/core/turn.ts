@@ -1,15 +1,15 @@
 // 턴 진행, 선택지 사건, 시즌 끝 (설계 6-6, 9, 계획 2 작업 7)
 import { EVENTS } from '../data/events';
-import { leagueRaces, type RaceDef } from '../data/races';
+import { LEAGUE_COUNT, leagueRaces, type RaceDef } from '../data/races';
 import { retire } from './birth';
-import { phase, statCap } from './career';
+import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
-import { entrantOf, placeCondition, prize, resolveRace, sampleChance } from './race';
+import { APT_MULT, entrantOf, placeCondition, prize, resolveRace, sampleChance, score } from './race';
 import { rand, randInt } from './rng';
-import { rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
-import { newId, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
+import { newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
+import { newId, resetStandings, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
 import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './training';
 
 export const SEASON_TURNS = 24;
@@ -23,27 +23,49 @@ export interface TurnReport {
   races: { raceId: string; order: string[]; mine: RaceMine[] }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
-  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number };
+  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
 }
-
-const total = (a: Athlete) => STATS.reduce((x, k) => x + a.career.stats[k], 0);
 
 export function availableRaces(s: GameState, a: Athlete): RaceDef[] {
   if (a.career.injured > 0 || a.career.hp < 30) return [];
   return leagueRaces(s.league).filter((r) => r.turn === s.turn);
 }
 
-const TARGETS: Record<string, [Target['tier'], number]> = { 신인: ['any', 5], 성장기: ['G3', 3], 전성기: ['G2', 1], 하락기: ['any', 3] };
+export const LEAGUE_POINTS = [10, 7, 5, 4, 3, 2, 1];
 
-function targetFor(a: Athlete): Target {
-  const [tier, place] = TARGETS[phase(a)];
-  return { tier, place, met: false };
+// 목표: 남은 경기(3턴 뒤부터) 중 종목·거리 적성이 가장 맞는 경기, 순위는 지금 세기로 본 예상 순위에서 6턴마다 한 칸 올림
+function targetFor(s: GameState, a: Athlete): Target | null {
+  const apt = express(a.genome).aptitude;
+  const fit = (r: RaceDef) => APT_MULT[apt[r.event]] * APT_MULT[apt[r.distance]];
+  const race = leagueRaces(s.league).filter((r) => r.turn >= s.turn + 3)
+    .sort((x, y) => fit(y) - fit(x) || y.turn - x.turn)[0];
+  if (!race) return null;
+  const mine = score(entrantOf(s, a, race), race);
+  const rank = 1 + rivalEntrants(s, race).filter((e) => score(e, race) > mine).length;
+  return { raceId: race.id, place: Math.max(1, rank - Math.floor((race.turn - s.turn) / 6)), met: false };
 }
 
 export function setTargets(s: GameState): void {
-  for (const a of s.athletes) a.career.target = targetFor(a);
+  for (const a of s.athletes) a.career.target = targetFor(s, a);
 }
 
+// 정규전 연구소 점수: 연구소마다 가장 잘한 2명만
+function addPoints(s: GameState, order: string[]): void {
+  const ownerOf = new Map<string, string>(s.athletes.map((a) => [a.id, 'me']));
+  for (const lab of s.rivals) for (const a of [...lab.athletes, lab.ace]) ownerOf.set(a.id, lab.id);
+  const counted: Record<string, number> = {};
+  order.forEach((id, i) => {
+    const o = ownerOf.get(id);
+    if (!o || (counted[o] = (counted[o] ?? 0) + 1) > 2) return;
+    s.standings[o] = (s.standings[o] ?? 0) + (LEAGUE_POINTS[i] ?? 0);
+  });
+}
+
+// 순위: 점수가 같으면 라이벌이 앞 (보수적으로)
+export function leagueRank(s: GameState): number {
+  const mine = s.standings.me ?? 0;
+  return 1 + Object.entries(s.standings).filter(([k, v]) => k !== 'me' && v >= mine).length;
+}
 
 function addSample(s: GameState, grade: Grade, genome = randomGenome(s.rng)): string {
   const id = newId(s, 'g');
@@ -78,7 +100,7 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
     c.skillPoints += place === 1 ? 30 : 10;
     if (place === 1) c.wins++;
     c.condition = placeCondition(c.condition, place);
-    if (c.target && place <= c.target.place) c.target.met = true;
+    if (c.target && c.target.raceId === race.id && place <= c.target.place) c.target.met = true;
     const entry: RaceMine = { athleteId: a.id, place, funds: p.funds, gems: p.gems };
     if (place === 1 && rand(s.rng) < sampleChance(race)) {
       entry.sample = addSample(s, Math.min(3, race.league + randInt(s.rng, 2)) as Grade);
@@ -102,6 +124,7 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
     ra.career.hp = Math.max(0, ra.career.hp - 30);
     ra.career.condition = placeCondition(ra.career.condition, res.order.indexOf(e.id) + 1);
   }
+  if (race.kind === 'league') addPoints(s, res.order);
   report.races.push(out);
 }
 
@@ -112,12 +135,18 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   for (const id of retired) retire(s, id);
   s.pending = s.pending.filter((p) => !retired.includes(p.athleteId));
   for (const a of s.athletes) a.career.season++;
+  // 승강: 6곳 중 1위 승격, 6위 강등 (맨 위·맨 아래 리그는 그대로)
+  const rank = leagueRank(s), from = s.league;
+  if (rank === 1) s.league = Math.min(LEAGUE_COUNT - 1, s.league + 1);
+  if (rank === s.rivals.length + 1) s.league = Math.max(0, s.league - 1);
   s.season++;
   s.turn = 1;
-  rivalSeasonEnd(s);
+  if (s.league !== from) s.rivals = newRivals(s);
+  else rivalSeasonEnd(s);
+  s.standings = resetStandings(s);
   s.gems += 300;
   setTargets(s);
-  return { retired, targets, gems: 300 };
+  return { retired, targets, gems: 300, league: { rank, from, to: s.league } };
 }
 
 export function endTurn(s: GameState, actions: Record<string, Action>): Result<TurnReport> {
@@ -125,7 +154,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   if (bad) return { ok: false, reason: bad };
 
   const report: TurnReport = { trained: [], races: [], hints: [], events: [] };
-  for (const a of s.athletes) if (!a.career.target) a.career.target = targetFor(a);
+  for (const a of s.athletes) if (!a.career.target) a.career.target = targetFor(s, a);
   const wasInjured = new Set(s.athletes.filter((a) => a.career.injured > 0).map((a) => a.id));
   const racers = new Map<string, Athlete[]>();
 

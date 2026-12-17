@@ -121,3 +121,15 @@ test('붙여 넣은 저장의 이상한 값(글자 끼워 넣기·범위 밖) �
     expect(importSave(exportSave(x))).toBeNull();
   }
 });
+
+test('옛 목표 모양(tier), 리그 범위 밖, 점수표 없음 → null', () => {
+  const s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  expect(importSave(exportSave(s))).not.toBeNull();
+  const bad: ((x: any) => void)[] = [
+    (x) => { x.athletes[0].career.target = { tier: 'any', place: 5, met: false }; },
+    (x) => { x.league = 5; },
+    (x) => { delete x.standings; },
+  ];
+  for (const f of bad) { const x = structuredClone(s); f(x); expect(importSave(exportSave(x))).toBeNull(); }
+});

@@ -3,7 +3,7 @@ import { EVENTS } from '../data/events';
 import { randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame, type GameState } from './state';
-import { availableRaces, endTurn, resolveEvent, type Action } from './turn';
+import { availableRaces, endTurn, resolveEvent, setTargets, type Action } from './turn';
 
 function setup(n = 2): GameState {
   const s = newGame(1);
@@ -116,18 +116,18 @@ test('목표 못 하면 다음 시즌 슬럼프, 하면 슬럼프 없음', () =>
   const s = setup(2);
   s.turn = 24;
   const [a, b] = s.athletes;
-  a.career.target = { tier: 'G2', place: 1, met: false };
-  b.career.target = { tier: 'any', place: 5, met: true };
+  a.career.target = { raceId: 'L0-21', place: 1, met: false };
+  b.career.target = { raceId: 'L0-21', place: 5, met: true };
   endTurn(s, allRest(s));
   expect(a.career.slump).toBe(true);
   expect(b.career.slump).toBe(false);
   expect(a.career.target).toMatchObject({ met: false }); // 새 시즌 목표
 });
 
-test('목표가 없으면 턴을 넘길 때 단계에 맞는 목표가 생김', () => {
+test('목표가 없으면 턴을 넘길 때 남은 경기 중 하나가 목표가 됨', () => {
   const s = setup(1);
   endTurn(s, allRest(s));
-  expect(s.athletes[0].career.target).toEqual({ tier: 'any', place: 5, met: false });
+  expect(s.athletes[0].career.target).toMatchObject({ raceId: expect.stringMatching(/^[LC]0-/), met: false });
 });
 
 test('사건은 턴마다 선수별 약 15%', () => {
@@ -160,4 +160,85 @@ test('사건이 남은 연구소 선수를 돌파 재료로 써도 사건이 지
   s.pending.push({ athleteId: m.id, eventId: EVENTS[0].id });
   expect(lowBreak(s, a.id, m.id).ok).toBe(true);
   expect(s.pending).toEqual([]);
+});
+
+const POINTS = [10, 7, 5, 4, 3, 2, 1];
+
+test('정규전: 연구소 점수는 순위 점수, 연구소마다 가장 잘한 2명만', () => {
+  const s = setup(3);
+  s.turn = 3;
+  const acts = Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'race', raceId: 'L0-3' } as Action]));
+  const r = endTurn(s, acts);
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  const order = r.value.races[0].order;
+  const owner = (id: string) => (s.athletes.some((a) => a.id === id) ? 'me' : s.rivals.find((l) => [...l.athletes, l.ace].some((a) => a.id === id))!.id);
+  const want: Record<string, number> = {};
+  const count: Record<string, number> = {};
+  order.forEach((id, i) => { const o = owner(id); count[o] = (count[o] ?? 0) + 1; if (count[o] <= 2) want[o] = (want[o] ?? 0) + (POINTS[i] ?? 0); });
+  for (const [o, v] of Object.entries(want)) expect(s.standings[o]).toBe(v);
+});
+
+test('컵 대회는 연구소 점수 없음', () => {
+  const s = setup(1);
+  s.turn = 12;
+  endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'C0-12' } });
+  expect(Object.values(s.standings).every((v) => v === 0)).toBe(true);
+});
+
+function endSeason(s: GameState, me: number, others: number) {
+  s.turn = 24;
+  for (const k of Object.keys(s.standings)) s.standings[k] = k === 'me' ? me : others;
+  return endTurn(s, allRest(s));
+}
+
+test('시즌 끝: 1위 승격(라이벌이 새 리그 범위로), 6위 강등, 점수 0 으로', async () => {
+  const { LEAGUE_BANDS } = await import('./rivals');
+  const s = setup(1);
+  s.league = 1;
+  const r = endSeason(s, 100, 10);
+  expect(r.ok && r.value.seasonEnd!.league).toEqual({ rank: 1, from: 1, to: 2 });
+  expect(s.league).toBe(2);
+  const tot = (a: { career: { stats: Record<string, number> } }) => Object.values(a.career.stats).reduce((x, y) => x + y, 0);
+  for (const a of s.rivals.flatMap((l) => l.athletes)) expect(tot(a)).toBeGreaterThanOrEqual(LEAGUE_BANDS[2][0] - 1);
+  expect(Object.values(s.standings).every((v) => v === 0)).toBe(true);
+  endSeason(s, 0, 10);
+  expect(s.league).toBe(1);
+});
+
+test('챔피언스 1위는 그대로, 루키 6위는 그대로, 가운데는 잔류', () => {
+  const s = setup(1);
+  s.league = 4; endSeason(s, 100, 10); expect(s.league).toBe(4);
+  s.league = 0; endSeason(s, 0, 10); expect(s.league).toBe(0);
+  s.league = 2;
+  s.turn = 24;
+  const labs = Object.keys(s.standings).filter((k) => k !== 'me');
+  labs.forEach((k, i) => { s.standings[k] = i * 10; });
+  s.standings.me = 25;
+  endTurn(s, allRest(s));
+  expect(s.league).toBe(2);
+});
+
+test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5), 남은 경기가 없으면 null', () => {
+  const s = setup(1);
+  const a = s.athletes[0];
+  for (const id of ['apt_run', 'apt_swim', 'apt_fly', 'apt_hurdle', 'apt_short', 'apt_mile', 'apt_middle', 'apt_long']) a.genome[id] = [{ id: 'v0', dom: false }, { id: 'v0', dom: false }];
+  a.genome.apt_swim = [{ id: 'v4', dom: false }, { id: 'v4', dom: false }];
+  a.genome.apt_mile = [{ id: 'v4', dom: false }, { id: 'v4', dom: false }];
+  a.genome.fin = [{ id: 'noFin', dom: false }, { id: 'noFin', dom: false }];
+  setTargets(s);
+  expect(a.career.target).toMatchObject({ raceId: 'L0-5', met: false });
+  expect(a.career.target!.place).toBeGreaterThanOrEqual(1);
+  s.turn = 23;
+  setTargets(s);
+  expect(a.career.target).toBeNull();
+});
+
+test('목표 경기에서 순위 안에 들면 met', () => {
+  const s = setup(1);
+  const a = s.athletes[0];
+  s.turn = 3;
+  a.career.target = { raceId: 'L0-3', place: 99, met: false };
+  endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-3' } });
+  expect(a.career.target.met).toBe(true);
 });

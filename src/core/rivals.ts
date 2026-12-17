@@ -1,69 +1,91 @@
-// 라이벌 연구소 5곳 (설계 5, 9 라이벌 도전전, 계획 2 시작값). 라이벌 선수는 고유 캐릭터가 아님
-import type { RaceDef } from '../data/races';
-import { statCap } from './career';
+// 라이벌 연구소 5곳 (설계 10-3, 계획 2b). 라이벌 세기는 리그 능력 합 범위에 묶임, 훈련 계산은 안 함
+import { LEAGUE_COUNT, type RaceDef } from '../data/races';
 import { randomGenome } from './genome';
 import { rollBirthGrade, type Grade } from './grades';
 import { entrantOf, score, type Entrant } from './race';
-import { randInt } from './rng';
+import { rand, randInt } from './rng';
 import { makeAthlete, STATS, type Athlete, type GameState } from './state';
-import { driftCondition, rest, train } from './training';
+import { driftCondition } from './training';
 
 export interface RivalLab { id: string; name: string; tier: 1 | 2 | 3 | 4 | 5; athletes: Athlete[]; ace: Athlete & { aceName: string } }
 
+// 리그마다 라이벌 능력 합 범위 [아래, 위]. 에이스는 위 x 1.1
+export const LEAGUE_BANDS: readonly [number, number][] = [[600, 1300], [1200, 2000], [1800, 2800], [2600, 3600], [3400, 4600]];
 const LAB_NAMES = ['새벽 연구소', '청동 유전 연구소', '심해 생명 연구소', '궤도 스포츠 과학원', '오로라 유전체 재단'];
 const ACE_NAMES = ['카이로', '마레나', '보르크', '시엘라', '타르곤', '이브릭', '노아렌', '헬리오', '루멘', '베가', '오르카', '제피르'];
 const ACE_GRADE: Grade[] = [2, 3, 3, 4, 5];
 
-// 시즌 중간쯤의 선수처럼 미리 키워 둠 (단계가 높을수록 더)
-function rivalAthlete(s: GameState, grade: Grade, tier: number, fresh: boolean): Athlete {
+const total = (a: Athlete) => STATS.reduce((x, k) => x + a.career.stats[k], 0);
+
+// 능력 합을 target 으로 맞춤 (능력마다 ±15% 흔들어 모양을 다르게)
+function setTotal(s: GameState, a: Athlete, target: number): void {
+  const w = STATS.map(() => 0.85 + 0.3 * rand(s.rng));
+  const sum = w.reduce((x, y) => x + y, 0);
+  STATS.forEach((k, i) => { a.career.stats[k] = (target * w[i]) / sum; });
+}
+
+function rivalAthlete(s: GameState, league: number, pos: number, grade: Grade = Math.min(3, rollBirthGrade(s.rng, 0, 0)) as Grade): Athlete {
   const a = makeAthlete(s, { grade, genome: randomGenome(s.rng), origin: 'birth' });
-  a.career.season = fresh ? 1 : 1 + randInt(s.rng, a.career.length);
-  const share = Math.min(0.6, 0.15 + 0.12 * (a.career.season - 1) + 0.03 * tier); // 12-17 사용자 조정: 최대 90% → 60%
-  for (const k of STATS) a.career.stats[k] = statCap(a, 0) * share;
+  a.career.season = 1 + randInt(s.rng, a.career.length);
+  const [lo, hi] = LEAGUE_BANDS[league];
+  setTotal(s, a, lo + (hi - lo) * Math.min(1, pos));
   return a;
 }
 
-const normalGrade = (s: GameState): Grade => Math.min(3, rollBirthGrade(s.rng, 0, 0)) as Grade;
-
-function makeAce(s: GameState, tier: number, fresh: boolean): RivalLab['ace'] {
-  return Object.assign(rivalAthlete(s, ACE_GRADE[tier - 1], tier, fresh), { aceName: ACE_NAMES[randInt(s.rng, ACE_NAMES.length)] });
+function makeAce(s: GameState, league: number, tier: number): RivalLab['ace'] {
+  const a = rivalAthlete(s, league, 1, ACE_GRADE[tier - 1]);
+  setTotal(s, a, LEAGUE_BANDS[league][1] * 1.1);
+  return Object.assign(a, { aceName: ACE_NAMES[randInt(s.rng, ACE_NAMES.length)] });
 }
+
+// 시즌 초 자리: 범위의 0 ~ 70% (연구소 단계가 높을수록 조금 위)
+const startPos = (s: GameState, tier: number) => 0.7 * rand(s.rng) + 0.05 * (tier - 1);
 
 export function newRivals(s: GameState): RivalLab[] {
   return LAB_NAMES.map((name, i) => {
     const tier = (i + 1) as RivalLab['tier'];
-    return { id: `lab${tier}`, name, tier, athletes: Array.from({ length: 4 }, () => rivalAthlete(s, normalGrade(s), tier, false)), ace: makeAce(s, tier, false) };
+    return { id: `lab${tier}`, name, tier, athletes: Array.from({ length: 4 }, () => rivalAthlete(s, s.league, startPos(s, tier))), ace: makeAce(s, s.league, tier) };
   });
 }
 
-// 체력이 낮으면 쉬고, 아니면 능력을 돌아가며 훈련 (단계가 높을수록 코치 보너스 큼)
+// 라이벌은 체력·컨디션만 계산하고, 능력 합은 턴마다 범위의 1% 씩 범위 위까지 오름 (에이스는 그대로)
 export function rivalTurn(s: GameState): void {
+  const [lo, hi] = LEAGUE_BANDS[s.league];
   for (const lab of s.rivals) {
-    [...lab.athletes, lab.ace].forEach((a, i) => {
-      const wasInjured = a.career.injured > 0; // 이번 턴에 다친 선수는 2턴 그대로 (내 선수와 같게)
-      if (a.career.hp < 40 || wasInjured) rest(s, a, 0);
-      else train(s, a, STATS[(s.turn + i) % STATS.length], 0.1 * lab.tier);
+    for (const a of [...lab.athletes, lab.ace]) {
+      a.career.hp = Math.min(100, a.career.hp + 50); // 휴식처럼 컨디션을 올리지는 않음 (올리면 최고로 쏠림)
       driftCondition(s, a);
-      if (wasInjured) a.career.injured--;
-    });
+      if (a === lab.ace) continue;
+      const t = total(a);
+      if (t < hi) { const k = Math.min(hi, t + 0.01 * (hi - lo)) / t; for (const st of STATS) a.career.stats[st] *= k; }
+    }
   }
 }
 
-const total = (a: Athlete) => STATS.reduce((x, k) => x + a.career.stats[k], 0);
+// 컵 대회 손님: 다른 리그마다 2명을 그 리그 범위로 즉석에서 만듦 (저장 안 함)
+export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
+  const out: Entrant[] = [];
+  for (let l = 0; l < LEAGUE_COUNT; l++) {
+    if (l === s.league) continue;
+    for (let i = 0; i < 2; i++) out.push(entrantOf(s, rivalAthlete(s, l, 0.4 + 0.6 * rand(s.rng)), race, `guest${l}`));
+  }
+  return out;
+}
 
 export function rivalEntrants(s: GameState, race: RaceDef): Entrant[] {
-  return s.rivals.flatMap((lab) => {
+  const own = s.rivals.flatMap((lab) => {
     const ok = (a: Athlete) => a.career.hp >= 30 && a.career.injured === 0;
     const best = lab.athletes.filter(ok).map((a) => entrantOf(s, a, race, lab.id)).sort((x, y) => score(y, race) - score(x, race));
     if (race.rivalChallenge && ok(lab.ace)) return [entrantOf(s, lab.ace, race, lab.id), ...best.slice(0, 1)];
     return best.slice(0, 2);
   });
+  return race.kind === 'cup' ? [...own, ...cupGuests(s, race)] : own;
 }
 
 export function rivalSeasonEnd(s: GameState): void {
   for (const lab of s.rivals) {
-    lab.athletes = lab.athletes.map((a) => (a.career.season >= a.career.length ? rivalAthlete(s, normalGrade(s), lab.tier, true) : (a.career.season++, a)));
-    if (lab.ace.career.season >= lab.ace.career.length) lab.ace = makeAce(s, lab.tier, true);
+    lab.athletes = lab.athletes.map((a) => (a.career.season >= a.career.length ? rivalAthlete(s, s.league, 0.5 * rand(s.rng)) : (a.career.season++, a)));
+    if (lab.ace.career.season >= lab.ace.career.length) lab.ace = makeAce(s, s.league, lab.tier);
     else lab.ace.career.season++;
   }
 }

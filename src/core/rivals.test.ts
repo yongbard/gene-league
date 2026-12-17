@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { leagueRaces } from '../data/races';
-import { rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
+import { cupGuests, LEAGUE_BANDS, newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newGame, STATS } from './state';
 
 const total = (st: Record<string, number>) => STATS.reduce((x, k) => x + st[k], 0);
@@ -16,14 +16,6 @@ test('newGame 에 라이벌 5곳, 곳마다 4명 + 에이스, 고유 캐릭터 �
     for (const a of l.athletes) expect(a.grade).toBeLessThanOrEqual(3);
   }
   expect(s.rivals.map((l) => l.ace.grade)).toEqual([2, 3, 3, 4, 5]);
-});
-
-test('rivalTurn 한 번이면 라이벌 선수 능력 합이 오름', () => {
-  const s = newGame(2);
-  const before = s.rivals.flatMap((l) => l.athletes).reduce((x, a) => x + total(a.career.stats), 0);
-  rivalTurn(s);
-  const after = s.rivals.flatMap((l) => l.athletes).reduce((x, a) => x + total(a.career.stats), 0);
-  expect(after).toBeGreaterThan(before);
 });
 
 test('rivalEntrants: 곳마다 최대 2명, 도전전에는 에이스', () => {
@@ -55,16 +47,49 @@ test('라이벌 컨디션이 최고로만 쏠리지 않음 (2시즌 뒤 평균 3
   expect(all.reduce((x, a) => x + a.career.condition, 0) / all.length).toBeLessThan(3);
 });
 
-test('이번 턴에 다친 라이벌은 부상 2턴이 그대로', () => {
-  const s = newGame(6);
-  const a = s.rivals[0].athletes[0];
-  // 체력 40 이면 훈련하고 실패 확률 15%
-  for (let seed = 1; seed < 300; seed++) { s.rng.s = seed; a.career.hp = 40; a.career.injured = 0; rivalTurn(s); if (a.career.injured) break; }
-  expect(a.career.injured).toBe(2);
+
+test('라이벌 능력 합은 그 리그 범위 안 (루키, 1부)', () => {
+  for (const league of [0, 3]) {
+    const s = newGame(10 + league);
+    s.league = league;
+    s.rivals = newRivals(s);
+    const [lo, hi] = LEAGUE_BANDS[league];
+    for (const a of s.rivals.flatMap((l) => l.athletes)) {
+      expect(total(a.career.stats)).toBeGreaterThanOrEqual(lo - 1);
+      expect(total(a.career.stats)).toBeLessThanOrEqual(hi + 1);
+    }
+    for (const l of s.rivals) expect(total(l.ace.career.stats)).toBeCloseTo(hi * 1.1, -1);
+  }
 });
 
-test('라이벌 시작 능력은 상한의 60% 를 넘지 않음', async () => {
-  const { statCap } = await import('./career');
-  const s = newGame(8);
-  for (const a of s.rivals.flatMap((l) => [...l.athletes, l.ace])) expect(a.career.stats.speed).toBeLessThanOrEqual(statCap(a, 0) * 0.6 + 1e-6);
+test('rivalTurn: 범위 위 아래면 턴마다 범위의 1% 오르고, 위를 넘지 않음', () => {
+  const s = newGame(12);
+  const [lo, hi] = LEAGUE_BANDS[0];
+  const a = s.rivals[0].athletes[0];
+  const before = total(a.career.stats);
+  rivalTurn(s);
+  expect(total(a.career.stats) - before).toBeCloseTo(Math.min(0.01 * (hi - lo), hi - before), 5);
+  for (let i = 0; i < 200; i++) rivalTurn(s);
+  for (const x of s.rivals.flatMap((l) => l.athletes)) expect(total(x.career.stats)).toBeLessThanOrEqual(hi + 1e-6);
+});
+
+test('cupGuests: 다른 리그 4개에서 2명씩, 각 리그 범위 안', () => {
+  const s = newGame(13);
+  const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
+  const g = cupGuests(s, cup);
+  expect(g.length).toBe(8);
+  for (let l = 1; l < 5; l++) {
+    const mine = g.filter((e) => e.owner === `guest${l}`);
+    expect(mine.length).toBe(2);
+    for (const e of mine) {
+      expect(total(e.stats)).toBeGreaterThanOrEqual(LEAGUE_BANDS[l][0] - 1);
+      expect(total(e.stats)).toBeLessThanOrEqual(LEAGUE_BANDS[l][1] + 1);
+    }
+  }
+});
+
+test('rivalEntrants: 컵 대회에는 손님 8명도 나옴', () => {
+  const s = newGame(14);
+  const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
+  expect(rivalEntrants(s, cup).filter((e) => e.owner.startsWith('guest')).length).toBe(8);
 });

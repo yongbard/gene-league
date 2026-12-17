@@ -35,7 +35,8 @@ function grant(s: GameState, kind: 'char' | 'coach', d: Def): { result: 'new' | 
 export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]> {
   const pool: readonly Def[] = b.kind === 'athlete' ? CHARACTERS : COACHES;
   const pickup = pool.find((d) => d.id === b.pickupId);
-  if (!pickup || pickup.grade > GACHA_MAX) return { ok: false, reason: '픽업 대상이 이 뽑기에 없음' };
+  // 픽업은 유니크 ~ 신화만: 낮은 등급이면 10번째 칸 천장이 '희귀 이상 확정'을 깰 수 있음
+  if (!pickup || pickup.grade < UNIQUE_MIN || pickup.grade > GACHA_MAX) return { ok: false, reason: '픽업 대상이 이 뽑기에 없음' };
   if (s.gems < count * PULL_COST) return { ok: false, reason: '재화 부족' };
   // 최악의 경우(모두 새 선수)를 기준으로 자리를 미리 확인
   if (b.kind === 'athlete' && freeSeats(s) < count) return { ok: false, reason: '연구소와 대기 명단 자리 부족' };

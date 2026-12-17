@@ -79,3 +79,15 @@ test('randomGenome 은 돌연변이 전용을 안 내고, 모든 자리를 채�
     for (const pair of Object.values(g)) for (const a of pair) expect(mut.has(a.id)).toBe(false);
   }
 });
+
+test('randomGenome 종족: 늘 1 ~ 2개, 혼혈은 약 10%', () => {
+  const r = makeRng(12);
+  let mix = 0;
+  for (let i = 0; i < 20000; i++) {
+    const p = express(randomGenome(r));
+    const n = Number(p.race.muscle) + Number(p.race.wing) + Number(p.race.fin);
+    expect(n === 1 || n === 2).toBe(true);
+    if (n === 2) mix++;
+  }
+  expect(Math.abs(mix / 20000 - 0.1)).toBeLessThan(0.015);
+});

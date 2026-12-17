@@ -53,3 +53,19 @@ test('exportSave → importSave 왕복, 아무 글이나 넣으면 null', () => 
   expect(importSave('hello')).toBeNull();
   expect(importSave('')).toBeNull();
 });
+
+test('범위 밖 천장 단계, 객체 아닌 선수, 자리가 빠진 유전체 → null (나중에 멈추지 않게)', () => {
+  const st = memStore();
+  const s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  st.data[SAVE_KEY] = JSON.stringify({ ...s, pity: { ...s.pity, birthStep: 6 } });
+  expect(load(st)).toBeNull();
+  st.data[SAVE_KEY] = JSON.stringify({ ...s, athletes: [42] });
+  expect(load(st)).toBeNull();
+  const broken = structuredClone(s);
+  delete (broken.athletes[0].genome as Record<string, unknown>).wing;
+  st.data[SAVE_KEY] = JSON.stringify(broken);
+  expect(load(st)).toBeNull();
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  expect(load(st)).toEqual(s);
+});

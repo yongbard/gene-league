@@ -33,7 +33,8 @@ export function randomGenome(r: Rng): Genome {
   for (const l of LOCI) g[l.id] = [pickAllele(r, l), pickAllele(r, l)];
   const races = ['muscle', 'wing', 'fin'];
   const species = pick(r, [['heavy', 3], ['wing', 3], ['ocean', 3], ['mix', 1]] as const);
-  const shown = species === 'mix' ? races.filter((_, i) => i !== randInt(r, 3)) : [races[['heavy', 'wing', 'ocean'].indexOf(species)]];
+  const skip = randInt(r, 3); // 혼혈: 셋 중 하나만 뺌 (filter 안에서 뽑으면 자리마다 새로 뽑혀 개수가 흔들림)
+  const shown = species === 'mix' ? races.filter((_, i) => i !== skip) : [races[['heavy', 'wing', 'ocean'].indexOf(species)]];
   for (const id of races) {
     const l = LOCUS.get(id)!;
     const present = toAllele(l.pool.find((a) => a.dom)!), absent = toAllele(l.pool.find((a) => !a.dom)!);

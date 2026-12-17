@@ -100,3 +100,21 @@ test('상점: 코인 부족 거절, 초월 이상은 팔지 않음, 사면 결�
   expect(buy(s, 'char', 'serin').ok).toBe(false); // 다 돌파한 것을 사면 코인만 날림
   expect(s).toEqual(before);
 });
+
+test('픽업은 유니크 이상만 (낮은 등급 코치 픽업 거절)', () => {
+  const s = newGame(9);
+  expect(pull(s, { kind: 'coach', pickupId: 'c01' }, 10).ok).toBe(false);
+});
+
+test('10연차 도중 천장: 게이지 190 이면 10번째, 195 면 5번째가 픽업, 이어서 계속 셈', () => {
+  const s = newGame(10); s.gems = 1e9;
+  s.pity.athlete = 190;
+  let r = pull(s, ATH, 10);
+  expect(r.ok && r.value.map((x) => x.pity)).toEqual([false, false, false, false, false, false, false, false, false, true]);
+  expect(r.ok && r.value[9].id).toBe('serin');
+  expect(s.pity.athlete).toBe(0);
+  s.athletes = []; s.waiting = []; s.pity.athlete = 195;
+  r = pull(s, ATH, 10);
+  expect(r.ok && r.value.findIndex((x) => x.pity)).toBe(4);
+  expect(s.pity.athlete).toBe(5);
+});

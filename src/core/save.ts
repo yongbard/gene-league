@@ -1,4 +1,6 @@
 // 저장·불러오기·내보내기 (설계 13: 기기 안 저장 + 백업)
+import { LOCI } from '../data/loci';
+import { BIRTH_PITY } from './birth';
 import type { GameState } from './state';
 
 export const SAVE_KEY = 'geneLeague.save.v1';
@@ -9,13 +11,21 @@ export interface Store { getItem(k: string): string | null; setItem(k: string, v
 const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
+// 불러온 저장(특히 붙여 넣은 글)은 믿을 수 없음: 나중에 합성·표시에서 멈추지 않게 구조까지 확인
+const validGenome = (g: unknown) => isObj(g) && LOCI.every((l) => Array.isArray(g[l.id]) && (g[l.id] as unknown[]).length === 2
+  && (g[l.id] as unknown[]).every((a) => isObj(a) && typeof a.id === 'string' && typeof a.dom === 'boolean'));
+const validEntries = (xs: unknown, needGenome: boolean) => Array.isArray(xs)
+  && xs.every((e) => isObj(e) && typeof e.id === 'string' && isNum(e.grade) && (!needGenome || validGenome(e.genome)));
+
 function valid(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false;
   if (!isObj(x.rng) || !isNum(x.rng.s)) return false;
   if (!['gems', 'funds', 'coins', 'nextId'].every((k) => isNum(x[k]))) return false;
-  if (!['athletes', 'waiting', 'genes', 'retiredCoaches'].every((k) => Array.isArray(x[k]))) return false;
+  if (!['athletes', 'waiting', 'genes'].every((k) => validEntries(x[k], true)) || !validEntries(x.retiredCoaches, false)) return false;
   if (!isObj(x.charBreak) || !isObj(x.coachBreak) || !isObj(x.pity)) return false;
-  return ['athlete', 'coach', 'birthStep', 'birthGauge'].every((k) => isNum((x.pity as Record<string, unknown>)[k]));
+  const p = x.pity as Record<string, unknown>;
+  if (!Number.isInteger(p.birthStep) || (p.birthStep as number) < 0 || (p.birthStep as number) >= BIRTH_PITY.length) return false;
+  return ['athlete', 'coach', 'birthGauge'].every((k) => isNum(p[k]));
 }
 
 function parse(text: string): GameState | null {

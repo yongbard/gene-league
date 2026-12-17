@@ -1,0 +1,55 @@
+import { expect, test } from 'vitest';
+import { pull } from './gacha';
+import { rand } from './rng';
+import { BROKEN_KEY, SAVE_KEY, exportSave, importSave, load, save, type Store } from './save';
+import { newGame } from './state';
+
+function memStore(): Store & { data: Record<string, string> } {
+  const data: Record<string, string> = {};
+  return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+}
+
+test('저장 → 불러오기 하면 같은 상태, 같은 다음 난수', () => {
+  const st = memStore(), s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  expect(save(st, s)).toBe(true);
+  const l = load(st)!;
+  expect(l).toEqual(s);
+  expect(rand(l.rng)).toBe(rand(s.rng));
+});
+
+test('저장이 없으면 null', () => {
+  expect(load(memStore())).toBeNull();
+});
+
+test('깨진 JSON → null, 원문은 BROKEN_KEY 에', () => {
+  const st = memStore();
+  st.data[SAVE_KEY] = '{not json';
+  expect(load(st)).toBeNull();
+  expect(st.data[BROKEN_KEY]).toBe('{not json');
+});
+
+test('version 2 나 필드가 빠진 저장 → null', () => {
+  const st = memStore();
+  st.data[SAVE_KEY] = JSON.stringify({ ...newGame(1), version: 2 });
+  expect(load(st)).toBeNull();
+  const { genes: _, ...noGenes } = newGame(1);
+  st.data[SAVE_KEY] = JSON.stringify(noGenes);
+  expect(load(st)).toBeNull();
+  st.data[SAVE_KEY] = JSON.stringify({ ...newGame(1), rng: { s: 'x' } });
+  expect(load(st)).toBeNull();
+});
+
+test('저장소가 예외를 던져도 멈추지 않음', () => {
+  const bad: Store = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('quota'); } };
+  expect(save(bad, newGame(1))).toBe(false);
+  expect(load(bad)).toBeNull();
+});
+
+test('exportSave → importSave 왕복, 아무 글이나 넣으면 null', () => {
+  const s = newGame(3);
+  pull(s, { kind: 'coach', pickupId: 'c30' }, 10);
+  expect(importSave(exportSave(s))).toEqual(s);
+  expect(importSave('hello')).toBeNull();
+  expect(importSave('')).toBeNull();
+});

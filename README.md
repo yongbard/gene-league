@@ -5,7 +5,7 @@
 
 ## 현재 상태
 
-- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔, 계획 1(규칙 엔진) docs/plans/2026-12-17-plan1-core-rules.md 검토 대기.. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함. 비교 시험판에서 도트 다듬는 중.
+- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 58개 통과(브랜치 plan1-core-rules, 화면 없음). 다음은 계획 2(연구소와 턴).. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함. 비교 시험판에서 도트 다듬는 중.
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -33,6 +33,19 @@
 gene_league_261216/
 ├── README.md
 ├── HISTORY.md
+├── package.json, tsconfig.json, vite.config.ts   Vite 8 + TypeScript + Vitest (root 는 src)
+├── src/index.html, src/main.ts   게임 페이지 (아직 빈 화면)
+├── src/core/            규칙 엔진 (화면 없음, 파일마다 .test.ts 시험)
+│   ├── rng.ts               시드 난수 (상태와 함께 저장)
+│   ├── grades.ts            등급 10단계, 탄생·뽑기 확률, 부모 보정
+│   ├── genome.ts            유전체, 드러나는 모습(express), 유전(inherit), 예상 확률(predict)
+│   ├── state.ts             GameState, 새 게임, 연구소 칸·대기 명단
+│   ├── breakthrough.ts      중복 → 돌파 → 코인, 일반 ~ 영웅 돌파
+│   ├── birth.ts             합성(탄생), 탄생 천장, 은퇴, 유전자로 바꾸기
+│   ├── gacha.ts             선수·코치 뽑기(10연차 확정, 픽업, 천장), 코인 상점
+│   ├── save.ts              저장·불러오기·내보내기
+│   └── testGenomes.ts       시험용 유전체
+├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦
@@ -48,6 +61,17 @@ gene_league_261216/
 ```
 
 ## 실행
+
+게임 (Node.js):
+
+```
+npm install
+npm test             시험
+npm run typecheck
+npm run dev          개발 서버
+```
+
+그림 비교 시험판:
 
 ```
 PYTHONUTF8=1 C:\Users\USER\anaconda3\python.exe src/spike_look/build.py

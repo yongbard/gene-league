@@ -1,6 +1,6 @@
 // 유전체와 드러나는 모습 (설계 6-5)
 import { LOCI, TRAIT_NONE, type AlleleDef, type LocusDef } from '../data/loci';
-import { pick, randInt, type Rng } from './rng';
+import { pick, rand, randInt, type Rng } from './rng';
 
 export interface Allele { id: string; dom: boolean }
 export type Genome = Record<string, [Allele, Allele]>;
@@ -85,4 +85,50 @@ export function express(g: Genome): Phenotype {
     personality: shown('personality'),
     traits, carried, aptitude, potential,
   };
+}
+
+export const MUTATION_RATE = 0.005;
+
+function passOn(r: Rng, l: LocusDef, pair: [Allele, Allele], mutationRate: number): Allele {
+  if (rand(r) < mutationRate) return toAllele(pick(r, l.pool.map((a) => [a, a.weight] as const)));
+  return pair[randInt(r, 2)];
+}
+
+export function inherit(r: Rng, mom: Genome, dad: Genome, mutationRate = MUTATION_RATE): Genome {
+  const g: Genome = {};
+  for (const l of LOCI) g[l.id] = [passOn(r, l, mom[l.id], mutationRate), passOn(r, l, dad[l.id], mutationRate)];
+  return g;
+}
+
+export interface Prediction {
+  traits: Record<string, { shown: number; carried: number }>;
+  personality: Record<string, number>;
+  species: Record<Species, number>;
+}
+
+// 자리마다 엄마 2개 x 아빠 2개 = 4가지 경우를 센다 (돌연변이 빼고)
+const combos = (m: [Allele, Allele], d: [Allele, Allele]): [Allele, Allele][] => [[m[0], d[0]], [m[0], d[1]], [m[1], d[0]], [m[1], d[1]]];
+
+export function predict(mom: Genome, dad: Genome): Prediction {
+  const traits: Prediction['traits'] = {};
+  const personality: Record<string, number> = {};
+  for (const l of LOCI) {
+    for (const pair of combos(mom[l.id], dad[l.id])) {
+      const s = shownId(l, pair);
+      if (l.kind === 'personality') personality[s] = (personality[s] ?? 0) + 0.25;
+      if (l.kind !== 'trait') continue;
+      const hit = (id: string, k: 'shown' | 'carried') => { (traits[id] ??= { shown: 0, carried: 0 })[k] += 0.25; };
+      if (s !== TRAIT_NONE) hit(s, 'shown');
+      const other = pair[0].id === s ? pair[1].id : pair[0].id;
+      if (other !== s && other !== TRAIT_NONE) hit(other, 'carried');
+    }
+  }
+  // 종족 3자리는 서로 독립: 4 x 4 x 4 = 64 경우
+  const species: Record<Species, number> = { heavy: 0, wing: 0, ocean: 0, mix: 0, plain: 0 };
+  const shownBy = (id: string) => combos(mom[id], dad[id]).map((p) => shownId(LOCUS.get(id)!, p) === id);
+  for (const m of shownBy('muscle')) for (const w of shownBy('wing')) for (const f of shownBy('fin')) {
+    const n = Number(m) + Number(w) + Number(f);
+    species[n > 1 ? 'mix' : m ? 'heavy' : w ? 'wing' : f ? 'ocean' : 'plain'] += 1 / 64;
+  }
+  return { traits, personality, species };
 }

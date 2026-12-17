@@ -14,3 +14,17 @@ export function baseGenome(): Genome {
   }
   return g;
 }
+
+// trait1 자리에 열성 특성 하나만 지닌 보인자
+export function carrierOf(traitId: string): Genome {
+  const g = baseGenome();
+  const l = LOCI.find((x) => x.kind === 'trait' && x.pool.some((p) => p.id === traitId))!;
+  g[l.id] = [{ id: traitId, dom: false }, { id: TRAIT_NONE, dom: true }];
+  return g;
+}
+
+export function wingHomo(): Genome {
+  const g = baseGenome();
+  g.wing = [{ id: 'wing', dom: true }, { id: 'wing', dom: true }];
+  return g;
+}

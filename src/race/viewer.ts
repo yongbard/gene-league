@@ -1,0 +1,183 @@
+// 경기 화면 (설계 10-1): 재생 기록을 3D 로. 중계 카메라, 컷인, 느린 화면, 사진 판정, 실황, 팀 응원 줄, 우승·결과
+// 앱 화면(#app)을 다시 그려도 지워지지 않게 body 에 덮개로 붙이고, 닫을 때 엔진을 버림
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { SKILLS } from '../data/skills';
+import type { TurnReport } from '../core/turn';
+import { esc } from '../ui/app';
+import { APT_NAMES, gradeColor, gradeName } from '../ui/format';
+import { commentary } from './commentary';
+import { makeDirector, zoom } from './director';
+import { laneWidth, playRate, positionsAt, TRACK_UNITS } from './playback';
+import { buildCourse, makeRunner, makeScene, VIEWS, type RunnerMesh } from './scene';
+import { runnerSheet } from './sprites';
+
+type RaceItem = TurnReport['races'][number];
+const SLOW = 0.3;
+const CUT_SECONDS = 1.4, UNIQUE_SLOW = 1.3, PHOTO_HOLD = 1.2;
+
+const skillName = (id: string) => SKILLS.find((k) => k.id === id)?.name ?? id;
+
+function overlay(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = 'race-view';
+  el.innerHTML = `<canvas></canvas>
+    <div class="rv-top"><b class="rv-name"></b><button class="rv-skip" type="button">건너뛰기</button></div>
+    <div class="rv-hud"></div><div class="rv-shot" hidden></div>
+    <div class="rv-cut"><canvas width="128" height="128"></canvas><div><strong></strong><span></span></div></div>
+    <div class="rv-team"></div><div class="rv-say"></div>
+    <div class="rv-banner" hidden></div><div class="rv-result" hidden></div>`;
+  document.body.append(el);
+  return el;
+}
+
+// 차례로 재생. 덮개를 닫으면 끝남. WebGL 을 못 만들면 바로 끝남(턴 결과는 이미 화면에 있음)
+export async function watch(races: RaceItem[], nameOf: (id: string) => string): Promise<void> {
+  if (!races.length) return;
+  const el = overlay();
+  const canvas = el.querySelector('canvas')!;
+  let engine: Engine;
+  try {
+    engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
+  } catch {
+    el.remove();
+    return;
+  }
+  const onResize = () => engine.resize();
+  addEventListener('resize', onResize);
+  try {
+    for (let i = 0; i < races.length; i++) await playOne(engine, el, races[i], nameOf, i === races.length - 1);
+  } finally {
+    removeEventListener('resize', onResize);
+    engine.stopRenderLoop();
+    engine.dispose();
+    el.remove();
+  }
+}
+
+async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: (id: string) => string, last: boolean): Promise<void> {
+  const { show } = race, rp = show.replay;
+  const n = rp.ids.length, L = rp.length, W = TRACK_UNITS / L;
+  const label = (id: string) => race.labels[id] || nameOf(id);
+  const runnerOf = (i: number) => show.runners.find((r) => r.id === rp.ids[i])!;
+  const mine = rp.ids.map((id) => race.labels[id] === '');
+  const laneW = laneWidth(n), cz = (n - 1) * laneW / 2;
+
+  const { scene, cam } = makeScene(engine, show.event);
+  const flow = buildCourse(scene, show.event, n, laneW);
+  const sheets = await Promise.all(rp.ids.map((_, i) => runnerSheet(runnerOf(i).look, 1)));
+  const meshes: RunnerMesh[] = sheets.map((sh, i) => makeRunner(scene, sh, i * laneW, show.event, { mine: mine[i], wing: runnerOf(i).look.wing, seed: i }));
+
+  const $ = <T extends HTMLElement>(c: string) => el.querySelector<T>(c)!;
+  const hud = $('.rv-hud'), shotEl = $('.rv-shot'), say = $('.rv-say'), team = $('.rv-team'), banner = $('.rv-banner'), result = $('.rv-result');
+  const cut = $('.rv-cut'), skip = $<HTMLButtonElement>('.rv-skip');
+  $('.rv-name').textContent = race.name;
+  banner.hidden = true; result.hidden = true; skip.hidden = false; cut.classList.remove('on', 'unique');
+  hud.innerHTML = rp.ids.map((_, i) => `<i style="background:${gradeColor(runnerOf(i).grade)}" class="${mine[i] ? 'me' : ''}"></i>`).join('');
+  const dots = [...hud.children] as HTMLElement[];
+
+  const lines = commentary(rp, (i) => label(rp.ids[i]), mine, skillName);
+  const rate = playRate(rp, show.distance);
+  const winner = rp.finish.indexOf(Math.min(...rp.finish)), winT = rp.finish[winner];
+  const endT = Math.max(...rp.finish) + 1;
+  // 컷인: 내 선수의 능동 기술 + 누구든 고유 기술, 하나씩
+  const cutQueue = rp.skills.filter((k) => mine[k.i] || k.skillId.startsWith('u:'));
+  const director = makeDirector();
+  let simT = 0, realT = 0, slowUntil = 0, holdUntil = 0, photoDone = !rp.photo, shown = '', snap = true;
+  let focus: { i: number; name: string; until: number } | null = null, nextCut = 0, done = false, ending = false;
+  const camPos = new Vector3(), camTgt = new Vector3(), curTgt = new Vector3();
+
+  const showCut = (k: { i: number; skillId: string }) => {
+    const r = runnerOf(k.i), unique = k.skillId.startsWith('u:');
+    focus = { i: k.i, name: label(rp.ids[k.i]), until: realT + CUT_SECONDS };
+    if (unique) slowUntil = realT + UNIQUE_SLOW;
+    cut.style.setProperty('--grade', gradeColor(r.grade));
+    cut.classList.toggle('unique', unique);
+    cut.querySelector('strong')!.textContent = skillName(k.skillId);
+    cut.querySelector('span')!.textContent = `${label(rp.ids[k.i])} · ${gradeName(r.grade)}`;
+    const pic = cut.querySelector('canvas')!, px = pic.getContext('2d')!;
+    px.clearRect(0, 0, 128, 128);
+    void runnerSheet(r.look, 0).then((sh) => { px.imageSmoothingEnabled = false; px.drawImage(sh, 0, 0, 64, 64, 0, 0, 128, 128); });
+    cut.classList.add('on');
+  };
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (done) return;
+      done = true;
+      engine.stopRenderLoop();
+      skip.hidden = true; cut.classList.remove('on'); shotEl.hidden = true; banner.hidden = true;
+      const order = race.order;
+      const rows = order.slice(0, 5).map((id, i) => [i + 1, id] as const);
+      for (const m of [...race.mine].sort((a, b) => a.place - b.place)) if (m.place > 5) rows.push([m.place, m.athleteId]);
+      const prize = (id: string) => race.mine.find((m) => m.athleteId === id);
+      result.innerHTML = `<h2>${esc(race.name)} 결과</h2><table>${rows.map(([p, id]) => {
+        const m = prize(id);
+        return `<tr class="${m ? 'me' : ''}"><td>${p}등</td><td>${esc(label(id))}<small>${APT_NAMES[show.strategies[id]] ?? ''}</small></td>
+          <td>${m ? [m.funds ? `자금 +${m.funds}` : '', m.gems ? `재화 +${m.gems}` : '', m.sample ? '표본!' : ''].filter(Boolean).join(' · ') : ''}</td></tr>`;
+      }).join('')}</table><button class="primary rv-next" type="button">${last ? '닫기' : '다음 경기'}</button>`;
+      result.hidden = false;
+      result.querySelector<HTMLButtonElement>('.rv-next')!.onclick = () => { scene.dispose(); resolve(); };
+    };
+    skip.onclick = finish;
+
+    engine.runRenderLoop(() => {
+      if (done) return;
+      const rdt = Math.min(0.05, engine.getDeltaTime() / 1000); // 탭이 숨겨졌다 돌아와도 한 번에 건너뛰지 않게
+      realT += rdt;
+      const xs = positionsAt(rp, simT).map((x) => x * W);
+      const sorted = [...xs].sort((a, b) => b - a);
+      // 결승 접전: 사진 판정 경기에서 선두가 결승 4 단위 전, 1·2등 0.6 단위 안
+      const photoNear = rp.photo && sorted[0] > TRACK_UNITS - 4 && sorted[0] - sorted[1] < 0.6 && simT < winT + 0.3;
+      const slow = realT < slowUntil || photoNear;
+      if (realT >= holdUntil) simT += rdt * rate * (slow ? SLOW : 1);
+      if (!photoDone && simT >= winT) { photoDone = true; holdUntil = realT + PHOTO_HOLD; banner.textContent = '사진 판정…'; banner.className = 'rv-banner'; banner.hidden = false; }
+      if (simT >= winT && realT >= holdUntil && banner.dataset.won !== race.raceId) {
+        banner.dataset.won = race.raceId;
+        banner.textContent = mine[winner] ? `우승! ${label(rp.ids[winner])}` : `${label(rp.ids[winner])} 우승`;
+        banner.className = `rv-banner${mine[winner] ? ' win' : ''}`;
+        banner.hidden = false;
+      }
+
+      while (nextCut < cutQueue.length && cutQueue[nextCut].t <= simT && !focus) {
+        const k = cutQueue[nextCut++];
+        if (simT - k.t < 2 * rate) showCut(k); // 너무 밀린 컷인은 건너뜀
+      }
+      if (focus && realT >= focus.until) { focus = null; cut.classList.remove('on'); }
+
+      flow(realT);
+      xs.forEach((x, i) => meshes[i].setPos(x, i * laneW, realT, Math.floor(x * 2.2) % 8));
+      xs.forEach((x, i) => { dots[i].style.left = `${Math.min(100, (x / TRACK_UNITS) * 100)}%`; });
+      // 결승한 선수는 결승 시각 순, 아직이면 위치 순
+      const done_ = (i: number) => simT >= rp.finish[i];
+      const ahead = (j: number, i: number) => (done_(j) ? !done_(i) || rp.finish[j] < rp.finish[i] : !done_(i) && (xs[j] > xs[i] || (xs[j] === xs[i] && j < i)));
+      const rank = (i: number) => 1 + xs.filter((_, j) => j !== i && ahead(j, i)).length;
+      const mineIdx = mine.flatMap((m, i) => (m ? [i] : []));
+      team.textContent = `우리 연구소: ${mineIdx.map((i) => `${label(rp.ids[i])} ${rank(i)}위`).join(' · ')}`;
+      say.textContent = [...lines].reverse().find((c) => c.t <= simT)?.text ?? '';
+
+      const shot = director.shot(xs, sorted[0] / TRACK_UNITS, rdt, focus);
+      const V = VIEWS[shot.view];
+      const fx = Math.min(shot.center - (shot.view === 'close' ? 1.5 : 0.5), TRACK_UNITS);
+      const key = shot.view + shot.label.replace(/ \(.*/, '');
+      if (key !== shown) { // 장면이 바뀌면 TV 처럼 바로 자름
+        snap = true; shown = key;
+        for (const m of meshes) m.setBillboard(V.bb);
+      }
+      shotEl.textContent = shot.label + (slow ? ' · 느린 화면' : '');
+      shotEl.hidden = !shotEl.textContent;
+      camPos.set(...V.pos(fx, cz)); camTgt.set(...V.tgt(fx, cz));
+      if (shot.view !== 'close') {
+        const off = camPos.subtract(camTgt), half = off.length() * Math.tan(cam.fov / 2);
+        camPos.copyFrom(camTgt.add(off.scale(zoom(shot.spread, half))));
+      }
+      camTgt.copyFrom(Vector3.Lerp(curTgt, camTgt, snap ? 1 : Math.min(1, rdt * 3)));
+      curTgt.copyFrom(camTgt);
+      cam.position = snap ? camPos.clone() : Vector3.Lerp(cam.position, camPos, Math.min(1, rdt * 4));
+      snap = false;
+      cam.setTarget(camTgt);
+      scene.render();
+      if (simT >= endT && !ending) { ending = true; setTimeout(finish, 600); }
+    });
+  });
+}

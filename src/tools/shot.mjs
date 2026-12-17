@@ -15,6 +15,6 @@ for (const hash of process.argv.slice(2)) {
   writeFileSync(frame, `<!doctype html><body style="margin:0;background:#000"><iframe src="${base}#${hash}" width="390" height="844" style="border:0;display:block"></iframe></body>`);
   const out = resolve(`logs/shots/${name}.png`);
   execFileSync(EDGE, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=600,844',
-    '--virtual-time-budget=4000', `--screenshot=${out}`, pathToFileURL(frame).href], { stdio: 'ignore' });
+    process.env.SHOT_WAIT ? `--virtual-time-budget=${process.env.SHOT_WAIT}` : '--virtual-time-budget=4000', `--screenshot=${out}`, pathToFileURL(frame).href], { stdio: 'ignore' });
   console.log(out);
 }

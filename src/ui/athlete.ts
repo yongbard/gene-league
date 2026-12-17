@@ -2,6 +2,7 @@
 import { SKILLS } from '../data/skills';
 import { leagueRaces } from '../data/races';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
+import { PERSONALITY_FIT } from '../data/raceEffects';
 import { retire } from '../core/birth';
 import { phase, statCap } from '../core/career';
 import { coachInfo } from '../core/coaching';
@@ -10,11 +11,18 @@ import { learnSkill, skillCost } from '../core/skills';
 import { moveToLab, moveToWaiting, STATS, type GameState } from '../core/state';
 import { breakLevelOf } from '../core/training';
 import { esc, register } from './app';
-import { aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
+import { APT_NAMES, aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
 
 let confirmRetire = '';
 
 const raceName = (s: GameState, id: string) => { const r = leagueRaces(s.league).find((x) => x.id === id); return r ? `${r.turn}턴 ${r.name}` : id; };
+
+// 성격과 잘 맞는 작전 (계획 3, 경기마다 작전을 고를 때 참고)
+function fitText(personality: string): string {
+  const f = PERSONALITY_FIT[personality];
+  if (!f || (!f.good.length && !f.bad.length)) return ' · 작전 가리지 않음';
+  return (f.good.length ? ` · ${f.good.map((k) => APT_NAMES[k]).join('·')}과 잘 맞음` : '') + (f.bad.length ? ` · ${f.bad.map((k) => APT_NAMES[k]).join('·')}과 안 맞음` : '');
+}
 
 register('athlete', {
   title: '선수',
@@ -40,7 +48,7 @@ register('athlete', {
     <h2>적성</h2>
     <table class="apt">${aptRow(p).map((r) => `<tr><th>${r.group}</th>${r.items.map(([n, v]) => `<td>${n}<b class="apt-${v}">${v}</b></td>`).join('')}</tr>`).join('')}</table>
     <h2>성격 · 특성</h2>
-    <p>성격 <b>${PERSONALITY_NAMES[p.personality]}</b></p>
+    <p>성격 <b>${PERSONALITY_NAMES[p.personality]}</b>${fitText(p.personality)}</p>
     <p>드러난 특성: ${p.traits.map((t) => `<span class="chip">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
     <p>지니기만 한 특성: ${p.carried.map((t) => `<span class="chip dim">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
     <h2>유전자</h2>

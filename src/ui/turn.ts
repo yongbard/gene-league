@@ -1,14 +1,20 @@
 // 턴 화면: 선수마다 행동 고르기 → 턴 넘기기 → 결과, 선택지 사건 (계획 2 작업 10)
 import { EVENTS } from '../data/events';
-import { LEAGUE_NAMES } from '../data/races';
+import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
+import { TRAIT_RACE } from '../data/raceEffects';
+import { LEAGUE_NAMES, leagueRaces } from '../data/races';
 import { SKILLS } from '../data/skills';
-import { STATS, type GameState, type Stat } from '../core/state';
+import { express } from '../core/genome';
+import { entrantOf, fitMark, fitScore, score, STRATEGIES, strategyOf, type Strategy } from '../core/race';
+import { rivalEntrants } from '../core/rivals';
+import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
-import { esc, register } from './app';
-import { APT_NAMES, athleteName, STAT_NAMES, trainPreview } from './format';
+import { esc, getState, register } from './app';
+import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, STAT_NAMES, strengthWord, trainPreview } from './format';
 
 let choices: Record<string, Action> = {};
 let last: TurnReport | null = null;
+const openPreview = new Set<string>(); // 출전 선수 보기를 펼친 선수
 
 const CONDITION = ['최악', '나쁨', '보통', '좋음', '최고'];
 const DIST: Record<string, string> = { short: '단거리', mile: '마일', middle: '중거리', long: '장거리' };
@@ -24,6 +30,73 @@ function nameOf(s: GameState, id: string): string {
 }
 
 const same = (a: Action | undefined, b: Action) => JSON.stringify(a) === JSON.stringify(b);
+const sameRace = (a: Action | undefined, b: Action) => a?.kind === 'race' && b.kind === 'race' && a.raceId === b.raceId;
+const SHORT: Record<Strategy, string> = { front: '선두', stalker: '선행', mid: '중단', closer: '추입' };
+const pickedStrategy = (a: Athlete, race: { id: string }) => {
+  const c = choices[a.id];
+  return c?.kind === 'race' && c.raceId === race.id ? c.strategy : undefined;
+};
+
+// 경기를 고른 선수: 작전 고르기(맞춤 ◎○△) + 출전 선수 미리보기 (12-17 사용자 결정: 상대를 보고 매판 전략)
+function raceView(s: GameState, a: Athlete): string {
+  const act = choices[a.id];
+  if (act?.kind !== 'race') return '';
+  const race = leagueRaces(s.league).find((r) => r.id === act.raceId);
+  if (!race) return '';
+  const p = express(a.genome);
+  const mine = s.athletes.filter((x) => { const c = choices[x.id]; return c?.kind === 'race' && c.raceId === race.id; });
+  const others = rivalEntrants(s, race);
+  const counts: Record<Strategy, number> = { front: 0, stalker: 0, mid: 0, closer: 0 };
+  for (const x of mine) counts[pickedStrategy(x, race) ?? strategyOf(x, race)]++;
+  for (const e of others) counts[e.strategy]++;
+  const me = score(entrantOf(s, a, race), race);
+  const row = (name: string, grade: number, st: Strategy, personality: string, apt: Record<string, string>, traits: string[], skills: number, word: string) =>
+    `<p class="sub"><span class="grade" style="--grade:${gradeColor(grade as never)}">${gradeName(grade as never)}</span> <b>${esc(name)}</b>
+      · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
+      ${traits.filter((k) => TRAIT_RACE[k]).map((k) => `· ${TRAIT_NAMES[k]}`).join(' ')} · 기술 ${skills}${word ? ` · <b>${word}</b>` : ''}</p>`;
+  const open = openPreview.has(a.id);
+  const note = fieldNote(counts);
+  return `<div class="seg">${STRATEGIES.map((k) => {
+    const f = fitScore(p.aptitude, p.personality, k, race.distance);
+    return `<button class="${act.strategy === k ? 'on' : ''}" data-act="strategy" data-athlete="${esc(a.id)}" data-strategy="${k}">${APT_NAMES[k]}<small>${fitMark(f)}</small></button>`;
+  }).join('')}</div>
+  <p class="sub">${STRATEGIES.map((k) => `${SHORT[k]} ${counts[k]}`).join(' · ')}${note ? ` · <b>${note}</b>` : ''}</p>
+  <button class="link" data-act="preview" data-athlete="${esc(a.id)}">출전 선수 ${open ? '접기' : `보기 (${others.length + mine.length}명)`}</button>
+  ${open ? [
+    ...mine.filter((x) => x !== a).map((x) => { const q = express(x.genome); return row(athleteName(x), x.grade, pickedStrategy(x, race) ?? strategyOf(x, race), q.personality, q.aptitude, q.traits, x.career.skills.length, '우리 연구소'); }),
+    ...others.map((e) => row(raceLabel(s, e.id, e.owner), e.grade, e.strategy, e.personality, e.aptitude, e.traits, e.skills.length, strengthWord(score(e, race) / me))),
+  ].join('') : ''}`;
+}
+
+function raceLabel(s: GameState, id: string, owner: string): string {
+  if (owner.startsWith('guest')) return `${LEAGUE_NAMES[Number(owner.slice(5))]} 선수`;
+  return nameOf(s, id);
+}
+
+// 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음
+async function play(races: TurnReport['races']): Promise<void> {
+  if (!races.length) return;
+  const { watch } = await import('../race/viewer');
+  const s = getState();
+  await watch(races, (id) => nameOf(s, id));
+}
+
+// ?demo=1#watch: 데모 상태로 달리기·수영·비행 정규전을 한 번씩 돌려 바로 봄 (저장 안 함)
+export function demoWatch(s: GameState): void {
+  const races: TurnReport['races'] = [];
+  for (const r of leagueRaces(s.league).slice(0, 3)) {
+    s.turn = r.turn;
+    s.pending = [];
+    for (const a of s.athletes) { a.career.hp = 100; a.career.injured = 0; }
+    // 컷인을 보려고 데모 선수에게 기술을 줌
+    s.athletes.forEach((a, i) => { a.career.skills = [...new Set([...a.career.skills, ['lastSpurt', 'startDash', 'straightBurst', 'clutch', 'comeback'][i % 5], ...(i === 0 ? ['u:serin'] : [])])]; });
+    const res = endTurn(s, Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'race', raceId: r.id } as Action])));
+    if (res.ok) races.push(...res.value.races);
+  }
+  s.pending = [];
+  last = { trained: [], races, hints: [], events: [] };
+  void play(races);
+}
 
 function eventsView(s: GameState): string {
   return s.pending.map((p) => {
@@ -42,7 +115,7 @@ function reportView(s: GameState, r: TurnReport): string {
   }
   for (const race of r.races) {
     const label = (id: string) => race.labels[id] || nameOf(s, id);
-    parts.push(`<b>${esc(race.name)}</b> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
+    parts.push(`<b>${esc(race.name)}</b> <button class="link" data-act="replay" data-race="${esc(race.raceId)}">다시 보기</button> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
@@ -67,14 +140,14 @@ register('turn', {
       const c = a.career;
       const head = `<div class="row"><b>${esc(athleteName(a))}</b><span class="sub">체력 ${Math.round(c.hp)} · ${CONDITION[c.condition]}</span></div>`;
       if (c.injured) return `<div class="panel">${head}<p class="sub">부상 ${c.injured}턴 — 자동 휴식</p></div>`;
-      const btn = (act: Action, label: string, small = '', disabled = false) =>
-        `<button class="${same(choices[a.id], act) ? 'on' : ''}" data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}' ${disabled ? 'disabled' : ''}>${label}${small ? `<small>${small}</small>` : ''}</button>`;
+      const btn = (act: Action, label: string, small = '', disabled = false, raceOnly = false) =>
+        `<button class="${(raceOnly ? sameRace(choices[a.id], act) : same(choices[a.id], act)) ? 'on' : ''}" data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}' ${disabled ? 'disabled' : ''}>${label}${small ? `<small>${small}</small>` : ''}</button>`;
       const races = availableRaces(s, a);
       return `<div class="panel">${head}<div class="seg">
         ${STATS.map((k) => { const p = trainPreview(s, a, k); return btn({ kind: 'train', stat: k }, STAT_NAMES[k], `+${p.gain}${p.fail ? ` · 실패 ${p.fail}%` : ''}`); }).join('')}
         ${btn({ kind: 'rest' }, '휴식', '체력 +50')}
-        ${races.map((r) => btn({ kind: 'race', raceId: r.id }, esc(r.name), `${r.kind === 'cup' ? '컵' : '정규'} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`)).join('')}
-      </div></div>`;
+        ${races.map((r) => btn({ kind: 'race', raceId: r.id, strategy: strategyOf(a, r) }, esc(r.name), `${r.kind === 'cup' ? '컵' : '정규'} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`, false, true)).join('')}
+      </div>${raceView(s, a)}</div>`;
     }).join('') || '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}
     <div class="actions">
       <button data-act="restAll">고르지 않은 선수 휴식</button>
@@ -83,6 +156,9 @@ register('turn', {
   },
   act(s, act, data) {
     if (act === 'pick') choices[data.athlete!] = JSON.parse(data.action!);
+    if (act === 'strategy') { const c = choices[data.athlete!]; if (c?.kind === 'race') c.strategy = data.strategy as Strategy; }
+    if (act === 'preview') { const id = data.athlete!; if (!openPreview.delete(id)) openPreview.add(id); }
+    if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));
     if (act === 'restAll') for (const a of s.athletes) if (!choices[a.id]) choices[a.id] = { kind: 'rest' };
     if (act === 'event') { const r = resolveEvent(s, data.athlete!, Number(data.opt) as 0 | 1); if (!r.ok) return r.reason; }
     if (act === 'end') {
@@ -90,7 +166,9 @@ register('turn', {
       if (!r.ok) return r.reason;
       last = r.value;
       choices = {};
+      openPreview.clear();
       window.scrollTo(0, 0);
+      void play(last.races);
     }
   },
 });

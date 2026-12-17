@@ -11,6 +11,9 @@ import './ui/shop';
 import './ui/coaches';
 import './ui/settings';
 import './ui/league';
-import { start } from './ui/app';
+import { getState, start } from './ui/app';
+import { demoWatch } from './ui/turn';
 
 start();
+// 스크린숏·브라우저 확인용: ?demo=1#watch 는 경기 세 종목을 바로 재생 (데모는 저장 안 함)
+if (new URLSearchParams(location.search).has('demo') && location.hash === '#watch') demoWatch(getState());

@@ -6,7 +6,8 @@ import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
-import { APT_MULT, entrantOf, placeCondition, prize, resolveRace, sampleChance, score } from './race';
+import { APT_MULT, entrantOf, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
+import { simulateRace, type Replay } from './sim';
 import { rand, randInt } from './rng';
 import { newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newId, resetStandings, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
@@ -14,14 +15,22 @@ import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './
 
 export const SEASON_TURNS = 24;
 export const TURN_FUNDS = 100; // 12-17 사용자 조정: 40 → 100 (한 시즌 합성 12번쯤)
-export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'race'; raceId: string };
+export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'race'; raceId: string; strategy?: Strategy };
+
+// 경기 화면용 (저장 안 함, 계획 3)
+export interface RaceShow {
+  strategies: Record<string, Strategy>;
+  event: RaceDef['event']; distance: RaceDef['distance']; kind: RaceDef['kind'];
+  runners: { id: string; grade: Grade; look: Look; skills: string[] }[];
+  replay: Replay;
+}
 
 export interface RaceMine { athleteId: string; place: number; funds: number; gems: number; sample?: string }
 
 export interface TurnReport {
   trained: { athleteId: string; outcome: TrainOutcome }[];
   // name·labels 를 담아 둠: 시즌 끝에 리그가 바뀌거나 컵 손님이라도 결과 화면이 이름을 찾을 수 있게 (내 선수 이름표는 빈 글)
-  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[] }[];
+  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
   seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
@@ -82,20 +91,26 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
     if (!act) return '행동을 고르지 않은 선수가 있음';
     if (act.kind === 'train' && !STATS.includes(act.stat)) return '없는 훈련';
     if (act.kind === 'race' && !availableRaces(s, a).some((r) => r.id === act.raceId)) return '나갈 수 없는 경기';
+    if (act.kind === 'race' && act.strategy !== undefined && !STRATEGIES.includes(act.strategy)) return '없는 작전';
   }
   return null;
 }
 
-function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnReport): void {
+function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Record<string, Strategy | undefined>, report: TurnReport): void {
   const rivals = rivalEntrants(s, race);
-  const res = resolveRace(s.rng, race, [...mine.map((a) => entrantOf(s, a, race)), ...rivals]);
+  const entrants = [...mine.map((a) => entrantOf(s, a, race, 'me', strategies[a.id])), ...rivals];
+  const res = simulateRace(s.rng, race, entrants);
   const labels: Record<string, string> = Object.fromEntries(mine.map((a) => [a.id, '']));
   for (const lab of s.rivals) {
     for (const a of lab.athletes) labels[a.id] = `${lab.name} 선수`;
     labels[lab.ace.id] = `${lab.name} ${lab.ace.aceName}`;
   }
   for (const e of rivals) if (e.owner.startsWith('guest')) labels[e.id] = `${LEAGUE_NAMES[Number(e.owner.slice(5))]} 선수`;
-  const out: TurnReport['races'][number] = { raceId: race.id, name: race.name, order: res.order, labels, mine: [] };
+  const show: RaceShow = {
+    strategies: Object.fromEntries(entrants.map((e) => [e.id, e.strategy])), event: race.event, distance: race.distance, kind: race.kind,
+    runners: entrants.map((e) => ({ id: e.id, grade: e.grade, look: e.look, skills: e.skills })), replay: res.replay,
+  };
+  const out: TurnReport['races'][number] = { raceId: race.id, name: race.name, order: res.order, labels, mine: [], show };
   for (const a of mine) {
     const place = res.order.indexOf(a.id) + 1;
     const p = prize(race, place);
@@ -175,7 +190,8 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
       if (!outcome.failed) for (const skillId of afterTraining(s, a, act.stat)) report.hints.push({ athleteId: a.id, skillId });
     } else racers.set(act.raceId, [...(racers.get(act.raceId) ?? []), a]);
   }
-  for (const [raceId, mine] of racers) runRace(s, leagueRaces(s.league).find((r) => r.id === raceId)!, mine, report);
+  const picked = Object.fromEntries(Object.entries(actions).map(([id, act]) => [id, act.kind === 'race' ? act.strategy : undefined]));
+  for (const [raceId, mine] of racers) runRace(s, leagueRaces(s.league).find((r) => r.id === raceId)!, mine, picked, report);
   rivalTurn(s);
 
   for (const a of s.athletes) {

@@ -104,3 +104,90 @@ test('평균 선수(선행형)가 남기는 체력: 마일 0.3, 장거리 0 근�
   for (const h of left('mile')) expect(Math.abs(h - 0.3)).toBeLessThan(0.12);
   for (const h of left('long')) expect(Math.abs(h)).toBeLessThan(0.12);
 });
+
+// ---------- 보정 (12-17 사용자 결정: 능력 10% 가 너무 유리하면 안 되고, 작전·성격 맞춤과 판 읽기가 이기게) ----------
+type Over = Partial<Entrant>;
+function wins(seed: number, n: number, race: RaceDef, make: () => Entrant[], who: (id: string) => boolean): number {
+  const r = makeRng(seed);
+  let w = 0;
+  for (let s = 0; s < n; s++) if (who(simulateRace(r, race, make()).order[0])) w++;
+  const rate = w / n;
+  if (process.env.SIMLOG) console.log(`${race.distance} ${rate.toFixed(3)}`);
+  return rate;
+}
+const MILE = RACE, MIDDLE: RaceDef = { ...RACE, distance: 'middle' };
+const plain = (id: string, over: Over = {}) => ent(id, { strategy: 'mid', personality: 'diligent', ...over }); // 마일 중단형 노력파 B = 맞춤 0
+const six = (star: Over) => () => [plain('star', star), ...Array.from({ length: 5 }, (_, i) => plain(`o${i}`))];
+
+test('보정: 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () => {
+  const w = wins(101, 400, MILE, six({ stats: STAT(330) }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.3);
+  expect(w).toBeLessThanOrEqual(0.45);
+});
+
+test('보정: 능력 같고 맞춤 +3 인 1명은 6명 중 35 ~ 55% 우승', () => {
+  const w = wins(102, 400, MILE, six({ strategy: 'front', personality: 'competitive', aptitude: { ...allB, front: 'A' } }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.35);
+  expect(w).toBeLessThanOrEqual(0.55);
+});
+
+test('보정: 맞춤 +2 가 능력 x1.1·맞춤 -1 을 55% 이상 이김 (중거리 둘)', () => {
+  const w = wins(103, 400, MIDDLE, () => [
+    ent('fit', { strategy: 'closer', personality: 'calm' }),
+    ent('strong', { strategy: 'front', personality: 'calm', stats: STAT(330) })], (id) => id === 'fit');
+  expect(w).toBeGreaterThanOrEqual(0.55);
+});
+
+test('보정: 선두형이 몰리면 추입형이 더 자주 이김 (선두 다툼)', () => {
+  const p = (id: string, strategy: Entrant['strategy']) => plain(id, { strategy });
+  const war = wins(104, 400, MILE, () => [p('f1', 'front'), p('f2', 'front'), p('f3', 'front'), p('f4', 'front'), p('c1', 'closer'), p('c2', 'closer')], (id) => id[0] === 'c');
+  const calm = wins(104, 400, MILE, () => [p('f1', 'front'), p('s1', 'stalker'), p('s2', 'stalker'), p('s3', 'stalker'), p('c1', 'closer'), p('c2', 'closer')], (id) => id[0] === 'c');
+  expect(war).toBeGreaterThan(calm);
+});
+
+test('보정: 중단·추입이 몰리면 선두형이 더 자주 이김 (혼잡)', () => {
+  const p = (id: string, strategy: Entrant['strategy']) => plain(id, { strategy });
+  const jam = wins(105, 400, MILE, () => [p('F', 'front'), p('m1', 'mid'), p('m2', 'mid'), p('m3', 'mid'), p('c1', 'closer'), p('c2', 'closer')], (id) => id === 'F');
+  const open = wins(105, 400, MILE, () => [p('F', 'front'), ...['s1', 's2', 's3', 's4', 's5'].map((x) => p(x, 'stalker'))], (id) => id === 'F');
+  expect(jam).toBeGreaterThan(open);
+});
+
+test('보정: 판 읽기 — 상대 작전이 다르면 가장 좋은 내 작전도 다름 (중거리: 선행·중단·추입 모두 거리 맞춤 +1)', () => {
+  const opp = (strats: Entrant['strategy'][]) => strats.map((k, i) => ent(`o${i}`, { strategy: k, personality: 'stubborn' }));
+  const best = (strats: Entrant['strategy'][]) => {
+    const rates = (['front', 'stalker', 'mid', 'closer'] as const).map((k) =>
+      [k, wins(106, 400, MIDDLE, () => [ent('me', { strategy: k, personality: 'stubborn' }), ...opp(strats)], (id) => id === 'me')] as const);
+    return [...rates].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  const frontPack = best(['front', 'front', 'front', 'front', 'front']);
+  const backPack = best(['mid', 'mid', 'mid', 'closer', 'closer']);
+  const mixed = best(['front', 'stalker', 'mid', 'closer', 'stalker']);
+  if (process.env.SIMLOG) console.log(frontPack, backPack, mixed);
+  expect(frontPack).not.toBe('front');
+  expect(['front', 'stalker']).toContain(backPack);
+  expect(new Set([frontPack, backPack, mixed]).size).toBeGreaterThanOrEqual(2);
+}, 30000);
+
+test('보정: 작전마다 우승 15 ~ 40%, 거리마다 10% 이상', () => {
+  const allA = Object.fromEntries(Object.keys(allB).map((k) => [k, 'A' as AptLetter]));
+  const total: Record<string, number> = { front: 0, stalker: 0, mid: 0, closer: 0 };
+  for (const distance of ['short', 'mile', 'middle', 'long'] as const) {
+    const r = makeRng(107);
+    const w: Record<string, number> = { front: 0, stalker: 0, mid: 0, closer: 0 };
+    for (let s = 0; s < 200; s++) {
+      const es = (['front', 'stalker', 'mid', 'closer'] as const).map((k) => ent(k, { strategy: k, personality: 'stubborn', aptitude: allA }));
+      w[simulateRace(r, { ...RACE, distance }, es).order[0]]++;
+    }
+    if (process.env.SIMLOG) console.log(distance, w);
+    for (const k of Object.keys(w)) { expect(w[k] / 200).toBeGreaterThanOrEqual(0.1); total[k] += w[k]; }
+  }
+  for (const k of Object.keys(total)) {
+    expect(total[k] / 800).toBeGreaterThanOrEqual(0.15);
+    expect(total[k] / 800).toBeLessThanOrEqual(0.4);
+  }
+});
+
+test('보정: 종목 적성 S 가 C 를 70% 이상 이김', () => {
+  const w = wins(108, 400, MILE, () => [ent('S', { aptitude: { ...allB, run: 'S' } }), ent('C', { aptitude: { ...allB, run: 'C' } })], (id) => id === 'S');
+  expect(w).toBeGreaterThanOrEqual(0.7);
+});

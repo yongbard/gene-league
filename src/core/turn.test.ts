@@ -4,6 +4,8 @@ import { randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame, type GameState } from './state';
 import { availableRaces, endTurn, resolveEvent, setTargets, type Action } from './turn';
+import { strategyOf } from './race';
+import { leagueRaces } from '../data/races';
 
 function setup(n = 2): GameState {
   const s = newGame(1);
@@ -278,4 +280,26 @@ test('목표가 없으면 지난 시즌 슬럼프도 풀림', () => {
   // 턴 24 에는 남은 경기가 없어 목표가 생기지 않음
   endTurn(s, allRest(s));
   expect(a.career.slump).toBe(false);
+});
+
+test('경기 결과에 재생 정보: 고른 작전, 출전 선수, 재생 기록, 내 유니폼', () => {
+  const s = setup(2);
+  s.turn = 3;
+  const [a, b] = s.athletes;
+  const r = endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-3', strategy: 'front' }, [b.id]: { kind: 'race', raceId: 'L0-3' } });
+  expect(r.ok).toBe(true);
+  const race = r.ok ? r.value.races[0] : null!;
+  expect(race.show.strategies[a.id]).toBe('front');
+  expect(race.show.strategies[b.id]).toBe(strategyOf(b, leagueRaces(0).find((x) => x.id === 'L0-3')!));
+  expect(new Set(race.show.runners.map((x) => x.id))).toEqual(new Set(race.order));
+  expect(race.show.replay.ids.length).toBe(race.order.length);
+  expect(race.show.runners.find((x) => x.id === a.id)!.look.uniform).toBe('blue');
+  expect(race.show).toMatchObject({ event: 'run', kind: 'league' });
+});
+
+test('없는 작전은 거절', () => {
+  const s = setup(1);
+  s.turn = 3;
+  expect(endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'L0-3', strategy: 'zzz' as never } }).ok).toBe(false);
+  expect(endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'L0-3', strategy: 'closer' } }).ok).toBe(true);
 });

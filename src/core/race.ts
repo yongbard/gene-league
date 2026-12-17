@@ -1,4 +1,4 @@
-// 경기 결과 간단판: 숫자로만 순위를 정함 (계획 3 이 같은 입력·출력으로 시뮬레이션 + 3D 로 바꿈)
+// 경기 출전 정보, 맞춤 점수, 세기 추정(score: 목표·라이벌 고르기용), 상금. 경기 자체는 sim.ts (계획 3)
 import { CHARACTERS } from '../data/characters';
 import { DISTANCE_FIT, PERSONALITY_FIT, type Strategy } from '../data/raceEffects';
 import type { RaceDef } from '../data/races';
@@ -94,12 +94,6 @@ export function score(e: Entrant, race: RaceDef): number {
 // 표준정규 (Box-Muller)
 export function gauss(r: Rng): number {
   return Math.sqrt(-2 * Math.log(1 - rand(r))) * Math.cos(2 * Math.PI * rand(r));
-}
-
-export function resolveRace(r: Rng, race: RaceDef, entrants: Entrant[]): { order: string[]; scores: Record<string, number> } {
-  const scores: Record<string, number> = {};
-  for (const e of entrants) scores[e.id] = score(e, race) * (1 + 0.05 * gauss(r));
-  return { order: entrants.map((e) => e.id).sort((x, y) => scores[y] - scores[x]), scores };
 }
 
 // 1 ~ 3등 컨디션 +1, 9등부터 -1 (내 선수·라이벌 같게)

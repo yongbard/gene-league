@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import { leagueRaces, LEAGUE_NAMES, type RaceDef } from '../data/races';
-import { entrantOf, fitMark, fitScore, lookOf, prize, resolveRace, sampleChance, score, strategyOf, type Entrant } from './race';
+import { entrantOf, fitMark, fitScore, lookOf, prize, sampleChance, score, strategyOf, type Entrant } from './race';
 import { SKILL_RACE, TRAIT_RACE } from '../data/raceEffects';
 import { SKILLS } from '../data/skills';
 import { TRAIT_NAMES } from '../data/loci';
-import { makeRng } from './rng';
 import { makeAthlete, newGame } from './state';
 import { baseGenome, wingHomo } from './testGenomes';
 import { applyCharacter } from './birth';
@@ -32,24 +31,6 @@ test('적성 S 는 B 보다 점수 x1.1, 작전은 가장 좋은 작전 적성',
 test('기술 하나 +1%, 고유 기술 +3%, 컨디션 최고 x1.2', () => {
   expect(score(ent('a', { skills: ['lastSpurt', 'clutch', 'u:serin'] }), RACE)).toBeCloseTo(40 * 1.05);
   expect(score(ent('a', { condition: 4 }), RACE)).toBeCloseTo(48);
-});
-
-test('resolveRace: 점수 차가 크면 거의 늘 이김 (1000번 중 990번 이상)', () => {
-  const r = makeRng(1);
-  let win = 0;
-  for (let i = 0; i < 1000; i++) {
-    const res = resolveRace(r, RACE, [ent('weak'), ent('strong', { stats: { speed: 130, stamina: 0, power: 0, guts: 0, wits: 0 } })]);
-    if (res.order[0] === 'strong') win++;
-  }
-  expect(win).toBeGreaterThanOrEqual(990);
-});
-
-test('resolveRace: 비슷하면 엎치락뒤치락', () => {
-  const r = makeRng(2);
-  let win = 0;
-  for (let i = 0; i < 1000; i++) if (resolveRace(r, RACE, [ent('x'), ent('y')]).order[0] === 'x') win++;
-  expect(win).toBeGreaterThan(400);
-  expect(win).toBeLessThan(600);
 });
 
 test('prize: 2부 정규 1등 자금 600 재화 60, 2등 재화 0, 6등 0, 컵 1등 자금 1200 재화 300', () => {

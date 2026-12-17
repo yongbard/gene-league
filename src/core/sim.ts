@@ -23,16 +23,14 @@ export const STRATEGY_PACE: Record<Strategy, [number, number, number]> = {
   front: [1.0, 0.965, 0.975],
   stalker: [0.98, 0.965, 0.99],
   mid: [0.96, 0.96, 1.005],
-  closer: [0.94, 0.955, 1.02],
+  closer: [0.94, 0.955, 1.025],
 };
-export const SPEED_EXP = 0.05;
-export const FORM_SD = 0.012;
-export const FIT_STEP = 0.008;
+// 보정값 (작업 3 보정 시험으로 맞춤). 막판 스퍼트는 남은 체력 비율만큼 (아껴 둔 작전이 막판에 빠름)
+export const BALANCE = { speedExp: 0.07, formSd: 0.012, fitStep: 0.004, spurt: 0.2, gutsLate: 0.03, paceWar: 1.4, block: 0.18 };
 // 평균 선수(rel 1, 선행형)가 끝날 때 남기는 체력
 const LEFT: Record<RaceDef['distance'], number> = { short: 0.45, mile: 0.3, middle: 0.15, long: 0 };
 const PHASE_END = [0.1, 0.66, 1];
 const DT = 0.1, FRAME = 0.5, MAX_T = 600;
-const GUTS_LATE = 0.03;
 
 const a4 = (l: string) => APT_MULT[l as keyof typeof APT_MULT] ** 0.25;
 
@@ -40,7 +38,7 @@ const a4 = (l: string) => APT_MULT[l as keyof typeof APT_MULT] ** 0.25;
 function drainPerMeter(distance: RaceDef['distance']): number {
   const p = STRATEGY_PACE.stalker;
   const lens = [PHASE_END[0], PHASE_END[1] - PHASE_END[0], 1 - PHASE_END[1]];
-  const late = p[2] * (1 + GUTS_LATE);
+  const late = p[2] * (1 + BALANCE.gutsLate);
   const meanSq = lens[0] * p[0] ** 2 + lens[1] * p[1] ** 2 + lens[2] * late ** 2;
   return (1 - LEFT[distance]) / COURSE_M[distance] / meanSq;
 }
@@ -89,9 +87,9 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     const pNoise = passive.reduce((x, k) => x * (k.noise ?? 1), 1);
     const eventApt = e.aptitude[race.event];
     const stubborn = e.personality === 'stubborn' ? (eventApt === 'S' || eventApt === 'A' ? 1.02 : 0.98) : 1;
-    const fit = 1 + FIT_STEP * fitScore(e.aptitude, e.personality, e.strategy, race.distance);
-    const form = 1 + FORM_SD * gauss(r) * mods.noise * pNoise / Math.sqrt(rel.wits);
-    const top = 18 * rel.speed ** SPEED_EXP * a4(eventApt) * a4(e.aptitude[race.distance]) * fit * form
+    const fit = 1 + BALANCE.fitStep * fitScore(e.aptitude, e.personality, e.strategy, race.distance);
+    const form = 1 + BALANCE.formSd * gauss(r) * mods.noise * pNoise / Math.sqrt(rel.wits);
+    const top = 18 * rel.speed ** BALANCE.speedExp * a4(eventApt) * a4(e.aptitude[race.distance]) * fit * form
       * mods.top * pTop * mods.event[race.event] * (race.kind === 'cup' ? mods.cup : 1) * stubborn;
     const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax;
     const active = e.skills.flatMap((id) => {
@@ -141,7 +139,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       // 막힘: 중단·추입형이 중반·막판에 들어설 때 한 번씩
       if (phase > 0 && (ru.e.strategy === 'mid' || ru.e.strategy === 'closer') && !ru.blockRolled[phase - 1]) {
         ru.blockRolled[phase - 1] = true;
-        const chance = Math.min(0.6, 0.25 / ru.rel.wits) * ru.mods.blockChance * (crowd ? 1.5 : 1);
+        const chance = Math.min(0.6, BALANCE.block / ru.rel.wits) * ru.mods.blockChance * (crowd ? 1.5 : 1);
         if (rand(r) < chance) { ru.blockedUntil = t + 1.5; tryActive(ru, i, t, 'blocked', p); }
       }
       tryActive(ru, i, t, 'start', p);
@@ -160,7 +158,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
 
       let target = ru.top * STRATEGY_PACE[ru.e.strategy][phase];
       if (late) {
-        target *= (1 + GUTS_LATE * Math.sqrt(ru.rel.guts)) * ru.mods.late;
+        target *= (1 + BALANCE.gutsLate * Math.sqrt(ru.rel.guts)) * ru.mods.late * (1 + BALANCE.spurt * Math.max(0, Math.min(1, ru.hp / ru.hpMax)));
         if (rankOf(i) > 4) target *= ru.mods.behind;
         if (ru.e.personality === 'competitive' && near(i, 2) > 0) target *= 1.015;
       }
@@ -174,7 +172,8 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       ru.v += (target - ru.v) * Math.min(1, DT * acc);
 
       const dx = ru.v * DT;
-      const war = paceWar && ru.e.strategy === 'front' && phase < 2 ? 1.15 : 1;
+      // 선두 다툼: 선두형은 다 지치고, 바로 뒤 선행형도 빠른 흐름에 끌려 반만큼
+      const war = !paceWar || phase === 2 ? 1 : ru.e.strategy === 'front' ? BALANCE.paceWar : ru.e.strategy === 'stalker' ? 1 + (BALANCE.paceWar - 1) / 2 : 1;
       ru.hp -= dx * (ru.v / ru.top) ** 2 * D * ru.drain * (phase === 1 ? ru.mods.midDrain : 1) * war;
       if (ru.hp <= 0 && !ru.wound) {
         ru.wound = true;

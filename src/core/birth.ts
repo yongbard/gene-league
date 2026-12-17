@@ -4,6 +4,7 @@ import { addDuplicate } from './breakthrough';
 import { express, inherit, type Genome, type Species } from './genome';
 import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
 import { pick, type Rng } from './rng';
+import { inheritHints } from './skills';
 import { freeSeats, makeAthlete, newId, placeAthlete, type Athlete, type GameState, type GeneRecord, type Result } from './state';
 
 export const BIRTH_COST = 200;
@@ -58,12 +59,13 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
     genome = applyCharacter(genome, c);
   }
   out.athlete = makeAthlete(s, { grade, genome, characterId: out.character, origin: 'birth', parents: [mom.id, dad.id] });
+  inheritHints(s.rng, out.athlete, [mom, dad]);
   placeAthlete(s, out.athlete);
   return { ok: true, value: out };
 }
 
 function storeGene(s: GameState, a: Athlete): GeneRecord {
-  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId };
+  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId, skills: a.career.skills };
   s.genes.push(g);
   return g;
 }

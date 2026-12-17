@@ -7,7 +7,7 @@ import { makeAthlete, newGame, type GameState, type GeneRecord } from './state';
 import type { Grade } from './grades';
 
 function gene(s: GameState, usesLeft = 3, source: GeneRecord['source'] = 'retired', grade: Grade = 0): GeneRecord {
-  const g: GeneRecord = { id: `g${s.nextId++}`, grade, genome: randomGenome(makeRng(s.nextId)), usesLeft, source };
+  const g: GeneRecord = { id: `g${s.nextId++}`, grade, genome: randomGenome(makeRng(s.nextId)), usesLeft, source, skills: ['lastSpurt'] };
   s.genes.push(g);
   return g;
 }
@@ -123,4 +123,17 @@ test('toGene: 대기 명단 선수를 유전자로, 연구소 선수는 안 됨'
   expect(s.waiting.length).toBe(0);
   expect(s.genes[0]).toMatchObject({ grade: 1, usesLeft: 3 });
   expect(s.retiredCoaches.length).toBe(0);
+});
+
+test('탄생: 부모가 배운 기술이 힌트로 넘어옴 (부모 둘 다 막판 스퍼트 → 약 36%)', () => {
+  const s = newGame(7); s.funds = 1e9;
+  const a = gene(s, 1e6), b = gene(s, 1e6);
+  let hit = 0, n = 0;
+  for (let i = 0; i < 500; i++) {
+    const r = breed(s, a.id, b.id);
+    if (r.ok && r.value.athlete) { n++; if (r.value.athlete.career.hints.lastSpurt) hit++; }
+    s.athletes = []; s.waiting = []; s.charBreak = {};
+  }
+  expect(hit / n).toBeGreaterThan(0.28);
+  expect(hit / n).toBeLessThan(0.44);
 });

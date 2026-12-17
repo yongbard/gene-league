@@ -82,3 +82,15 @@ test('커리어가 빠진 선수, 시즌·턴이 없는 저장 → null', () => 
   st.data[SAVE_KEY] = JSON.stringify(noSeason);
   expect(load(st)).toBeNull();
 });
+
+test('기술 목록이 없는 유전자 → null', () => {
+  const st = memStore();
+  const s = newGame(1);
+  s.genes.push({ id: 'g1', grade: 0, genome: structuredClone(s.athletes[0]?.genome ?? (pull(s, { kind: 'athlete', pickupId: 'serin' }, 1), s.athletes[0].genome)), usesLeft: 3, source: 'retired', skills: [] });
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  expect(load(st)).not.toBeNull();
+  const bad = structuredClone(s) as unknown as { genes: Record<string, unknown>[] };
+  delete bad.genes[0].skills;
+  st.data[SAVE_KEY] = JSON.stringify(bad);
+  expect(load(st)).toBeNull();
+});

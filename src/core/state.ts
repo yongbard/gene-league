@@ -38,7 +38,7 @@ export interface Athlete {
   career: Career;
 }
 
-export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string }
+export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[] }
 export interface RetiredCoach { id: string; grade: Grade; athleteId: string; characterId?: string }
 
 export interface GameState {

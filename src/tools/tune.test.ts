@@ -11,7 +11,7 @@ const RACE: RaceDef = { id: 't', name: '시험', turn: 3, event: 'run', distance
 const allB = Object.fromEntries(['run', 'swim', 'fly', 'hurdle', 'short', 'mile', 'middle', 'long', 'front', 'stalker', 'mid', 'closer'].map((k) => [k, 'B' as AptLetter]));
 const STAT = (n: number) => ({ speed: n, stamina: n, power: n, guts: n, wits: n });
 const ent = (id: string, over: Partial<Entrant> = {}): Entrant => ({ id, owner: 'me', stats: STAT(300), aptitude: { ...allB }, condition: 2, raceMult: 1, extraMult: 1, grade: 0,
-  strategy: 'stalker', personality: 'social', traits: [], skills: [], look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue' }, ...over });
+  strategy: 'stalker', personality: 'social', traits: [], skills: [], look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false }, ...over });
 const N = 200;
 const rate = (race: RaceDef, make: () => Entrant[], who: (id: string) => boolean) => { const r = makeRng(9); let w = 0; for (let i = 0; i < N; i++) if (who(simulateRace(r, race, make()).order[0])) w++; return +(w / N).toFixed(2); };
 const plain = (id: string, o: Partial<Entrant> = {}) => ent(id, { strategy: 'mid', personality: 'diligent', ...o });

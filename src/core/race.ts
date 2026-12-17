@@ -27,7 +27,8 @@ export interface Entrant {
 }
 
 export type { Strategy };
-export interface Look { species: Species; hairStyle: string; hairColor: string; skin: string; body: 'male' | 'female' | 'muscular'; uniform: string }
+// wing·fin: 혼혈은 종족 이름만으로 어느 부위가 있는지 몰라서 따로
+export interface Look { species: Species; hairStyle: string; hairColor: string; skin: string; body: 'male' | 'female' | 'muscular'; uniform: string; wing: boolean; fin: boolean }
 
 const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   short: { speed: 0.4, power: 0.3, wits: 0.1, stamina: 0.1, guts: 0.1 },
@@ -70,7 +71,7 @@ export function lookOf(a: Athlete, owner: string): Look {
   let h = 0;
   for (const ch of a.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const body = p.race.muscle ? 'muscular' : (h & 1) === 0 ? 'female' : 'male';
-  return { species: p.species, ...p.look, body, uniform: UNIFORM[owner] ?? UNIFORM[owner.replace(/\d+$/, '')] ?? UNIFORM.guest };
+  return { species: p.species, ...p.look, body, wing: p.race.wing, fin: p.race.fin, uniform: UNIFORM[owner] ?? UNIFORM[owner.replace(/\d+$/, '')] ?? UNIFORM.guest };
 }
 
 export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me', strategy = strategyOf(a, race)): Entrant {

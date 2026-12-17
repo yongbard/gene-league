@@ -13,7 +13,7 @@ function ent(id: string, over: Partial<Entrant> = {}): Entrant {
   return {
     id, owner: 'me', stats: STAT(300), aptitude: { ...allB }, condition: 2, raceMult: 1, extraMult: 1, grade: 0,
     strategy: 'stalker', personality: 'social', traits: [], skills: [],
-    look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue' }, ...over,
+    look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false }, ...over,
   };
 }
 const field = (n: number) => Array.from({ length: n }, (_, i) => ent(`e${i}`));

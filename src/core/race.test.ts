@@ -16,7 +16,7 @@ const allB = Object.fromEntries(['run', 'swim', 'fly', 'hurdle', 'short', 'mile'
 
 function ent(id: string, over: Partial<Entrant> = {}): Entrant {
   return { id, owner: 'me', stats: { speed: 100, stamina: 0, power: 0, guts: 0, wits: 0 }, aptitude: { ...allB }, condition: 2, raceMult: 1, extraMult: 1, grade: 0, strategy: 'front', personality: 'moody', traits: [], skills: [],
-    look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue' }, ...over };
+    look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false }, ...over };
 }
 
 test('short 는 속도 가중치 0.4', () => {
@@ -54,7 +54,7 @@ test('entrantOf: 선수 적성·종목 코치·기술 수가 들어감', () => {
   expect(e).toMatchObject({ id: a.id, owner: 'me', extraMult: 1, grade: 4, strategy: 'closer', personality: 'calm' });
   expect(e.skills).toEqual(['u:serin', 'lastSpurt']);
   expect(e.traits).toContain('windRider');
-  expect(e.look).toMatchObject({ species: 'wing', uniform: 'blue' });
+  expect(e.look).toMatchObject({ species: 'wing', uniform: 'blue', wing: true, fin: false });
   expect(e.aptitude.run).toBe('G');
   expect(entrantOf(s, a, RACE, 'me', 'front').strategy).toBe('front');
 });

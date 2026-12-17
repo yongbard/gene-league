@@ -127,10 +127,10 @@ test('부모 보정: 일반끼리 1배, 기원끼리 1.5배', () => {
   expect(parentMultiplier(0, 0)).toBe(1);
   expect(parentMultiplier(9, 9)).toBe(1.5);
 });
-test('기원 부모: 유니크 3%, 일반 49.25%, 합 100', () => {
+test('기원 부모: 유니크 3%, 일반 48.75%, 합 100', () => {
   const t = birthRates(9, 9);
   expect(t[4]).toBeCloseTo(3, 9);
-  expect(t[0]).toBeCloseTo(49.25, 9);
+  expect(t[0]).toBeCloseTo(48.75, 9);
   expect(sum(t)).toBeCloseTo(100, 9);
 });
 test('뽑기는 신화를 넘지 않음', () => {

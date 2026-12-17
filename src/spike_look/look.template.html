@@ -1,0 +1,576 @@
+<title>선수 그림 비교</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+/* 한 화면: 위 경기장(3D), 아래 선수 명단. 밤 경기장 하나의 모습으로 고정(단일 테마). */
+:root {
+  --bg: #10151f; --panel: #1a2130; --line: #2c3548; --fg: #e9edf5; --dim: #94a0b8;
+  --accent: #f2b544;
+  --display: "Black Han Sans", "Malgun Gothic", sans-serif;
+  --body: "IBM Plex Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); display: flex; flex-direction: column; padding-inline: 0; overflow-x: hidden; }
+#stage { position: relative; flex: 1 1 auto; min-height: 260px; min-width: 0; overflow: hidden; }
+#c { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#bar { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); align-items: center; }
+#bar h1 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; flex: 1 0 100%; letter-spacing: .02em; }
+button { font: 600 14px var(--body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); color: #1a1405; border-color: var(--accent); }
+#views { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 0 100%; }
+#views button { padding: 6px 10px; font-size: 13px; }
+#viewNote { flex: 1 0 100%; margin: 0; color: var(--dim); font-size: 12px; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 10px 16px 12px; background: var(--panel); border-top: 1px solid var(--line); max-height: 38vh; overflow-y: auto; }
+.card { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.card canvas { width: 56px; height: 56px; border-radius: 8px; background: var(--bg); flex: none; image-rendering: auto; }
+.card.dot canvas { image-rendering: pixelated; }
+.card b { display: block; font-size: 14px; }
+.card small { color: var(--dim); font-size: 12px; display: block; }
+.grade { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; display: inline-block; margin-top: 2px; }
+#hud { position: absolute; left: 16px; right: 16px; top: 8px; height: 6px; background: rgba(255,255,255,.12); border-radius: 3px; pointer-events: none; }
+#hud i { position: absolute; top: -3px; width: 12px; height: 12px; border-radius: 50%; margin-left: -6px; border: 2px solid #10151f; }
+#shot { position: absolute; left: 16px; top: 22px; font: 600 12px var(--body); color: var(--fg); background: rgba(16,21,31,.75); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
+#cut { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: linear-gradient(90deg, rgba(16,21,31,.95), rgba(16,21,31,.6) 70%, transparent); transform: translateX(-100%); transition: transform .25s ease-out; pointer-events: none; }
+#cut.on { transform: none; }
+#cut canvas { width: 96px; height: 96px; border-radius: 10px; border: 2px solid var(--accent); background: var(--panel); }
+#cut.dot canvas { image-rendering: pixelated; }
+#cut strong { font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--accent); display: block; }
+#cut span { color: var(--dim); font-size: 13px; }
+#note { padding: 6px 16px 10px; color: var(--dim); font-size: 11px; background: var(--panel); }
+#note summary, #aitest summary, #uniq summary, #anim summary { cursor: pointer; }
+#aitest, #uniq, #anim { padding: 6px 16px 10px; color: var(--dim); font-size: 12px; background: var(--panel); border-top: 1px solid var(--line); }
+#anim canvas { width: min(100%, 320px); height: auto; display: block; margin: 6px auto; background: var(--bg); border-radius: 10px; }
+#anim button { display: block; margin: 4px auto 0; }
+#aitest img, #uniq img { width: 100%; height: auto; image-rendering: pixelated; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { #cut { transition: none; } }
+</style>
+
+<div id="bar">
+  <h1>선수 그림 비교</h1>
+  <button id="mDot" aria-pressed="false">가. 도트 (LPC)</button>
+  <button id="mVec" aria-pressed="true">나. 벡터</button>
+  <button id="reroll">새 선수</button>
+  <div id="views" role="group" aria-label="시점"></div>
+  <p id="viewNote"></p>
+</div>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud"></div>
+  <div id="shot" hidden></div>
+  <div id="cut"><canvas id="cutPic" width="192" height="192"></canvas><div><strong id="cutSkill"></strong><span id="cutWho"></span></div></div>
+</div>
+<div id="roster"></div>
+<details id="aitest"><summary>AI 도트 시험 (2026-12-16)</summary>
+  <p>FLUX.2-klein-4B(공개 모델, Apache 2.0)를 이 PC GPU 로 돌림. A = 글로만 설명, B = 지금 LPC 선수 그림을 참고로 주고 "더 정밀한 도트로 다시 그려 줘". 정리 후 = Pixel Snapper 로 진짜 도트 칸에 맞춤(약 96칸).</p>
+  <img id="aiImg" alt="LPC 와 AI 도트 비교표" src="/*AIIMG*/">
+</details>
+<details id="uniq" class="aisec"><summary>유니크 캐릭터 시험 (2026-12-17)</summary>
+  <p>미리 만드는 고유 캐릭터 3명. 줄마다 [경기 옆모습 | LPC 정면 | AI 카드 후보 4장]. 등급 빛은 그림에 넣지 않고 코드로 뒤에 깜(넣으면 흐려짐). 경기 모습은 LPC 부품 + 장식(머리띠, 티아라·목도리, 뿔·선글라스), 카드는 그 LPC 정면을 참고로 FLUX.2-klein 이 다시 그림.</p>
+  <img id="uniqImg" alt="고유 캐릭터 시험 결과" src="/*UNIQIMG*/">
+</details>
+<details id="anim" open><summary>카드 움직임 시험 · 세린 (2026-12-17)</summary>
+  <p>카드 그림 한 장을 SAM 2.1 로 날개·머리카락으로 나누고, FLUX.2-klein 으로 같은 그림의 감은 눈을 만들어 코드로 움직임: 날개 퍼덕임, 숨쉬기, 옆머리 흔들림, 눈 깜빡임. 등급 빛과 반짝이도 코드로 깔았음.</p>
+  <canvas id="animCv" width="512" height="512" aria-label="움직이는 세린 카드"></canvas>
+  <button id="animToggle" aria-pressed="true">움직임 켜짐</button>
+</details>
+<script>
+const ANIM = /*ANIM*/{};
+(() => {
+  const cv = document.getElementById('animCv'), x = cv.getContext('2d'), M = ANIM.meta;
+  const L = {}; let loaded = 0;
+  for (const k of ['wingL', 'wingR', 'body', 'hair', 'blink']) {
+    const im = new Image(); im.onload = () => { if (++loaded === 5) requestAnimationFrame(draw); }; im.src = ANIM[k]; L[k] = im;
+  }
+  let on = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const btn = document.getElementById('animToggle'), t0 = performance.now();
+  const setBtn = () => { btn.setAttribute('aria-pressed', on); btn.textContent = on ? '움직임 켜짐' : '움직임 꺼짐'; };
+  btn.onclick = () => { on = !on; setBtn(); }; setBtn();
+  const spark = Array.from({ length: 14 }, () => ({ x: 60 + Math.random() * 392, y: 40 + Math.random() * 420, p: Math.random() * 6 }));
+  function wing(im, piv, ang) { x.save(); x.translate(piv[0], piv[1]); x.rotate(ang); x.translate(-piv[0], -piv[1]); x.drawImage(im, 0, 0); x.restore(); }
+  function draw(now) {
+    const t = on ? (now - t0) / 1000 : 0;
+    x.clearRect(0, 0, 512, 512);
+    const g = x.createRadialGradient(256, 270, 20, 256, 270, 250); // 등급 빛(유니크 금색)
+    g.addColorStop(0, `rgba(242,181,68,${0.55 + 0.15 * Math.sin(t * 2)})`); g.addColorStop(1, 'rgba(242,181,68,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+    const fl = Math.sin(t * 2.4) * 0.09; // 날개: 어깨 축으로 위아래
+    wing(L.wingL, M.pivots.wingL, -fl); wing(L.wingR, M.pivots.wingR, fl);
+    x.save(); x.translate(0, 512); x.scale(1, 1 + 0.012 * Math.sin(t * 1.7)); x.translate(0, -512); // 숨쉬기: 발 기준
+    x.drawImage(L.body, 0, 0);
+    const h0 = 200, h1 = M.hair_bottom; // 옆머리: 아래로 갈수록 크게 흔들림
+    for (let y = h0; y < h1; y += 2) {
+      const k = (y - h0) / (h1 - h0);
+      x.drawImage(L.hair, 0, y, 512, 2, Math.sin(t * 1.9 + y * 0.015) * 3.5 * k * k, y, 512, 2);
+    }
+    if (on && t % 3.2 > 3.05) x.drawImage(L.blink, M.blink_box[0], M.blink_box[1]); // 3.2초마다 깜빡
+    x.restore();
+    for (const s of spark) {
+      const a = Math.max(0, Math.sin(t * 2 + s.p)); if (a < 0.05) continue;
+      x.fillStyle = `rgba(255,246,208,${a})`; x.fillRect(s.x - 1, s.y - 6, 2, 12); x.fillRect(s.x - 6, s.y - 1, 12, 2);
+    }
+    requestAnimationFrame(draw);
+  }
+})();
+</script>
+<details id="note"><summary>그림 출처</summary>
+  <p>가. 도트: Universal LPC Spritesheet Character Generator 부품과 공식 팔레트. 라이선스 OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0. 만든 사람: <span id="credits"></span></p>
+  <p>나. 벡터: 몸은 이 페이지 코드로 그림. 얼굴 초상화는 DiceBear Lorelei (Lisa Wischofsky, CC0 1.0).</p>
+</details>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babylonjs/9.40.0/babylon.js"></script>
+<script type="module">
+const ASSETS = /*ASSETS*/{};
+document.getElementById('credits').textContent = /*CREDITS*/"";
+
+// ---------- 선수 (유전자 = 생김새 값) ----------
+const SPECIES = {
+  heavy: { name: '고중력', speed: 1.0 },
+  wing:  { name: '저중력', speed: 1.03 },
+  sea:   { name: '해양',   speed: 0.98 },
+};
+const GRADES = [
+  ['일반', '#8b93a3'], ['고급', '#4fb06b'], ['희귀', '#3f86e0'], ['영웅', '#9a5ce0'], ['유니크', '#f2b544'],
+  ['전설', '#f07b2e'], ['신화', '#e0413f'], ['초월', '#f4f4f4'], ['불멸', '#c9a23a'], ['기원', '#ff6ad5'],
+];
+const NAMES = ['리아', '카이', '브론', '세나', '토르', '미르', '하랑', '유키', '도윤', '루나'];
+// LPC 공식 팔레트(6단 명암) 이름. 벡터 모드는 5번째 칸 색을 씀
+const PALS = /*PALS*/{}, SRCPAL = /*SRCPAL*/{};
+const SKIN_HUMAN = ['light', 'amber', 'olive', 'taupe', 'bronze', 'brown'];
+const SKIN_SEA = ['blue', 'pale_green', 'lavender', 'green'];
+const HAIR = ['black', 'raven', 'dark_brown', 'chestnut', 'blonde', 'platinum', 'white', 'redhead', 'rose', 'pink', 'purple', 'navy', 'blue', 'green', 'gold'];
+const SHIRT = ['white', 'red', 'blue', 'navy', 'teal', 'forest', 'yellow', 'orange', 'purple', 'pink', 'black', 'sky'];
+const SHORTS = ['black', 'navy', 'charcoal', 'white', 'maroon', 'slate'];
+const SHOES = ['white', 'black', 'red', 'blue', 'yellow'];
+const WINGS = ['white', 'platinum', 'ash', 'gold', 'rose', 'blue'];
+const HAIRSTYLES = Object.keys(ASSETS).filter(k => k.startsWith('hair_')).map(k => k.slice(5));
+const EYES = ['blue', 'red'];
+const hex6 = (group, key) => PALS[group][key][4].slice(1);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function makeAthlete(i, species) {
+  const female = Math.random() < 0.5;
+  const sp = species;
+  const grade = i === 0 ? 4 : i === 1 ? 3 : Math.min(2, Math.floor(Math.random() * 3));
+  const k = { skin: pick(sp === 'sea' ? SKIN_SEA : SKIN_HUMAN), hair: pick(HAIR), shirt: pick(SHIRT), shorts: pick(SHORTS), shoes: pick(SHOES), wings: pick(WINGS) };
+  return {
+    name: NAMES[i], species: sp, female, k,
+    muscular: sp === 'heavy', grade, tank: sp === 'heavy' || Math.random() < 0.4,
+    skin: hex6('body', k.skin), hair: hex6('hair', k.hair), shirt: hex6('cloth', k.shirt), shorts: hex6('cloth', k.shorts),
+    eye: pick(EYES), hairStyle: pick(HAIRSTYLES),
+    seed: Math.random().toString(36).slice(2),
+  };
+}
+let roster = [];
+function newRoster() {
+  const sp = ['heavy', 'wing', 'sea', 'heavy', 'wing', 'sea'].sort(() => Math.random() - .5);
+  NAMES.sort(() => Math.random() - .5);
+  roster = sp.map((s, i) => makeAthlete(i, s));
+}
+
+// ---------- 가. LPC 도트: 오른쪽 달리기 줄(4번째 줄)만 잘라 색 입혀 합성 ----------
+const imgs = {};
+await Promise.all(Object.entries(ASSETS).map(([k, src]) => new Promise(r => { const im = new Image(); im.onload = () => { imgs[k] = im; r(); }; im.src = src; })));
+const hexRgb = h => [1, 3, 5].map(o => parseInt(h.slice(o, o + 2), 16));
+// row: 2 = 앞을 보고 달림(카드·컷인), 3 = 오른쪽으로 달림(경기)
+function recolored(key, row, group, target) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  const x = c.getContext('2d'); x.drawImage(imgs[key], 0, row * 64, 512, 64, 0, 0, 512, 64);
+  if (!target) return c;
+  const [sg, sk] = SRCPAL[key].split(':'), src = PALS[sg][sk].map(hexRgb), dst = PALS[group][target].map(hexRgb);
+  const id = x.getImageData(0, 0, 512, 64), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const j = src.findIndex(q => Math.abs(q[0] - d[i]) <= 1 && Math.abs(q[1] - d[i + 1]) <= 1 && Math.abs(q[2] - d[i + 2]) <= 1);
+    if (j >= 0) [d[i], d[i + 1], d[i + 2]] = dst[j];
+  }
+  x.putImageData(id, 0, 0); return c;
+}
+function lpcSheet(a, row) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64;
+  const x = c.getContext('2d'), g = a.female ? 'f' : 'm', k = a.k;
+  const L = [];
+  if (a.species === 'wing') L.push(['wing_bg', 'hair', k.wings]);
+  if (a.species === 'sea') L.push(['tail_bg', 'body', k.skin]);
+  L.push([a.muscular ? 'body_muscular' : a.female ? 'body_female' : 'body_male', 'body', k.skin],
+    ['shoes_' + g, 'cloth', k.shoes], ['shorts_' + g, 'cloth', k.shorts], [(a.tank ? 'tank_' : 'shirt_') + g, 'cloth', k.shirt],
+    [a.female ? 'head_female' : 'head_male', 'body', k.skin], [a.female ? 'face_female' : 'face_male', 'body', k.skin]);
+  if (a.species === 'sea') L.push(['fin', 'body', k.skin]);
+  L.push(['hair_' + a.hairStyle, 'hair', k.hair]);
+  if (a.species === 'wing') L.push(['wing_fg', 'hair', k.wings]);
+  if (a.species === 'sea') L.push(['tail_fg', 'body', k.skin]);
+  for (const [key, grp, t] of L) x.drawImage(recolored(key, row, grp, t), 0, 0);
+  return c;
+}
+
+// ---------- 나. 벡터: 뼈대 각도로 매 프레임 그림 ----------
+const shade = (hex, f) => '#' + [0, 2, 4].map(o => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(o, o + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+const OUT = '#1b1e2b';
+function limb(x, pts, w, col) {
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) x.lineTo(p[0], p[1]);
+  x.strokeStyle = OUT; x.lineWidth = w + 5; x.stroke();
+  x.strokeStyle = col; x.lineWidth = w; x.stroke();
+}
+function seg(p, len, ang) { return [p[0] + Math.sin(ang) * len, p[1] + Math.cos(ang) * len]; }
+function wing(x, sh, t, back) {
+  const flap = Math.sin(t * 2) * 0.18;
+  x.save(); x.translate(sh[0] - 6, sh[1] + 4); x.rotate(-0.5 + flap + (back ? -0.15 : 0));
+  const g = x.createLinearGradient(0, 0, -90, -40); g.addColorStop(0, back ? '#c9d3e6' : '#ffffff'); g.addColorStop(1, back ? '#9fb0cc' : '#dbe6ff');
+  for (let k = 3; k >= 0; k--) {
+    x.beginPath(); x.moveTo(0, 0);
+    x.bezierCurveTo(-30, -40 - k * 6, -80 - k * 4, -50 + k * 8, -100 + k * 12, -20 + k * 14);
+    x.bezierCurveTo(-70 + k * 8, -6 + k * 10, -30, 6 + k * 3, 0, 10);
+    x.fillStyle = g; x.fill(); x.strokeStyle = OUT; x.lineWidth = 2.5; x.stroke();
+  }
+  x.restore();
+}
+function drawVector(x, a, t, S = 256) {
+  x.clearRect(0, 0, S, S);
+  const k = S / 256;
+  x.save(); x.scale(k, k);
+  const bob = Math.abs(Math.sin(t)) * 7;
+  const hip = [118, 150 - bob];
+  const lean = 0.2;
+  const bw = a.muscular ? 1.25 : a.female ? 0.9 : 1;
+  const sh = [hip[0] + Math.sin(lean) * 60, hip[1] - Math.cos(lean) * 60];
+  const skin = '#' + a.skin, skinB = shade(a.skin, 0.78);
+  const shirt = '#' + a.shirt, shorts = '#' + a.shorts, hair = '#' + a.hair;
+  const legs = [t + Math.PI, t].map(p => {
+    const th = 0.2 + 0.8 * Math.sin(p);
+    const kn = 0.25 + 1.5 * Math.pow(0.5 + 0.5 * Math.sin(p - 1.6), 1.4);
+    const knee = seg(hip, 46, th), ank = seg(knee, 46, th - kn);
+    const toe = [ank[0] + 15, ank[1] + 2 - Math.max(0, Math.sin(p - 1.6)) * 6];
+    return { knee, ank, toe };
+  });
+  const arms = [t, t + Math.PI].map(p => {
+    const ua = -0.85 * Math.sin(p) + 0.1;
+    const el = seg(sh, 30, ua), hand = seg(el, 28, ua + 1.7);
+    return { el, hand };
+  });
+  if (a.grade >= 4) { x.save(); x.shadowColor = GRADES[a.grade][1]; x.shadowBlur = 28; x.fillStyle = 'rgba(0,0,0,0)'; x.beginPath(); x.ellipse(128, 120, 40, 90, 0, 0, 7); x.fillStyle = GRADES[a.grade][1] + '30'; x.fill(); x.restore(); }
+  if (a.species === 'wing') wing(x, sh, t, true);
+  // 뒤쪽 팔·다리 (어둡게)
+  const bl = legs[0], ba = arms[1];
+  limb(x, [sh, ba.el, ba.hand], 10 * bw, skinB);
+  limb(x, [hip, bl.knee, bl.ank], 14 * bw, skinB);
+  limb(x, [hip, seg(hip, 24, Math.atan2(bl.knee[0] - hip[0], bl.knee[1] - hip[1]))], 17 * bw, shade(a.shorts, 0.75));
+  limb(x, [bl.ank, bl.toe], 9, '#2b2f3d');
+  if (a.species === 'sea') { // 꼬리지느러미
+    x.beginPath(); x.moveTo(hip[0] - 8, hip[1] - 4); x.quadraticCurveTo(hip[0] - 40, hip[1] + 10 + Math.sin(t * 2) * 6, hip[0] - 62, hip[1] - 2);
+    x.lineTo(hip[0] - 50, hip[1] + 18); x.quadraticCurveTo(hip[0] - 30, hip[1] + 12, hip[0] - 6, hip[1] + 8);
+    x.fillStyle = skinB; x.fill(); x.strokeStyle = OUT; x.lineWidth = 2.5; x.stroke();
+  }
+  // 몸통 (셔츠)
+  const tw = 15 * bw;
+  x.beginPath();
+  const nx = Math.cos(lean), ny = Math.sin(lean);
+  x.moveTo(sh[0] - nx * tw, sh[1] - ny * tw); x.lineTo(sh[0] + nx * tw * 0.9, sh[1] + ny * tw * 0.9);
+  x.quadraticCurveTo(hip[0] + nx * tw * 1.2, (sh[1] + hip[1]) / 2, hip[0] + nx * tw * 0.85, hip[1] + ny * tw * 0.85);
+  x.lineTo(hip[0] - nx * tw * 0.85, hip[1] - ny * tw * 0.85);
+  x.quadraticCurveTo(hip[0] - nx * tw * 1.15, (sh[1] + hip[1]) / 2, sh[0] - nx * tw, sh[1] - ny * tw);
+  const g = x.createLinearGradient(sh[0] - 20, 0, sh[0] + 20, 0); g.addColorStop(0, shade(a.shirt, 0.8)); g.addColorStop(1, shirt);
+  x.fillStyle = g; x.fill(); x.strokeStyle = OUT; x.lineWidth = 3; x.stroke();
+  // 번호판
+  x.fillStyle = '#ffffffd0'; x.fillRect(sh[0] - 6, sh[1] + 16, 16, 12); x.fillStyle = OUT; x.font = 'bold 10px sans-serif'; x.fillText(String(roster.indexOf(a) + 1), sh[0] - 1, sh[1] + 26);
+  // 앞쪽 다리
+  const fl = legs[1];
+  limb(x, [hip, fl.knee, fl.ank], 15 * bw, skin);
+  limb(x, [hip, seg(hip, 24, Math.atan2(fl.knee[0] - hip[0], fl.knee[1] - hip[1]))], 18 * bw, shorts);
+  limb(x, [fl.ank, fl.toe], 10, '#3a3f52');
+  // 목·머리 (옆얼굴, 오른쪽 봄)
+  const head = [sh[0] + 10, sh[1] - 26];
+  limb(x, [sh, [head[0] - 2, head[1] + 10]], 9 * bw, skinB);
+  if (a.species === 'wing') wing(x, sh, t + 0.3, false);
+  x.beginPath(); x.ellipse(head[0], head[1], 17, 20, 0.1, 0, 7); x.fillStyle = skin; x.fill(); x.strokeStyle = OUT; x.lineWidth = 3; x.stroke();
+  // 코·턱 윤곽
+  x.beginPath(); x.moveTo(head[0] + 15, head[1] - 2); x.lineTo(head[0] + 19, head[1] + 4); x.lineTo(head[0] + 14, head[1] + 6); x.fillStyle = skin; x.fill(); x.stroke();
+  // 눈
+  x.fillStyle = a.eye === 'red' ? '#c0392b' : '#2f6fd6'; x.beginPath(); x.ellipse(head[0] + 9, head[1] - 1, 2.6, 4, 0, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.fillRect(head[0] + 9, head[1] - 4, 1.5, 1.5);
+  x.strokeStyle = OUT; x.lineWidth = 2; x.beginPath(); x.moveTo(head[0] + 6, head[1] - 7); x.lineTo(head[0] + 13, head[1] - 8); x.stroke();
+  // 귀 또는 귀지느러미
+  if (a.species === 'sea') {
+    x.beginPath(); x.moveTo(head[0] - 4, head[1]); x.lineTo(head[0] - 22, head[1] - 14); x.lineTo(head[0] - 16, head[1] + 0); x.lineTo(head[0] - 24, head[1] + 8); x.lineTo(head[0] - 4, head[1] + 8);
+    x.fillStyle = shade(a.skin, 0.85); x.fill(); x.strokeStyle = OUT; x.lineWidth = 2; x.stroke();
+    x.strokeStyle = shade(a.skin, 0.6); x.lineWidth = 1.5; for (let j = 0; j < 3; j++) { x.beginPath(); x.moveTo(head[0] - 4 - j * 3, head[1] + 14); x.lineTo(head[0] - 1 - j * 3, head[1] + 20); x.stroke(); }
+  } else { x.beginPath(); x.ellipse(head[0] - 3, head[1] + 2, 4, 6, 0, 0, 7); x.fillStyle = skinB; x.fill(); x.strokeStyle = OUT; x.lineWidth = 2; x.stroke(); }
+  // 머리카락
+  const hg = x.createLinearGradient(0, head[1] - 22, 0, head[1] + 10); hg.addColorStop(0, shade(a.hair, 1.25)); hg.addColorStop(1, hair);
+  x.fillStyle = hg; x.strokeStyle = OUT; x.lineWidth = 2.5;
+  x.beginPath(); x.ellipse(head[0] - 2, head[1] - 7, 18, 15, -0.2, Math.PI * 0.95, Math.PI * 2.15); x.lineTo(head[0] + 14, head[1] - 10);
+  x.quadraticCurveTo(head[0] + 2, head[1] - 6, head[0] - 10, head[1] + 2); x.closePath(); x.fill(); x.stroke();
+  if (a.hairStyle === 'long' || a.hairStyle === 'bob') {
+    const len = a.hairStyle === 'long' ? 46 : 20, sw = Math.sin(t * 2) * 5;
+    x.beginPath(); x.moveTo(head[0] - 14, head[1] - 12);
+    x.quadraticCurveTo(head[0] - 30, head[1] + len * 0.4, head[0] - 36 - len * 0.3, head[1] + len * 0.6 + sw);
+    x.quadraticCurveTo(head[0] - 18, head[1] + len * 0.4, head[0] - 6, head[1] + 4); x.closePath(); x.fill(); x.stroke();
+  }
+  // 앞쪽 팔
+  const fa = arms[0];
+  limb(x, [sh, fa.el, fa.hand], 11 * bw, skin);
+  limb(x, [sh, seg(sh, 12, Math.atan2(fa.el[0] - sh[0], fa.el[1] - sh[1]))], 14 * bw, shirt);
+  if (a.species === 'sea') { x.beginPath(); x.moveTo(fa.el[0], fa.el[1]); x.lineTo(fa.el[0] - 12, fa.el[1] + 4); x.lineTo(fa.el[0] - 2, fa.el[1] + 10); x.fillStyle = shade(a.skin, 0.8); x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); }
+  x.restore();
+}
+
+// ---------- 초상화 ----------
+let dice = null;
+try {
+  const core = await import('https://cdn.jsdelivr.net/npm/@dicebear/core@9.4.3/+esm');
+  const style = await import('https://cdn.jsdelivr.net/npm/@dicebear/lorelei@9.4.3/+esm');
+  dice = { core, style };
+} catch (e) { console.warn('DiceBear 불러오기 실패', e); }
+const faceCache = new Map();
+function face(a) {
+  if (!dice) return Promise.resolve(null);
+  if (faceCache.has(a.seed)) return Promise.resolve(faceCache.get(a.seed));
+  const uri = dice.core.createAvatar(dice.style, {
+    seed: a.seed, hairColor: [a.hair], skinColor: [a.skin], eyesColor: [a.eye === 'red' ? 'c0392b' : '2f6fd6'],
+    beardProbability: a.female ? 0 : 10, earringsProbability: 0,
+  }).toDataUri();
+  return new Promise(r => { const im = new Image(); im.onload = () => { faceCache.set(a.seed, im); r(im); }; im.onerror = () => r(null); im.src = uri; });
+}
+async function drawPortrait(cv, a) {
+  const x = cv.getContext('2d'), S = cv.width;
+  x.clearRect(0, 0, S, S);
+  if (mode === 'dot') { // 앞을 보고 달리는 칸을 정수 배로 키우고 등급 색 배경
+    const g = GRADES[a.grade][1], bg = x.createRadialGradient(S / 2, S * 0.45, 2, S / 2, S / 2, S * 0.7);
+    bg.addColorStop(0, g + (a.grade >= 4 ? 'aa' : '55')); bg.addColorStop(1, '#10151f');
+    x.fillStyle = bg; x.fillRect(0, 0, S, S);
+    if (a.grade >= 4) { // 고급 등급 반짝이(도트 별)
+      let sd = [...a.seed].reduce((h, ch) => h * 31 + ch.charCodeAt(0) | 0, 7);
+      const rnd = () => ((sd = sd * 1103515245 + 12345 | 0) >>> 0) / 4294967296;
+      x.fillStyle = '#fff6d0'; const u = S / 56;
+      for (let n = 0; n < 9; n++) { const px = Math.floor(rnd() * 52) * u, py = Math.floor(rnd() * 52) * u; x.fillRect(px, py + u, u * 3, u); x.fillRect(px + u, py, u, u * 3); }
+    }
+    x.imageSmoothingEnabled = false;
+    const crop = S >= 192 ? [8, 0, 48, 48] : [4, 4, 56, 56];
+    x.drawImage(a.front, 64 + crop[0], crop[1], crop[2], crop[3], 0, 0, S, S);
+    return;
+  }
+  const g = GRADES[a.grade][1];
+  x.fillStyle = g + '33'; x.fillRect(0, 0, S, S);
+  if (a.species === 'wing') { x.save(); x.scale(S / 256, S / 256); wing(x, [190, 170], 0, true); x.translate(-120, 0); x.scale(-1, 1); x.translate(-256, 0); wing(x, [190, 170], 0, true); x.restore(); }
+  if (a.species === 'sea') { x.save(); x.scale(S / 128, S / 128); x.fillStyle = shade(a.skin, 0.8); x.strokeStyle = OUT; x.lineWidth = 2;
+    for (const sx of [1, -1]) { x.save(); x.translate(64, 0); x.scale(sx, 1); x.beginPath(); x.moveTo(34, 62); x.lineTo(58, 44); x.lineTo(50, 64); x.lineTo(60, 76); x.lineTo(34, 74); x.fill(); x.stroke(); x.restore(); } x.restore(); }
+  const im = await face(a);
+  if (im) x.drawImage(im, 0, 0, S, S);
+  else { x.save(); x.scale(S / 256, S / 256); x.translate(-60, 40); drawVector(x, a, 0); x.restore(); }
+}
+
+// ---------- 3D 경기장 ----------
+const canvas = document.getElementById('c');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.42, 0.62, 0.86, 1);
+scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR; scene.fogStart = 40; scene.fogEnd = 90; scene.fogColor = new BABYLON.Color3(0.62, 0.76, 0.92);
+new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.3, 1, -0.4), scene).intensity = 1.05;
+const cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(-8, 7, -11), scene);
+// 폰 세로 화면에서도 좌우가 좁아지지 않게 가로 시야를 고정
+cam.fovMode = BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED; cam.fov = 1.0; cam.minZ = 0.1;
+
+const FINISH = 120, LANES = 6, LANE_W = 1.25;
+function texMat(name, w, h, paint, uS = 1, vS = 1) {
+  const t = new BABYLON.DynamicTexture(name, { width: w, height: h }, scene, true);
+  paint(t.getContext(), w, h); t.update(); t.uScale = uS; t.vScale = vS;
+  t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+  const m = new BABYLON.StandardMaterial(name + 'm', scene); m.diffuseTexture = t; m.specularColor = BABYLON.Color3.Black(); return m;
+}
+const grass = BABYLON.MeshBuilder.CreateGround('grass', { width: 400, height: 120 }, scene);
+grass.position.set(FINISH / 2, -0.02, 10);
+grass.material = texMat('grass', 128, 128, (x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#4f8f45' : '#5a9b4f'; x.fillRect(i * w / 16, 0, w / 16, h); } }, 40, 1);
+const trackW = LANES * LANE_W + 1;
+const track = BABYLON.MeshBuilder.CreateGround('track', { width: 400, height: trackW }, scene);
+track.position.set(FINISH / 2, 0, (LANES - 1) * LANE_W / 2);
+track.material = texMat('track', 256, 256, (x, w, h) => {
+  x.fillStyle = '#b8503b'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < .5 ? '#a9462f' : '#c45a44'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  x.fillStyle = '#f2efe8'; for (let l = 0; l <= LANES; l++) x.fillRect(0, (0.5 + l * LANE_W) / trackW * h - 1.5, w, 3);
+}, 40, 1);
+const fin = BABYLON.MeshBuilder.CreateGround('fin', { width: 0.5, height: trackW }, scene);
+fin.position.set(FINISH, 0.01, track.position.z);
+fin.material = texMat('finm', 32, 64, (x, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(j * w / 2, i * h / 8, w / 2, h / 8); } });
+// 관중석
+const stands = BABYLON.MeshBuilder.CreateBox('st', { width: 400, height: 4, depth: 6 }, scene);
+stands.position.set(FINISH / 2, 2, track.position.z + trackW / 2 + 6); stands.rotation.x = -0.35;
+stands.material = texMat('crowd', 512, 64, (x, w, h) => {
+  x.fillStyle = '#3a4458'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++) { x.fillStyle = ['#e94f4f', '#f2b544', '#3f86e0', '#f4f4f4', '#9a5ce0', '#4fb06b'][i % 6]; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+}, 20, 1);
+for (let i = 0; i < 14; i++) { // 표지판 기둥: 속도감
+  const p = BABYLON.MeshBuilder.CreateBox('p' + i, { width: 0.3, height: 2.4, depth: 0.3 }, scene);
+  p.position.set(i * 10, 1.2, -1.4);
+  const m = new BABYLON.StandardMaterial('pm' + i, scene); m.diffuseColor = new BABYLON.Color3(0.95, 0.95, 0.95); p.material = m;
+}
+
+// 선수 판(빌보드)
+const runners = [];
+function spriteMat(name, tex) {
+  const m = new BABYLON.StandardMaterial(name, scene);
+  m.diffuseTexture = tex; m.diffuseTexture.hasAlpha = true; m.useAlphaFromDiffuseTexture = true;
+  m.emissiveColor = new BABYLON.Color3(1, 1, 1); m.disableLighting = true; m.backFaceCulling = false; return m;
+}
+function buildRunners() {
+  for (const r of runners) { r.dot.dispose(); r.vec.dispose(); r.blob.dispose(); }
+  runners.length = 0;
+  roster.forEach((a, i) => {
+    a.strip = lpcSheet(a, 3); a.front = lpcSheet(a, 2);
+    const dt = new BABYLON.DynamicTexture('dt' + i, { width: 512, height: 64 }, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+    dt.getContext().drawImage(a.strip, 0, 0); dt.update(); dt.uScale = 1 / 8;
+    const dot = BABYLON.MeshBuilder.CreatePlane('dot' + i, { size: 2.3 }, scene);
+    dot.material = spriteMat('dm' + i, dt); dot.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y;
+    const vt = new BABYLON.DynamicTexture('vt' + i, { width: 256, height: 256 }, scene, true);
+    const vec = BABYLON.MeshBuilder.CreatePlane('vec' + i, { size: 2.6 }, scene);
+    vec.material = spriteMat('vm' + i, vt); vec.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y;
+    const blob = BABYLON.MeshBuilder.CreateDisc('b' + i, { radius: 0.45, tessellation: 20 }, scene);
+    blob.rotation.x = Math.PI / 2; const bm = new BABYLON.StandardMaterial('bm' + i, scene); bm.diffuseColor = BABYLON.Color3.Black(); bm.alpha = 0.35; blob.material = bm;
+    runners.push({ a, dot, dt, vec, vt, blob, lane: i, x: 0, v: 0, phase: Math.random() * 6, done: false, skillAt: 0.45 + Math.random() * 0.4, used: false });
+  });
+  applyMode(); resetRace(); shown = '';
+}
+let raceT = 0, finishedAt = 0;
+// form: 판마다 컨디션, 그룹이 갈리게
+function resetRace() { raceT = 0; finishedAt = 0; dir.idx = 0; dir.t = 0; skillFocus = null; for (const r of runners) { r.x = 0; r.v = 0; r.done = false; r.used = false; r.boost = 0; r.form = 0.9 + Math.random() * 0.18; } }
+let realT = 0, slowUntil = 0;
+
+// ---------- 컷인 ----------
+const SKILLS = { heavy: ['중력 돌파', '바위 같은 발걸음'], wing: ['상승 기류', '깃털 활주'], sea: ['물결 추진', '해류 가르기'] };
+const cut = document.getElementById('cut'); let cutTimer = 0;
+async function cutIn(r) {
+  skillFocus = { r, until: realT + 1.4 };
+  if (r.a.grade >= 4) slowUntil = realT + 1.3;
+  cut.classList.toggle('dot', mode === 'dot');
+  document.getElementById('cutSkill').textContent = pick(SKILLS[r.a.species]);
+  document.getElementById('cutWho').textContent = `${r.a.name} · ${SPECIES[r.a.species].name} · ${GRADES[r.a.grade][0]}`;
+  await drawPortrait(document.getElementById('cutPic'), r.a);
+  cut.classList.add('on'); clearTimeout(cutTimer); cutTimer = setTimeout(() => cut.classList.remove('on'), 1400);
+}
+
+// ---------- 화면 모드 ----------
+let mode = 'dot';
+function applyMode() {
+  for (const r of runners) { r.dot.isVisible = mode === 'dot'; r.vec.isVisible = mode === 'vec'; }
+  document.getElementById('mDot').setAttribute('aria-pressed', mode === 'dot');
+  document.getElementById('mVec').setAttribute('aria-pressed', mode === 'vec');
+  renderRoster();
+}
+function renderRoster() {
+  const el = document.getElementById('roster'); el.innerHTML = '';
+  for (const a of roster) {
+    const d = document.createElement('div'); d.className = 'card' + (mode === 'dot' ? ' dot' : '');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 112;
+    const [gn, gc] = GRADES[a.grade];
+    d.innerHTML = `<div><b>${roster.indexOf(a) + 1}. ${a.name}</b><small>${SPECIES[a.species].name}${a.female ? ' · 여' : ' · 남'}</small><span class="grade" style="background:${gc}22;color:${gc};border:1px solid ${gc}">${gn}</span></div>`;
+    d.prepend(cv); el.append(d); drawPortrait(cv, a);
+  }
+}
+document.getElementById('mDot').onclick = () => { mode = 'dot'; applyMode(); };
+document.getElementById('mVec').onclick = () => { mode = 'vec'; applyMode(); };
+document.getElementById('reroll').onclick = () => { newRoster(); buildRunners(); };
+
+// ---------- 시점 ----------
+// pos/tgt 는 선두 위치 fx 기준. bb = 선수 그림이 카메라를 향하는 방식
+const LZ = (LANES - 1) * LANE_W / 2, BY = BABYLON.Mesh.BILLBOARDMODE_Y, BA = BABYLON.Mesh.BILLBOARDMODE_ALL;
+const VIEWS = {
+  oblique: { name: '비스듬히', pos: fx => [fx - 4.5, 5.2, -8.5], tgt: fx => [fx + 2.5, 0.9, 3], bb: BY, note: '정한 시점. 무리 전체와 선수 생김새가 같이 보임.' },
+  close:   { name: '가까이', pos: fx => [fx - 1.5, 2.4, -4.8], tgt: fx => [fx + 1.5, 1.2, 2], bb: BY, note: '비스듬히 확대. 기술 컷인 전후나 결승 직전에 쓸 만한 거리. 그림의 세밀함이 드러남.' },
+  side:    { name: '옆에서', pos: fx => [fx + 1, 1.8, -12], tgt: fx => [fx + 1, 1.2, 3], bb: BY, note: 'TV 중계처럼 낮게 옆에서. 앞 레인 선수가 뒤 레인을 가림.' },
+  top:     { name: '위에서', pos: fx => [fx + 1, 22, LZ - 4], tgt: fx => [fx + 1, 0, LZ], bb: BA, note: '순위와 간격은 가장 잘 보이지만 선수가 작아 생김새가 안 보임.' },
+  sideTop: { name: '옆+위', pos: fx => [fx + 1, 9, -8], tgt: fx => [fx + 1, 0.5, LZ], bb: BA, note: '옆에서 보되 높이 올라가 내려다봄. 뒤쪽 각도가 없어 걸음이 어색하지 않고 레인도 잘 보임.' },
+  auto:    { name: '중계(자동)', note: '출발은 위에서 전체 → 중반은 선두 그룹(5초)·중위권·후미(2.5초씩)를 돌아가며 → 기술을 쓴 선수에게 바로 → 결승 직전 선두 그룹 낮은 옆. 유니크 이상 기술과 결승 접전은 느린 화면.' },
+  chase:   { name: '뒤에서', pos: fx => [fx - 11, 3.2, LZ], tgt: fx => [fx + 6, 1, LZ], bb: BY, note: '뒤따라가는 시점. 납작한 그림이라 옆모습이 그대로 보이는 한계가 드러남.' },
+};
+let view = 'oblique', snap = true;
+const viewsEl = document.getElementById('views');
+for (const [k, v] of Object.entries(VIEWS)) {
+  const b = document.createElement('button'); b.id = 'v_' + k; b.textContent = v.name;
+  b.onclick = () => setView(k); viewsEl.append(b);
+}
+// 중계: 간격 2.2m 넘게 벌어지면 다른 그룹
+function groupsOf() {
+  const s = [...runners].sort((a, b) => b.x - a.x), g = [[s[0]]];
+  for (let i = 1; i < s.length; i++) { if (s[i - 1].x - s[i].x > 2.2) g.push([]); g[g.length - 1].push(s[i]); }
+  return g;
+}
+const dir = { idx: 0, t: 0 };
+let skillFocus = null;
+function groupShot(vk, g, label) { const xs = g.map(r => r.x), hi = Math.max(...xs), lo = Math.min(...xs); return { vk, center: (hi + lo) / 2, spread: hi - lo, label }; }
+function autoShot(p, realT, rdt) {
+  if (skillFocus && realT < skillFocus.until) return { vk: 'close', center: skillFocus.r.x, spread: 0, label: '기술 · ' + skillFocus.r.a.name };
+  const gs = groupsOf();
+  if (p < 0.1) return groupShot('top', runners, '출발');
+  if (p > 0.85) return groupShot('side', gs[0], '결승 직전 · 선두 그룹');
+  dir.t += rdt;
+  if (dir.idx >= gs.length) dir.idx = 0;
+  if (dir.t > (dir.idx === 0 ? 5 : 2.5)) { dir.t = 0; dir.idx = (dir.idx + 1) % gs.length; }
+  const names = gs.length === 2 ? ['선두 그룹', '후미'] : gs.map((_, i) => i === 0 ? '선두 그룹' : i === gs.length - 1 ? '후미' : '중위권');
+  return groupShot('sideTop', gs[dir.idx], names[dir.idx] + (gs.length > 1 ? ` (${gs[dir.idx].length}명)` : ''));
+}
+let shown = '';
+function setView(k) {
+  view = k; snap = true; shown = '';
+  for (const kk of Object.keys(VIEWS)) document.getElementById('v_' + kk).setAttribute('aria-pressed', kk === k);
+  document.getElementById('viewNote').textContent = VIEWS[k].note;
+}
+
+// ---------- 경기 진행 ----------
+const hud = document.getElementById('hud'), shotEl = document.getElementById('shot');
+function updHud() {
+  hud.innerHTML = runners.map(r => `<i style="left:${Math.min(100, r.x / FINISH * 100)}%;background:${GRADES[r.a.grade][1]}"></i>`).join('');
+}
+const camPos = new BABYLON.Vector3(-8, 7, -11), camTgt = new BABYLON.Vector3(0, 0.8, 3), curTgt = camTgt.clone();
+scene.onBeforeRenderObservable.add(() => {
+  const rdt = Math.min(0.05, engine.getDeltaTime() / 1000); realT += rdt;
+  // 느린 화면: 유니크 이상 기술 / 결승 접전(선두 둘 0.6m 안, 결승 4m 전)
+  const top2 = runners.filter(r => !r.done).sort((a, b) => b.x - a.x);
+  const photo = top2.length > 1 && top2[0].x > FINISH - 4 && top2[0].x - top2[1].x < 0.6;
+  const slow = realT < slowUntil || photo;
+  const dt = rdt * (slow ? 0.3 : 1);
+  raceT += dt;
+  let lead = 0;
+  for (const r of runners) {
+    if (!r.done) {
+      const target = 8.2 * r.form * SPECIES[r.a.species].speed * (1 + r.a.grade * 0.012) + Math.sin(raceT * 0.7 + r.lane * 1.3) * 0.5 + (r.boost > 0 ? 2.2 : 0);
+      r.v += (target - r.v) * Math.min(1, dt * (raceT < 1.5 ? 1.2 : 2));
+      r.x += r.v * dt; r.boost -= dt;
+      if (!r.used && r.x / FINISH > r.skillAt) { r.used = true; r.boost = 1.6; cutIn(r); }
+      if (r.x >= FINISH) { r.done = true; r.v = 0; }
+    } else r.v *= 0.95;
+    lead = Math.max(lead, r.x);
+    r.phase += dt * (r.v * 1.15 + 0.3);
+    const fly = r.a.species === 'wing' ? 0.25 + Math.sin(raceT * 3 + r.lane) * 0.12 : 0;
+    const z = r.lane * LANE_W;
+    r.dot.position.set(r.x, 1.15 + fly, z); r.vec.position.set(r.x, 1.3 + fly, z); r.blob.position.set(r.x, 0.02, z);
+    if (mode === 'dot') { r.dt.uOffset = Math.floor((r.phase * 8 / (Math.PI * 2)) % 8) / 8; }
+    else { drawVector(r.vt.getContext(), r.a, r.phase); r.vt.update(); }
+  }
+  if (runners.every(r => r.done)) { finishedAt += dt; if (finishedAt > 2.5) resetRace(); }
+  // 고정 시점은 무리 전체, 중계는 감독이 고른 그룹·선수. 가까이 보기(고정)는 선두
+  const shot = view === 'auto' ? autoShot(lead / FINISH, realT, rdt)
+    : view === 'close' ? { vk: 'close', center: lead, spread: 0, label: '' } : groupShot(view, runners, '');
+  const vk = shot.vk, V = VIEWS[vk], spread = shot.spread;
+  const fx = Math.min(shot.center - (vk === 'close' ? 1.5 : 0.5), FINISH);
+  const key = vk + shot.label.replace(/ \(.*/, '');
+  if (key !== shown) { // 장면이 바뀌면 TV 처럼 바로 자름
+    if (shown && view === 'auto') snap = true;
+    shown = key; for (const r of runners) r.dot.billboardMode = r.vec.billboardMode = V.bb;
+  }
+  shotEl.textContent = (shot.label || '') + (slow ? ' · 느린 화면' : ''); shotEl.hidden = !shotEl.textContent;
+  camPos.set(...V.pos(fx)); camTgt.set(...V.tgt(fx));
+  if (vk !== 'close') { // 무리가 벌어지면 그만큼 물러남
+    const off = camPos.subtract(camTgt), halfW = off.length() * Math.tan(cam.fov / 2);
+    const k = Math.min(3, Math.max(1, (spread / 2 + 2.5) / halfW));
+    camPos.copyFrom(camTgt.add(off.scale(k)));
+  }
+  camTgt.copyFrom(BABYLON.Vector3.Lerp(curTgt, camTgt, snap ? 1 : Math.min(1, dt * 3))); curTgt.copyFrom(camTgt);
+  cam.position = snap ? camPos.clone() : BABYLON.Vector3.Lerp(cam.position, camPos, Math.min(1, dt * 4)); snap = false;
+  cam.setTarget(camTgt);
+  updHud();
+});
+
+newRoster(); buildRunners(); setView('auto');
+engine.runRenderLoop(() => scene.render());
+addEventListener('resize', () => engine.resize());
+</script>

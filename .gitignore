@@ -1,0 +1,11 @@
+node_modules/
+dist/
+/data/
+models/
+logs/
+conversations/raw/
+archive/
+results/
+repos/
+__pycache__/
+.superpowers/

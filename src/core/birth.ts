@@ -1,0 +1,86 @@
+// 탄생(합성), 탄생 천장, 은퇴 (설계 6-1, 6-2, 6-3, 8)
+import { CHARACTERS, type CharacterDef } from '../data/characters';
+import { addDuplicate } from './breakthrough';
+import { express, inherit, type Genome, type Species } from './genome';
+import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
+import { pick, type Rng } from './rng';
+import { freeSeats, newId, placeAthlete, type Athlete, type GameState, type GeneRecord, type Result } from './state';
+
+export const BIRTH_COST = 200;
+export const RETIRED_USES = 3;
+export const BIRTH_PITY: readonly { at: number; grade: Grade }[] = [
+  { at: 40, grade: 4 }, { at: 80, grade: 5 }, { at: 120, grade: 6 }, { at: 160, grade: 7 }, { at: 200, grade: 8 }, { at: 250, grade: 9 },
+];
+
+export interface BirthOutcome { grade: Grade; character?: string; dup?: 'break' | 'coins'; athlete?: Athlete; pityHit: boolean }
+
+// 대표 성격·특성을 두 유전자 모두 그 값으로: 하나만 바꾸면 목록 앞쪽 우성에 가려질 수 있음
+export function applyCharacter(g: Genome, c: CharacterDef): Genome {
+  const out = structuredClone(g);
+  out.personality = [{ id: c.personality, dom: true }, { id: c.personality, dom: true }];
+  out[c.signatureTraitLocus] = [{ id: c.signatureTrait, dom: true }, { id: c.signatureTrait, dom: true }];
+  return out;
+}
+
+export function pickCharacter(r: Rng, grade: Grade, species: Species): CharacterDef {
+  return pick(r, CHARACTERS.filter((c) => c.grade === grade).map((c) => [c, c.species === species ? 3 : 1] as const));
+}
+
+export function breed(s: GameState, momGeneId: string, dadGeneId: string): Result<BirthOutcome> {
+  const mom = s.genes.find((g) => g.id === momGeneId), dad = s.genes.find((g) => g.id === dadGeneId);
+  if (!mom || !dad || mom === dad) return { ok: false, reason: '서로 다른 유전자 둘을 골라야 함' };
+  if (mom.usesLeft <= 0 || dad.usesLeft <= 0) return { ok: false, reason: '다 쓴 유전자' };
+  if (s.funds < BIRTH_COST) return { ok: false, reason: '연구소 자금 부족' };
+  if (freeSeats(s) < 1) return { ok: false, reason: '연구소와 대기 명단이 꽉 참' };
+
+  s.funds -= BIRTH_COST;
+  for (const g of [mom, dad]) g.usesLeft--;
+  s.genes = s.genes.filter((g) => g.usesLeft > 0);
+
+  const step = BIRTH_PITY[s.pity.birthStep];
+  const pityHit = ++s.pity.birthGauge >= step.at;
+  if (pityHit) {
+    s.pity.birthGauge = 0;
+    s.pity.birthStep = Math.min(s.pity.birthStep + 1, BIRTH_PITY.length - 1);
+  }
+  const grade = rollBirthGrade(s.rng, mom.grade, dad.grade, pityHit ? step.grade : undefined);
+  let genome = inherit(s.rng, mom.genome, dad.genome);
+  const out: BirthOutcome = { grade, pityHit };
+
+  if (grade >= UNIQUE_MIN) {
+    const c = pickCharacter(s.rng, grade, express(genome).species);
+    out.character = c.id;
+    if (c.id in s.charBreak) {
+      out.dup = addDuplicate(s, 'char', c.id, grade) as 'break' | 'coins';
+      return { ok: true, value: out };
+    }
+    addDuplicate(s, 'char', c.id, grade);
+    genome = applyCharacter(genome, c);
+  }
+  out.athlete = { id: newId(s, 'a'), grade, genome, characterId: out.character, lowBreak: 0, origin: 'birth', parents: [mom.id, dad.id] };
+  placeAthlete(s, out.athlete);
+  return { ok: true, value: out };
+}
+
+function storeGene(s: GameState, a: Athlete): GeneRecord {
+  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId };
+  s.genes.push(g);
+  return g;
+}
+
+// 은퇴: 연구소 선수 → 유전자 보관 + 같은 등급 은퇴 코치
+export function retire(s: GameState, athleteId: string): Result<GeneRecord> {
+  const a = s.athletes.find((x) => x.id === athleteId);
+  if (!a) return { ok: false, reason: '연구소에 없는 선수' };
+  s.athletes = s.athletes.filter((x) => x !== a);
+  s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId });
+  return { ok: true, value: storeGene(s, a) };
+}
+
+// 대기 명단의 선수를 뛰지 않고 바로 유전자로
+export function toGene(s: GameState, waitingId: string): Result<GeneRecord> {
+  const a = s.waiting.find((x) => x.id === waitingId);
+  if (!a) return { ok: false, reason: '대기 명단에 없는 선수' };
+  s.waiting = s.waiting.filter((x) => x !== a);
+  return { ok: true, value: storeGene(s, a) };
+}

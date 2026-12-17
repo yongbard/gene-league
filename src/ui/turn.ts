@@ -10,7 +10,7 @@ import { rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
-import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, STAT_NAMES, strengthWord, trainPreview } from './format';
+import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, personName, STAT_NAMES, strengthWord, trainPreview } from './format';
 
 let choices: Record<string, Action> = {};
 let last: TurnReport | null = null;
@@ -19,15 +19,7 @@ const openPreview = new Set<string>(); // 출전 선수 보기를 펼친 선수
 const CONDITION = ['최악', '나쁨', '보통', '좋음', '최고'];
 const DIST: Record<string, string> = { short: '단거리', mile: '마일', middle: '중거리', long: '장거리' };
 
-function nameOf(s: GameState, id: string): string {
-  const mine = [...s.athletes, ...s.waiting].find((a) => a.id === id);
-  if (mine) return athleteName(mine);
-  for (const lab of s.rivals) {
-    if (lab.ace.id === id) return `${lab.name} ${lab.ace.aceName}`;
-    if (lab.athletes.some((a) => a.id === id)) return `${lab.name} 선수`;
-  }
-  return '다른 연구소 선수';
-}
+const nameOf = personName;
 
 const same = (a: Action | undefined, b: Action) => JSON.stringify(a) === JSON.stringify(b);
 const sameRace = (a: Action | undefined, b: Action) => a?.kind === 'race' && b.kind === 'race' && a.raceId === b.raceId;
@@ -73,13 +65,22 @@ function raceLabel(s: GameState, id: string, owner: string): string {
   return nameOf(s, id);
 }
 
-// 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음
-async function play(races: TurnReport['races']): Promise<void> {
-  if (!races.length) return;
-  const { watch } = await import('../race/viewer');
-  const s = getState();
-  await watch(races, (id) => nameOf(s, id));
+// 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음. 조각을 받는 동안 다시 보기를 눌러도 두 번 돌지 않게
+let playing = false;
+export async function play(races: TurnReport['races']): Promise<void> {
+  if (!races.length || playing) return;
+  playing = true;
+  try {
+    const { watch } = await import('../race/viewer');
+    const s = getState();
+    await watch(races, (id) => nameOf(s, id));
+  } finally {
+    playing = false;
+  }
 }
+
+// 같은 경기를 다시 눌러도 고른 작전은 그대로
+export const pickChoice = (prev: Action | undefined, next: Action): Action => (sameRace(prev, next) ? prev! : next);
 
 // ?demo=1#watch: 데모 상태로 달리기·수영·비행 정규전을 한 번씩 돌려 바로 봄 (저장 안 함)
 export function demoWatch(s: GameState): void {
@@ -155,7 +156,7 @@ register('turn', {
     </div>`;
   },
   act(s, act, data) {
-    if (act === 'pick') choices[data.athlete!] = JSON.parse(data.action!);
+    if (act === 'pick') choices[data.athlete!] = pickChoice(choices[data.athlete!], JSON.parse(data.action!));
     if (act === 'strategy') { const c = choices[data.athlete!]; if (c?.kind === 'race') c.strategy = data.strategy as Strategy; }
     if (act === 'preview') { const id = data.athlete!; if (!openPreview.delete(id)) openPreview.add(id); }
     if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));

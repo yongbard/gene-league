@@ -78,8 +78,10 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 /* 고유 기술: 화면 너비 띠 + 등급 색 빛줄기 */
 .rv-cut.unique { padding: 18px 16px; background: repeating-linear-gradient(115deg, transparent 0 18px, color-mix(in srgb, var(--grade) 35%, transparent) 18px 30px), linear-gradient(90deg, rgba(16,21,31,.95), rgba(16,21,31,.85)); border-block: 2px solid var(--grade); }
 .rv-cut.unique strong { font-size: 30px; text-shadow: 0 0 12px var(--grade); }
-.rv-team { position: absolute; left: 16px; right: 16px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px); font-size: 13px; color: var(--accent); text-shadow: 0 1px 3px #000; overflow-wrap: anywhere; }
-.rv-say { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); min-height: 36px; padding: 6px 10px; background: rgba(16,21,31,.8); border-radius: 8px; font-weight: 600; }
+/* 응원 줄과 실황을 세로로 쌓아 실황이 두 줄이 되어도 겹치지 않게 */
+.rv-bottom { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.rv-team { font-size: 13px; color: var(--accent); text-shadow: 0 1px 3px #000; overflow-wrap: anywhere; }
+.rv-say { min-height: 36px; padding: 6px 10px; background: rgba(16,21,31,.8); border-radius: 8px; font-weight: 600; }
 .rv-say:empty { visibility: hidden; }
 .rv-banner { position: absolute; left: 16px; right: 16px; top: 42%; text-align: center; font-size: 30px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; }
 .rv-banner.win { color: var(--accent); font-size: 38px; }

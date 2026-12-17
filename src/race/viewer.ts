@@ -25,7 +25,7 @@ function overlay(): HTMLDivElement {
     <div class="rv-top"><b class="rv-name"></b><button class="rv-skip" type="button">건너뛰기</button></div>
     <div class="rv-hud"></div><div class="rv-shot" hidden></div>
     <div class="rv-cut"><canvas width="128" height="128"></canvas><div><strong></strong><span></span></div></div>
-    <div class="rv-team"></div><div class="rv-say"></div>
+    <div class="rv-bottom"><div class="rv-team"></div><div class="rv-say"></div></div>
     <div class="rv-banner" hidden></div><div class="rv-result" hidden></div>`;
   document.body.append(el);
   return el;

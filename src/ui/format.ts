@@ -27,6 +27,19 @@ export function athleteName(a: Athlete): string {
   return a.characterId ? (CHARACTERS.find((c) => c.id === a.characterId)?.name ?? a.characterId) : `선수 ${a.id}`;
 }
 
+// id 로 이름: 내 선수(연구소·대기), 은퇴한 내 선수(코치 기록), 라이벌. 시즌 끝에 은퇴한 선수도 마지막 경기 화면에 이름이 나오게
+export function personName(s: GameState, id: string): string {
+  const mine = [...s.athletes, ...s.waiting].find((a) => a.id === id);
+  if (mine) return athleteName(mine);
+  const gone = s.retiredCoaches.find((c) => c.athleteId === id);
+  if (gone) return gone.characterId ? (CHARACTERS.find((c) => c.id === gone.characterId)?.name ?? gone.characterId) : `선수 ${id}`;
+  for (const lab of s.rivals) {
+    if (lab.ace.id === id) return `${lab.name} ${lab.ace.aceName}`;
+    if (lab.athletes.some((a) => a.id === id)) return `${lab.name} 선수`;
+  }
+  return '다른 연구소 선수';
+}
+
 export function statLine(a: Athlete, stat: Stat, cap: number): { label: string; value: number; pct: number } {
   const v = a.career.stats[stat];
   return { label: STAT_NAMES[stat], value: Math.round(v), pct: Math.round((v / cap) * 1000) / 10 };

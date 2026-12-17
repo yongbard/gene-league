@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { express } from '../core/genome';
 import { makeAthlete, newGame } from '../core/state';
 import { baseGenome, carrierOf } from '../core/testGenomes';
-import { aptRow, fieldNote, geneRows, gradeColor, gradeName, statLine, strengthWord } from './format';
+import { aptRow, fieldNote, geneRows, gradeColor, gradeName, personName, statLine, strengthWord } from './format';
+import { retire } from '../core/birth';
 
 test('gradeName 10개, gradeColor 는 모두 값이 있음', () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => gradeName(g as never))).toEqual(['일반', '고급', '희귀', '영웅', '유니크', '전설', '신화', '초월', '불멸', '기원']);
@@ -72,4 +73,17 @@ test('fieldNote: 선두 다툼, 혼잡, 둘 다, 없음', () => {
   expect(fieldNote({ front: 3, stalker: 0, mid: 3, closer: 3 })).toBe('선두 다툼 예상 · 혼잡 예상');
   expect(fieldNote({ front: 1, stalker: 2, mid: 1, closer: 0 })).toBe('');
   expect(fieldNote({ front: 0, stalker: 0, mid: 2, closer: 2 })).toBe(''); // 4명은 혼잡 아님
+});
+
+test('personName: 은퇴한 내 선수도 이름으로 (마지막 경기 화면·결과)', () => {
+  const s = newGame(2);
+  const a = makeAthlete(s, { grade: 4, genome: baseGenome(), characterId: 'serin', origin: 'gacha' });
+  const b = makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' });
+  s.athletes.push(a, b);
+  expect(personName(s, a.id)).toBe('세린');
+  retire(s, a.id); retire(s, b.id);
+  expect(personName(s, a.id)).toBe('세린');
+  expect(personName(s, b.id)).toBe(`선수 ${b.id}`);
+  expect(personName(s, s.rivals[0].ace.id)).toBe(`${s.rivals[0].name} ${s.rivals[0].ace.aceName}`);
+  expect(personName(s, 'zzz')).toBe('다른 연구소 선수');
 });

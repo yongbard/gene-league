@@ -5,7 +5,7 @@
 
 ## 현재 상태
 
-- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 62개 통과(main, 화면 없음, 원격 레포 없음). 계획 2(연구소와 턴) docs/plans/2026-12-17-plan2-lab-turns.md 검토 대기.. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함. 비교 시험판에서 도트 다듬는 중.
+- 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 62개 통과(main, 화면 없음, 원격 레포 없음). 계획 2(연구소와 턴) 구현: 시즌 24턴·훈련·코치·기술·경기(숫자 간단판)·라이벌·사건·은퇴 규칙과 폰 메뉴 화면 11개, 시험 126개(브랜치 plan2-lab-turns). 자동 플레이 결과 균형 문제(30시즌 우승 0) 사용자 결정 대기.. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함. 비교 시험판에서 도트 다듬는 중.
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -34,7 +34,7 @@ gene_league_261216/
 ├── README.md
 ├── HISTORY.md
 ├── package.json, tsconfig.json, vite.config.ts   Vite 8 + TypeScript + Vitest (root 는 src)
-├── src/index.html, src/main.ts   게임 페이지 (아직 빈 화면)
+├── src/index.html, src/main.ts, src/style.css   게임 페이지 (폰 세로 메뉴 화면)
 ├── src/core/            규칙 엔진 (화면 없음, 파일마다 .test.ts 시험)
 │   ├── rng.ts               시드 난수 (상태와 함께 저장)
 │   ├── grades.ts            등급 10단계, 탄생·뽑기 확률, 부모 보정
@@ -44,8 +44,17 @@ gene_league_261216/
 │   ├── birth.ts             합성(탄생), 탄생 천장, 은퇴, 유전자로 바꾸기
 │   ├── gacha.ts             선수·코치 뽑기(10연차 확정, 픽업, 천장), 코인 상점
 │   ├── save.ts              저장·불러오기·내보내기
+│   ├── career.ts            능력 상한, 커리어 단계(신인 ~ 하락기)
+│   ├── training.ts          훈련·휴식·체력·컨디션·부상
+│   ├── coaching.ts          코치 칸 3, 코치 효과, 친밀도·코치 사건
+│   ├── skills.ts            기술 배우기, 힌트, 부모 기술 힌트
+│   ├── race.ts              경기 결과 간단판(숫자 순위), 상금 (계획 3 에서 시뮬레이션으로)
+│   ├── rivals.ts            라이벌 연구소 5곳과 에이스
+│   ├── turn.ts              턴 진행, 선택지 사건, 시즌 끝(목표·은퇴)
 │   └── testGenomes.ts       시험용 유전체
-├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만)
+├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만), skills.ts (기술 20 + 고유), races.ts (대회 14), events.ts (사건 8)
+├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), lab, athlete, turn, races, synth, genes, gacha, shop, coaches, settings, more
+├── src/tools/           sim.test.ts (SIM=1 자동 플레이), shot.mjs (폰 크기 스크린숏, logs/shots/)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦
@@ -69,6 +78,9 @@ npm install
 npm test             시험
 npm run typecheck
 npm run dev          개발 서버
+npm run build && npx vite preview    빌드 확인 (주소 뒤 ?demo=1 이면 시험용 상태, 저장 안 함)
+SIM=1 npx vitest run src/tools/sim.test.ts    30시즌 자동 플레이 → logs/sim-{날짜}.txt
+node src/tools/shot.mjs lab turn synth    preview 가 떠 있을 때 폰 크기 스크린숏
 ```
 
 그림 비교 시험판:

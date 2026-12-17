@@ -5,6 +5,8 @@ import type { AptLetter, Genome, Phenotype } from '../core/genome';
 import { GRADE_NAMES, type Grade } from '../core/grades';
 import type { Athlete, GameState, Stat } from '../core/state';
 import { statCap } from '../core/career';
+import { BIRTH_PITY } from '../core/birth';
+import { PITY_MAX } from '../core/gacha';
 import { trainingBonus } from '../core/coaching';
 import { breakLevelOf, failChance, SUB_STAT, trainMult } from '../core/training';
 
@@ -71,5 +73,14 @@ export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: numb
     gain: Math.round(Math.min(10 * m, cap - a.career.stats[stat])),
     sub: Math.round(Math.min(3 * m, cap - a.career.stats[SUB_STAT[stat]])),
     fail: Math.round(failChance(a) * 100),
+  };
+}
+
+export function pityText(s: GameState): { athlete: string; coach: string; birth: string } {
+  const step = BIRTH_PITY[s.pity.birthStep];
+  return {
+    athlete: `천장 ${s.pity.athlete} / ${PITY_MAX}`,
+    coach: `천장 ${s.pity.coach} / ${PITY_MAX}`,
+    birth: `${gradeName(step.grade)} 이상 확정까지 ${step.at - s.pity.birthGauge}번`,
   };
 }

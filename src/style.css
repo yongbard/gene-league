@@ -56,3 +56,6 @@ th, td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: lef
 .seg small { display: block; font-size: 11px; opacity: 0.8; }
 .panel { background: var(--panel); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
 textarea { width: 100%; min-height: 96px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 12px/1.4 monospace; }
+button:disabled { opacity: 0.45; cursor: default; }
+.line > b { white-space: nowrap; }
+button.link { background: none; border: 0; width: 100%; cursor: pointer; }

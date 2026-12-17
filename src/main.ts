@@ -4,6 +4,12 @@ import './ui/athlete';
 import './ui/more';
 import './ui/turn';
 import './ui/races';
+import './ui/synth';
+import './ui/genes';
+import './ui/gacha';
+import './ui/shop';
+import './ui/coaches';
+import './ui/settings';
 import { start } from './ui/app';
 
 start();

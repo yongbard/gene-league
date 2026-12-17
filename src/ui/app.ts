@@ -15,6 +15,7 @@ const screens: Record<string, Screen> = {};
 let state: GameState;
 let demo = false;
 let toast = '';
+let toastUntil = 0; // 화면이 바로 바뀌어도(은퇴 → 보관함) 알림이 잠깐 남게
 
 const store = () => {
   try { return window.localStorage; } catch { return null; }
@@ -51,15 +52,14 @@ function render(): void {
   document.title = `${screen.title} · 유전자 리그`;
   document.getElementById('app')!.innerHTML = `
     <main class="screen">${screen.render(state, decodeURIComponent(arg))}</main>
-    ${toast ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
+    ${toast && Date.now() < toastUntil ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
     <nav class="tabs">${TABS.map(([k, label]) => `<a href="#${k}" class="${k === tab ? 'on' : ''}">${label}</a>`).join('')}</nav>`;
-  toast = '';
 }
 
 export function commit(): void {
   if (!demo) {
     const st = store();
-    if (st && !save(st, state)) toast = '저장하지 못했어요 (브라우저 저장소를 쓸 수 없음)';
+    if (st && !save(st, state)) { toast = '저장하지 못했어요 (브라우저 저장소를 쓸 수 없음)'; toastUntil = Date.now() + 2500; }
   }
   render();
 }
@@ -74,7 +74,7 @@ export function start(): void {
     const [name, arg = ''] = location.hash.slice(1).split('/');
     const screen = screens[name] ?? screens.lab;
     const msg = screen.act?.(state, el.dataset.act!, el.dataset, decodeURIComponent(arg));
-    if (msg) toast = msg;
+    if (msg) { toast = msg; toastUntil = Date.now() + 2500; setTimeout(render, 2600); }
     commit();
   });
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });

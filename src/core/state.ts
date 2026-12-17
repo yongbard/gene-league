@@ -39,7 +39,7 @@ export interface Athlete {
 }
 
 export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[] }
-export interface RetiredCoach { id: string; grade: Grade; athleteId: string; characterId?: string }
+export interface RetiredCoach { id: string; grade: Grade; athleteId: string; characterId?: string; focus: Stat } // 은퇴 때 가장 높던 능력을 맡는 훈련형
 
 export interface GameState {
   version: 1;

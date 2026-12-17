@@ -5,7 +5,7 @@ import { express, inherit, type Genome, type Species } from './genome';
 import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
 import { pick, type Rng } from './rng';
 import { inheritHints } from './skills';
-import { freeSeats, makeAthlete, newId, placeAthlete, type Athlete, type GameState, type GeneRecord, type Result } from './state';
+import { freeSeats, makeAthlete, newId, placeAthlete, STATS, type Athlete, type GameState, type GeneRecord, type Result } from './state';
 
 export const BIRTH_COST = 200;
 export const RETIRED_USES = 3;
@@ -75,7 +75,8 @@ export function retire(s: GameState, athleteId: string): Result<GeneRecord> {
   const a = s.athletes.find((x) => x.id === athleteId);
   if (!a) return { ok: false, reason: '연구소에 없는 선수' };
   s.athletes = s.athletes.filter((x) => x !== a);
-  s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId });
+  const focus = STATS.reduce((best, k) => (a.career.stats[k] > a.career.stats[best] ? k : best), STATS[0]);
+  s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId, focus });
   return { ok: true, value: storeGene(s, a) };
 }
 

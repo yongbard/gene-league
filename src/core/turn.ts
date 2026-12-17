@@ -1,6 +1,6 @@
 // 턴 진행, 선택지 사건, 시즌 끝 (설계 6-6, 9, 계획 2 작업 7)
 import { EVENTS } from '../data/events';
-import { LEAGUE_COUNT, leagueRaces, type RaceDef } from '../data/races';
+import { LEAGUE_COUNT, LEAGUE_NAMES, leagueRaces, type RaceDef } from '../data/races';
 import { retire } from './birth';
 import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
@@ -20,7 +20,8 @@ export interface RaceMine { athleteId: string; place: number; funds: number; gem
 
 export interface TurnReport {
   trained: { athleteId: string; outcome: TrainOutcome }[];
-  races: { raceId: string; order: string[]; mine: RaceMine[] }[];
+  // name·labels 를 담아 둠: 시즌 끝에 리그가 바뀌거나 컵 손님이라도 결과 화면이 이름을 찾을 수 있게 (내 선수 이름표는 빈 글)
+  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[] }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
   seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
@@ -88,7 +89,13 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
 function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnReport): void {
   const rivals = rivalEntrants(s, race);
   const res = resolveRace(s.rng, race, [...mine.map((a) => entrantOf(s, a, race)), ...rivals]);
-  const out: TurnReport['races'][number] = { raceId: race.id, order: res.order, mine: [] };
+  const labels: Record<string, string> = Object.fromEntries(mine.map((a) => [a.id, '']));
+  for (const lab of s.rivals) {
+    for (const a of lab.athletes) labels[a.id] = `${lab.name} 선수`;
+    labels[lab.ace.id] = `${lab.name} ${lab.ace.aceName}`;
+  }
+  for (const e of rivals) if (e.owner.startsWith('guest')) labels[e.id] = `${LEAGUE_NAMES[Number(e.owner.slice(5))]} 선수`;
+  const out: TurnReport['races'][number] = { raceId: race.id, name: race.name, order: res.order, labels, mine: [] };
   for (const a of mine) {
     const place = res.order.indexOf(a.id) + 1;
     const p = prize(race, place);
@@ -130,7 +137,8 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
 
 function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   const targets = s.athletes.filter((a) => a.career.target).map((a) => ({ athleteId: a.id, met: a.career.target!.met }));
-  for (const a of s.athletes) if (a.career.target) a.career.slump = !a.career.target.met;
+  for (const a of s.athletes) a.career.slump = !!a.career.target && !a.career.target.met; // 목표가 없으면 슬럼프 없음
+  for (const a of s.waiting) a.career.target = null; // 대기 명단 선수는 지난 시즌 목표를 들고 오지 않게
   const retired = s.athletes.filter((a) => a.career.season >= a.career.length).map((a) => a.id);
   for (const id of retired) retire(s, id);
   s.pending = s.pending.filter((p) => !retired.includes(p.athleteId));

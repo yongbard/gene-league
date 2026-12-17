@@ -1,6 +1,6 @@
 // 턴 화면: 선수마다 행동 고르기 → 턴 넘기기 → 결과, 선택지 사건 (계획 2 작업 10)
 import { EVENTS } from '../data/events';
-import { LEAGUE_NAMES, leagueRaces } from '../data/races';
+import { LEAGUE_NAMES } from '../data/races';
 import { SKILLS } from '../data/skills';
 import { STATS, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
@@ -20,7 +20,7 @@ function nameOf(s: GameState, id: string): string {
     if (lab.ace.id === id) return `${lab.name} ${lab.ace.aceName}`;
     if (lab.athletes.some((a) => a.id === id)) return `${lab.name} 선수`;
   }
-  return '은퇴한 선수';
+  return '다른 연구소 선수';
 }
 
 const same = (a: Action | undefined, b: Action) => JSON.stringify(a) === JSON.stringify(b);
@@ -41,8 +41,8 @@ function reportView(s: GameState, r: TurnReport): string {
     parts.push(`${esc(nameOf(s, t.athleteId))}: ${t.outcome.failed ? '훈련 실패, 부상 2턴 · ' : ''}${g}`);
   }
   for (const race of r.races) {
-    const def = leagueRaces(s.league).find((x) => x.id === race.raceId)!;
-    parts.push(`<b>${esc(def.name)}</b> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(nameOf(s, id))}`).join(' · ')}`);
+    const label = (id: string) => race.labels[id] || nameOf(s, id);
+    parts.push(`<b>${esc(race.name)}</b> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);

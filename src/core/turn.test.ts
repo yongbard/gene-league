@@ -242,3 +242,40 @@ test('목표 경기에서 순위 안에 들면 met', () => {
   endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-3' } });
   expect(a.career.target.met).toBe(true);
 });
+
+test('경기 결과에 대회 이름과 모든 출전자 이름표가 담김 (승격한 턴 24 컵 포함)', () => {
+  const s = setup(1);
+  s.turn = 24;
+  for (const k of Object.keys(s.standings)) s.standings[k] = k === 'me' ? 100 : 0;
+  const r = endTurn(s, { [s.athletes[0].id]: { kind: 'race', raceId: 'C0-24' } });
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(s.league).toBe(1);
+  const race = r.value.races[0];
+  expect(race.name).toBe('제네시스 컵');
+  for (const id of race.order) expect(id in race.labels).toBe(true);
+  for (const id of race.order.filter((x) => x !== s.athletes[0].id)) expect(race.labels[id]).toBeTruthy();
+  expect(Object.values(race.labels).some((l) => l.includes('리그 선수'))).toBe(true); // 컵 손님
+});
+
+test('대기 명단 선수의 목표는 시즌 끝에 지워짐', async () => {
+  const s = setup(1);
+  const { moveToWaiting } = await import('./state');
+  const a = s.athletes[0];
+  a.career.target = { raceId: 'L0-21', place: 1, met: true };
+  moveToWaiting(s, a.id);
+  s.turn = 24;
+  endTurn(s, {});
+  expect(a.career.target).toBeNull();
+});
+
+test('목표가 없으면 지난 시즌 슬럼프도 풀림', () => {
+  const s = setup(1);
+  const a = s.athletes[0];
+  a.career.slump = true;
+  a.career.target = null;
+  s.turn = 24;
+  // 턴 24 에는 남은 경기가 없어 목표가 생기지 않음
+  endTurn(s, allRest(s));
+  expect(a.career.slump).toBe(false);
+});

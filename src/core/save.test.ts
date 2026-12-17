@@ -69,3 +69,16 @@ test('범위 밖 천장 단계, 객체 아닌 선수, 자리가 빠진 유전체
   st.data[SAVE_KEY] = JSON.stringify(s);
   expect(load(st)).toEqual(s);
 });
+
+test('커리어가 빠진 선수, 시즌·턴이 없는 저장 → null', () => {
+  const st = memStore();
+  const s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  const noCareer = structuredClone(s) as unknown as { athletes: Record<string, unknown>[] };
+  delete noCareer.athletes[0].career;
+  st.data[SAVE_KEY] = JSON.stringify(noCareer);
+  expect(load(st)).toBeNull();
+  const { season: _, ...noSeason } = s;
+  st.data[SAVE_KEY] = JSON.stringify(noSeason);
+  expect(load(st)).toBeNull();
+});

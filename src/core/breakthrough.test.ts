@@ -5,11 +5,11 @@ import { LOCI } from '../data/loci';
 import { addDuplicate, breakBonus, lowBreak, lowBreakCap } from './breakthrough';
 import { randomGenome } from './genome';
 import { makeRng } from './rng';
-import { newGame, type Athlete, type GameState } from './state';
+import { makeAthlete, newGame, type Athlete, type GameState } from './state';
 import type { Grade } from './grades';
 
 function athlete(s: GameState, grade: Grade, characterId?: string): Athlete {
-  const a: Athlete = { id: `a${s.nextId++}`, grade, genome: randomGenome(makeRng(s.nextId)), lowBreak: 0, origin: 'gacha', characterId };
+  const a: Athlete = makeAthlete(s, { grade, genome: randomGenome(makeRng(s.nextId)), origin: 'gacha', characterId });
   s.athletes.push(a);
   return a;
 }

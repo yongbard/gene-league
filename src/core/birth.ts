@@ -4,7 +4,7 @@ import { addDuplicate } from './breakthrough';
 import { express, inherit, type Genome, type Species } from './genome';
 import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
 import { pick, type Rng } from './rng';
-import { freeSeats, newId, placeAthlete, type Athlete, type GameState, type GeneRecord, type Result } from './state';
+import { freeSeats, makeAthlete, newId, placeAthlete, type Athlete, type GameState, type GeneRecord, type Result } from './state';
 
 export const BIRTH_COST = 200;
 export const RETIRED_USES = 3;
@@ -57,7 +57,7 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
     addDuplicate(s, 'char', c.id, grade);
     genome = applyCharacter(genome, c);
   }
-  out.athlete = { id: newId(s, 'a'), grade, genome, characterId: out.character, lowBreak: 0, origin: 'birth', parents: [mom.id, dad.id] };
+  out.athlete = makeAthlete(s, { grade, genome, characterId: out.character, origin: 'birth', parents: [mom.id, dad.id] });
   placeAthlete(s, out.athlete);
   return { ok: true, value: out };
 }

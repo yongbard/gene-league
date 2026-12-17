@@ -1,7 +1,7 @@
 // 저장·불러오기·내보내기 (설계 13: 기기 안 저장 + 백업)
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
-import type { GameState } from './state';
+import { STATS, type GameState } from './state';
 
 export const SAVE_KEY = 'geneLeague.save.v1';
 export const BROKEN_KEY = 'geneLeague.save.broken';
@@ -14,14 +14,19 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 // 불러온 저장(특히 붙여 넣은 글)은 믿을 수 없음: 나중에 합성·표시에서 멈추지 않게 구조까지 확인
 const validGenome = (g: unknown) => isObj(g) && LOCI.every((l) => Array.isArray(g[l.id]) && (g[l.id] as unknown[]).length === 2
   && (g[l.id] as unknown[]).every((a) => isObj(a) && typeof a.id === 'string' && typeof a.dom === 'boolean'));
-const validEntries = (xs: unknown, needGenome: boolean) => Array.isArray(xs)
-  && xs.every((e) => isObj(e) && typeof e.id === 'string' && isNum(e.grade) && (!needGenome || validGenome(e.genome)));
+const validCareer = (c: unknown) => isObj(c) && isObj(c.stats) && STATS.every((k) => isNum((c.stats as Record<string, unknown>)[k]))
+  && ['hp', 'condition', 'season', 'length', 'injured', 'skillPoints', 'wins', 'races'].every((k) => isNum(c[k]))
+  && Array.isArray(c.skills) && Array.isArray(c.coaches) && c.coaches.length === 3 && isObj(c.hints) && isObj(c.friendship);
+const validEntries = (xs: unknown, needGenome: boolean, needCareer = false) => Array.isArray(xs)
+  && xs.every((e) => isObj(e) && typeof e.id === 'string' && isNum(e.grade) && (!needGenome || validGenome(e.genome))
+    && (!needCareer || validCareer(e.career)));
 
 function valid(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false;
   if (!isObj(x.rng) || !isNum(x.rng.s)) return false;
   if (!['gems', 'funds', 'coins', 'nextId'].every((k) => isNum(x[k]))) return false;
-  if (!['athletes', 'waiting', 'genes'].every((k) => validEntries(x[k], true)) || !validEntries(x.retiredCoaches, false)) return false;
+  if (!['athletes', 'waiting'].every((k) => validEntries(x[k], true, true)) || !validEntries(x.genes, true)) return false;
+  if (!validEntries(x.retiredCoaches, false) || !isNum(x.season) || !isNum(x.turn) || !Array.isArray(x.pending)) return false;
   if (!isObj(x.charBreak) || !isObj(x.coachBreak) || !isObj(x.pity)) return false;
   const p = x.pity as Record<string, unknown>;
   if (!Number.isInteger(p.birthStep) || (p.birthStep as number) < 0 || (p.birthStep as number) >= BIRTH_PITY.length) return false;

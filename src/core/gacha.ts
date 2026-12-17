@@ -6,7 +6,7 @@ import { addDuplicate, MAX_BREAK } from './breakthrough';
 import { randomGenome } from './genome';
 import { GACHA_MAX, rollGachaGrade, UNIQUE_MIN, type Grade } from './grades';
 import { rand, randInt } from './rng';
-import { freeSeats, newId, placeAthlete, type GameState, type Result } from './state';
+import { freeSeats, makeAthlete, placeAthlete, type GameState, type Result } from './state';
 
 export const PULL_COST = 100;
 export const PITY_MAX = 200;
@@ -27,7 +27,7 @@ function chooseDef(s: GameState, pool: readonly Def[], grade: Grade, pickup: Def
 function grant(s: GameState, kind: 'char' | 'coach', d: Def): { result: 'new' | 'break' | 'coins'; athleteId?: string } {
   const result = addDuplicate(s, kind, d.id, d.grade);
   if (kind === 'coach' || result !== 'new') return { result };
-  const a = { id: newId(s, 'a'), grade: d.grade, genome: applyCharacter(randomGenome(s.rng), d as CharacterDef), characterId: d.id, lowBreak: 0, origin: 'gacha' as const };
+  const a = makeAthlete(s, { grade: d.grade, genome: applyCharacter(randomGenome(s.rng), d as CharacterDef), characterId: d.id, origin: 'gacha' });
   placeAthlete(s, a);
   return { result, athleteId: a.id };
 }
@@ -55,7 +55,7 @@ export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]>
       grade = rollGachaGrade(s.rng, lastOfTen ? 2 : undefined);
     }
     if (b.kind === 'athlete' && grade < UNIQUE_MIN) {
-      const a = { id: newId(s, 'a'), grade, genome: randomGenome(s.rng), lowBreak: 0, origin: 'gacha' as const };
+      const a = makeAthlete(s, { grade, genome: randomGenome(s.rng), origin: 'gacha' });
       placeAthlete(s, a);
       items.push({ grade, result: 'athlete', athleteId: a.id, pity });
       continue;

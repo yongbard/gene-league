@@ -1,7 +1,31 @@
 // 게임 상태 하나 (계획 1 작업 5). 함수들은 성공할 때만 이 객체를 바꾼다
+import { careerLength, statCap } from './career';
 import type { Genome } from './genome';
 import type { Grade } from './grades';
 import { makeRng, type Rng } from './rng';
+
+export type Stat = 'speed' | 'stamina' | 'power' | 'guts' | 'wits';
+export const STATS: readonly Stat[] = ['speed', 'stamina', 'power', 'guts', 'wits'];
+
+export interface Target { tier: 'any' | 'G3' | 'G2'; place: number; met: boolean }
+
+export interface Career {
+  stats: Record<Stat, number>;
+  hp: number; // 체력 0 ~ 100
+  condition: number; // 0 ~ 4 (최악 ~ 최고)
+  season: number; // 몇 번째 시즌
+  length: number; // 커리어 시즌 수
+  injured: number; // 남은 부상 턴
+  skills: string[];
+  hints: Record<string, number>;
+  skillPoints: number;
+  coaches: (string | null)[]; // 칸 3
+  friendship: Record<string, number>;
+  slump: boolean;
+  target: Target | null;
+  wins: number;
+  races: number;
+}
 
 export interface Athlete {
   id: string;
@@ -11,6 +35,7 @@ export interface Athlete {
   lowBreak: number; // 일반 ~ 영웅 돌파
   origin: 'gacha' | 'birth';
   parents?: [string, string];
+  career: Career;
 }
 
 export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string }
@@ -30,6 +55,9 @@ export interface GameState {
   coachBreak: Record<string, number>; // 가진 뽑기 코치와 돌파
   retiredCoaches: RetiredCoach[];
   pity: { athlete: number; coach: number; birthStep: number; birthGauge: number };
+  season: number;
+  turn: number; // 1 ~ 24
+  pending: { athleteId: string; eventId: string }[]; // 고를 때까지 턴을 못 넘기는 사건
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -42,11 +70,27 @@ export function newGame(seed: number): GameState {
     version: 1, rng: makeRng(seed), gems: 3000, funds: 1000, coins: 0, nextId: 1,
     athletes: [], waiting: [], genes: [], charBreak: {}, coachBreak: {}, retiredCoaches: [],
     pity: { athlete: 0, coach: 0, birthStep: 0, birthGauge: 0 },
+    season: 1, turn: 1, pending: [],
   };
 }
 
 export function newId(s: GameState, prefix: string): string {
   return `${prefix}${s.nextId++}`;
+}
+
+export interface NewAthlete { grade: Grade; genome: Genome; characterId?: string; origin: 'gacha' | 'birth'; parents?: [string, string] }
+
+// 선수를 만들 때는 늘 이 함수로: 커리어 시작값(능력 = 상한의 15%)을 채운다
+export function makeAthlete(s: GameState, n: NewAthlete): Athlete {
+  const a = { id: newId(s, 'a'), lowBreak: 0, ...n } as Athlete;
+  const start = statCap(a, 0) * 0.15;
+  a.career = {
+    stats: { speed: start, stamina: start, power: start, guts: start, wits: start },
+    hp: 100, condition: 2, season: 1, length: careerLength(s.rng, n.genome), injured: 0,
+    skills: n.characterId ? [`u:${n.characterId}`] : [], hints: {}, skillPoints: 0,
+    coaches: [null, null, null], friendship: {}, slump: false, target: null, wins: 0, races: 0,
+  };
+  return a;
 }
 
 // 연구소 칸이 남으면 연구소, 아니면 대기 명단 (자리 확인은 부르는 쪽에서 먼저)

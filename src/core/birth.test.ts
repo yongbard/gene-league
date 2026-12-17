@@ -3,7 +3,7 @@ import { CHARACTERS } from '../data/characters';
 import { applyCharacter, breed, retire, toGene } from './birth';
 import { express, randomGenome } from './genome';
 import { makeRng } from './rng';
-import { newGame, type GameState, type GeneRecord } from './state';
+import { makeAthlete, newGame, type GameState, type GeneRecord } from './state';
 import type { Grade } from './grades';
 
 function gene(s: GameState, usesLeft = 3, source: GeneRecord['source'] = 'retired', grade: Grade = 0): GeneRecord {
@@ -31,7 +31,7 @@ test('없는 유전자, 연구소·대기 명단이 꽉 참 → 거절', () => {
   const s = newGame(1); const a = gene(s), b = gene(s);
   expect(breed(s, a.id, 'nope').ok).toBe(false);
   const r = makeRng(1);
-  for (let i = 0; i < 35; i++) (i < 5 ? s.athletes : s.waiting).push({ id: `x${i}`, grade: 0, genome: randomGenome(r), lowBreak: 0, origin: 'gacha' });
+  for (let i = 0; i < 35; i++) (i < 5 ? s.athletes : s.waiting).push(makeAthlete(s, { grade: 0, genome: randomGenome(r), origin: 'gacha' }));
   const before = structuredClone(s);
   expect(breed(s, a.id, b.id).ok).toBe(false);
   expect(s).toEqual(before);
@@ -105,19 +105,21 @@ test('applyCharacter: 세린이면 침착과 바람 타기가 드러남', () => 
 
 test('retire: 선수가 빠지고 유전자(usesLeft 3, 같은 등급)와 은퇴 코치(같은 등급)가 생김', () => {
   const s = newGame(5);
-  s.athletes.push({ id: 'a1', grade: 3, genome: randomGenome(makeRng(5)), lowBreak: 0, origin: 'gacha' });
-  const r = retire(s, 'a1');
+  const a1 = makeAthlete(s, { grade: 3, genome: randomGenome(makeRng(5)), origin: 'gacha' });
+  s.athletes.push(a1);
+  const r = retire(s, a1.id);
   expect(r.ok).toBe(true);
   expect(s.athletes.length).toBe(0);
   expect(s.genes[0]).toMatchObject({ grade: 3, usesLeft: 3, source: 'retired' });
-  expect(s.retiredCoaches[0]).toMatchObject({ grade: 3, athleteId: 'a1' });
-  expect(retire(s, 'a1').ok).toBe(false);
+  expect(s.retiredCoaches[0]).toMatchObject({ grade: 3, athleteId: a1.id });
+  expect(retire(s, a1.id).ok).toBe(false);
 });
 
 test('toGene: 대기 명단 선수를 유전자로, 연구소 선수는 안 됨', () => {
   const s = newGame(6);
-  s.waiting.push({ id: 'w1', grade: 1, genome: randomGenome(makeRng(6)), lowBreak: 0, origin: 'gacha' });
-  expect(toGene(s, 'w1').ok).toBe(true);
+  const w1 = makeAthlete(s, { grade: 1, genome: randomGenome(makeRng(6)), origin: 'gacha' });
+  s.waiting.push(w1);
+  expect(toGene(s, w1.id).ok).toBe(true);
   expect(s.waiting.length).toBe(0);
   expect(s.genes[0]).toMatchObject({ grade: 1, usesLeft: 3 });
   expect(s.retiredCoaches.length).toBe(0);

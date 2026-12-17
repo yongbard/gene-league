@@ -4,7 +4,7 @@ import { COACHES } from '../data/coaches';
 import { buy, pull, type Banner } from './gacha';
 import { express, randomGenome } from './genome';
 import { makeRng } from './rng';
-import { newGame } from './state';
+import { makeAthlete, newGame } from './state';
 
 const ATH: Banner = { kind: 'athlete', pickupId: 'serin' };
 const COACH: Banner = { kind: 'coach', pickupId: 'c30' };
@@ -19,7 +19,7 @@ test('재화 부족 → 거절, 상태 그대로', () => {
 test('대기 명단이 넘칠 10연차 → 거절, 상태 그대로', () => {
   const s = newGame(1);
   const r = makeRng(1);
-  for (let i = 0; i < 26; i++) (i < 5 ? s.athletes : s.waiting).push({ id: `x${i}`, grade: 0, genome: randomGenome(r), lowBreak: 0, origin: 'gacha' });
+  for (let i = 0; i < 26; i++) (i < 5 ? s.athletes : s.waiting).push(makeAthlete(s, { grade: 0, genome: randomGenome(r), origin: 'gacha' }));
   const before = structuredClone(s);
   expect(pull(s, ATH, 10).ok).toBe(false);
   expect(s).toEqual(before);

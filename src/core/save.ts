@@ -28,6 +28,7 @@ function valid(x: unknown): x is GameState {
   if (!['athletes', 'waiting'].every((k) => validEntries(x[k], true, true)) || !validEntries(x.genes, true)) return false;
   if (!(x.genes as Record<string, unknown>[]).every((g) => Array.isArray(g.skills))) return false;
   if (!validEntries(x.retiredCoaches, false) || !isNum(x.season) || !isNum(x.turn) || !Array.isArray(x.pending)) return false;
+  if (!Array.isArray(x.rivals) || !x.rivals.every((l) => isObj(l) && validEntries(l.athletes, true, true) && validEntries([l.ace], true, true))) return false;
   if (!isObj(x.charBreak) || !isObj(x.coachBreak) || !isObj(x.pity)) return false;
   const p = x.pity as Record<string, unknown>;
   if (!Number.isInteger(p.birthStep) || (p.birthStep as number) < 0 || (p.birthStep as number) >= BIRTH_PITY.length) return false;

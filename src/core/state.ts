@@ -3,6 +3,7 @@ import { careerLength, statCap } from './career';
 import type { Genome } from './genome';
 import type { Grade } from './grades';
 import { makeRng, type Rng } from './rng';
+import { newRivals, type RivalLab } from './rivals';
 
 export type Stat = 'speed' | 'stamina' | 'power' | 'guts' | 'wits';
 export const STATS: readonly Stat[] = ['speed', 'stamina', 'power', 'guts', 'wits'];
@@ -58,6 +59,7 @@ export interface GameState {
   season: number;
   turn: number; // 1 ~ 24
   pending: { athleteId: string; eventId: string }[]; // 고를 때까지 턴을 못 넘기는 사건
+  rivals: RivalLab[];
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -66,12 +68,14 @@ export const LAB_SLOTS = 5;
 export const WAITING_MAX = 30;
 
 export function newGame(seed: number): GameState {
-  return {
+  const s: GameState = {
     version: 1, rng: makeRng(seed), gems: 3000, funds: 1000, coins: 0, nextId: 1,
     athletes: [], waiting: [], genes: [], charBreak: {}, coachBreak: {}, retiredCoaches: [],
     pity: { athlete: 0, coach: 0, birthStep: 0, birthGauge: 0 },
-    season: 1, turn: 1, pending: [],
+    season: 1, turn: 1, pending: [], rivals: [],
   };
+  s.rivals = newRivals(s);
+  return s;
 }
 
 export function newId(s: GameState, prefix: string): string {

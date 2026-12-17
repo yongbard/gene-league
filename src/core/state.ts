@@ -105,3 +105,24 @@ export function placeAthlete(s: GameState, a: Athlete): void {
 export function freeSeats(s: GameState): number {
   return LAB_SLOTS - s.athletes.length + WAITING_MAX - s.waiting.length;
 }
+
+export function moveToLab(s: GameState, waitingId: string): Result<void> {
+  const a = s.waiting.find((x) => x.id === waitingId);
+  if (!a) return { ok: false, reason: '대기 명단에 없는 선수' };
+  if (s.athletes.length >= LAB_SLOTS) return { ok: false, reason: '연구소 칸이 꽉 참' };
+  s.waiting = s.waiting.filter((x) => x !== a);
+  s.athletes.push(a);
+  return { ok: true, value: undefined };
+}
+
+// 대기 명단으로 내리면 코치 칸과 남은 사건을 비움
+export function moveToWaiting(s: GameState, athleteId: string): Result<void> {
+  const a = s.athletes.find((x) => x.id === athleteId);
+  if (!a) return { ok: false, reason: '연구소에 없는 선수' };
+  if (s.waiting.length >= WAITING_MAX) return { ok: false, reason: '대기 명단이 꽉 참' };
+  s.athletes = s.athletes.filter((x) => x !== a);
+  a.career.coaches = [null, null, null];
+  s.pending = s.pending.filter((p) => p.athleteId !== a.id);
+  s.waiting.push(a);
+  return { ok: true, value: undefined };
+}

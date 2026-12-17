@@ -75,6 +75,7 @@ export function retire(s: GameState, athleteId: string): Result<GeneRecord> {
   const a = s.athletes.find((x) => x.id === athleteId);
   if (!a) return { ok: false, reason: '연구소에 없는 선수' };
   s.athletes = s.athletes.filter((x) => x !== a);
+  s.pending = s.pending.filter((p) => p.athleteId !== a.id); // 남은 사건이 있으면 턴이 영영 막힘
   const focus = STATS.reduce((best, k) => (a.career.stats[k] > a.career.stats[best] ? k : best), STATS[0]);
   s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId, focus });
   return { ok: true, value: storeGene(s, a) };

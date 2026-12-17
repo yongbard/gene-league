@@ -6,7 +6,7 @@ import { rollBirthGrade, type Grade } from './grades';
 import { entrantOf, score, type Entrant } from './race';
 import { randInt } from './rng';
 import { makeAthlete, STATS, type Athlete, type GameState } from './state';
-import { rest, train } from './training';
+import { driftCondition, rest, train } from './training';
 
 export interface RivalLab { id: string; name: string; tier: 1 | 2 | 3 | 4 | 5; athletes: Athlete[]; ace: Athlete & { aceName: string } }
 
@@ -40,9 +40,11 @@ export function newRivals(s: GameState): RivalLab[] {
 export function rivalTurn(s: GameState): void {
   for (const lab of s.rivals) {
     [...lab.athletes, lab.ace].forEach((a, i) => {
-      if (a.career.hp < 40 || a.career.injured > 0) rest(s, a, 0);
+      const wasInjured = a.career.injured > 0; // 이번 턴에 다친 선수는 2턴 그대로 (내 선수와 같게)
+      if (a.career.hp < 40 || wasInjured) rest(s, a, 0);
       else train(s, a, STATS[(s.turn + i) % STATS.length], 0.1 * lab.tier);
-      if (a.career.injured > 0) a.career.injured--;
+      driftCondition(s, a);
+      if (wasInjured) a.career.injured--;
     });
   }
 }

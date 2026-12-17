@@ -53,3 +53,18 @@ test('rivalSeasonEnd: 커리어 끝난 선수가 새 선수로, 나머지는 시
   expect(lab.athletes.length).toBe(4);
   expect(keep.career.season).toBe(2);
 });
+
+test('라이벌 컨디션이 최고로만 쏠리지 않음 (2시즌 뒤 평균 3 미만)', () => {
+  const s = newGame(5);
+  for (let t = 0; t < 48; t++) { s.turn = (t % 24) + 1; rivalTurn(s); }
+  const all = s.rivals.flatMap((l) => [...l.athletes, l.ace]);
+  expect(all.reduce((x, a) => x + a.career.condition, 0) / all.length).toBeLessThan(3);
+});
+
+test('이번 턴에 다친 라이벌은 부상 2턴이 그대로', () => {
+  const s = newGame(6);
+  const a = s.rivals[0].athletes[0];
+  // 체력 40 이면 훈련하고 실패 확률 15%
+  for (let seed = 1; seed < 300; seed++) { s.rng.s = seed; a.career.hp = 40; a.career.injured = 0; rivalTurn(s); if (a.career.injured) break; }
+  expect(a.career.injured).toBe(2);
+});

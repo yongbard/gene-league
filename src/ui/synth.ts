@@ -18,7 +18,7 @@ function geneLine(g: GeneRecord, on: boolean): string {
   return `<button class="line" data-act="sel" data-id="${esc(g.id)}" style="${on ? 'border-color:var(--accent)' : ''}">
     <span><span class="grade" style="--grade:${gradeColor(g.grade)}">${gradeName(g.grade)}</span> ${esc(who)}
     <small>${SPECIES_NAMES[p.species]} · ${PERSONALITY_NAMES[p.personality]} · ${p.traits.map((t) => TRAIT_NAMES[t]).join(', ') || '특성 없음'}</small></span>
-    <b>${g.usesLeft}회</b></button>`;
+    <b>${esc(g.usesLeft)}회</b></button>`;
 }
 
 function predictionView(s: GameState): string {

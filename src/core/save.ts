@@ -1,4 +1,6 @@
 // 저장·불러오기·내보내기 (설계 13: 기기 안 저장 + 백업)
+import { CHARACTERS } from '../data/characters';
+import { EVENTS } from '../data/events';
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
 import { STATS, type GameState } from './state';
@@ -11,27 +13,42 @@ export interface Store { getItem(k: string): string | null; setItem(k: string, v
 const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-// 불러온 저장(특히 붙여 넣은 글)은 믿을 수 없음: 나중에 합성·표시에서 멈추지 않게 구조까지 확인
+// 불러온 저장(특히 붙여 넣은 글)은 믿을 수 없음: 나중에 합성·표시에서 멈추거나, 화면에 글이 그대로 끼어들지 않게
+// 화면에 나가는 값은 모두 숫자·정해진 목록 안의 글인지까지 확인
+const isInt = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
+const isStr = (x: unknown) => typeof x === 'string';
+const allValues = (o: unknown, f: (v: unknown) => boolean) => isObj(o) && Object.values(o).every(f);
 const validGenome = (g: unknown) => isObj(g) && LOCI.every((l) => Array.isArray(g[l.id]) && (g[l.id] as unknown[]).length === 2
-  && (g[l.id] as unknown[]).every((a) => isObj(a) && typeof a.id === 'string' && typeof a.dom === 'boolean'));
+  && (g[l.id] as unknown[]).every((a) => isObj(a) && isStr(a.id) && typeof a.dom === 'boolean'));
+const validTarget = (t: unknown) => t === null || (isObj(t) && ['any', 'G3', 'G2'].includes(t.tier as string) && isNum(t.place) && typeof t.met === 'boolean');
 const validCareer = (c: unknown) => isObj(c) && isObj(c.stats) && STATS.every((k) => isNum((c.stats as Record<string, unknown>)[k]))
-  && ['hp', 'condition', 'season', 'length', 'injured', 'skillPoints', 'wins', 'races'].every((k) => isNum(c[k]))
-  && Array.isArray(c.skills) && Array.isArray(c.coaches) && c.coaches.length === 3 && isObj(c.hints) && isObj(c.friendship);
+  && ['hp', 'season', 'length', 'injured', 'skillPoints', 'wins', 'races'].every((k) => isNum(c[k])) && isInt(c.condition, 0, 4)
+  && Array.isArray(c.skills) && c.skills.every(isStr) && Array.isArray(c.coaches) && c.coaches.length === 3
+  && c.coaches.every((x) => x === null || isStr(x)) && allValues(c.hints, isNum) && allValues(c.friendship, isNum)
+  && typeof c.slump === 'boolean' && validTarget(c.target);
+const CHAR_IDS = new Set(CHARACTERS.map((c) => c.id));
 const validEntries = (xs: unknown, needGenome: boolean, needCareer = false) => Array.isArray(xs)
-  && xs.every((e) => isObj(e) && typeof e.id === 'string' && isNum(e.grade) && (!needGenome || validGenome(e.genome))
-    && (!needCareer || validCareer(e.career)));
+  && xs.every((e) => isObj(e) && isStr(e.id) && isInt(e.grade, 0, 9) && (!needGenome || validGenome(e.genome))
+    && (e.characterId === undefined || CHAR_IDS.has(e.characterId as string))
+    && (!needCareer || (validCareer(e.career) && isInt(e.lowBreak ?? 0, 0, 4))));
+const validGene = (g: Record<string, unknown>) => isNum(g.usesLeft) && ['retired', 'sample'].includes(g.source as string)
+  && Array.isArray(g.skills) && g.skills.every(isStr);
 
 function valid(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false;
   if (!isObj(x.rng) || !isNum(x.rng.s)) return false;
   if (!['gems', 'funds', 'coins', 'nextId'].every((k) => isNum(x[k]))) return false;
   if (!['athletes', 'waiting'].every((k) => validEntries(x[k], true, true)) || !validEntries(x.genes, true)) return false;
-  if (!(x.genes as Record<string, unknown>[]).every((g) => Array.isArray(g.skills))) return false;
-  if (!validEntries(x.retiredCoaches, false) || !isNum(x.season) || !isNum(x.turn) || !Array.isArray(x.pending)) return false;
-  if (!Array.isArray(x.rivals) || !x.rivals.every((l) => isObj(l) && validEntries(l.athletes, true, true) && validEntries([l.ace], true, true))) return false;
-  if (!isObj(x.charBreak) || !isObj(x.coachBreak) || !isObj(x.pity)) return false;
+  if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
+  if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
+  if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;
+  const lab = new Set((x.athletes as Record<string, unknown>[]).map((a) => a.id));
+  if (!Array.isArray(x.pending) || !x.pending.every((e) => isObj(e) && lab.has(e.athleteId) && EVENTS.some((ev) => ev.id === e.eventId))) return false;
+  if (!Array.isArray(x.rivals) || !x.rivals.every((l) => isObj(l) && isStr(l.name) && validEntries(l.athletes, true, true)
+    && validEntries([l.ace], true, true) && isObj(l.ace) && isStr(l.ace.aceName))) return false;
+  if (!allValues(x.charBreak, (v) => isInt(v, 0, 4)) || !allValues(x.coachBreak, (v) => isInt(v, 0, 4)) || !isObj(x.pity)) return false;
   const p = x.pity as Record<string, unknown>;
-  if (!Number.isInteger(p.birthStep) || (p.birthStep as number) < 0 || (p.birthStep as number) >= BIRTH_PITY.length) return false;
+  if (!isInt(p.birthStep, 0, BIRTH_PITY.length - 1)) return false;
   return ['athlete', 'coach', 'birthGauge'].every((k) => isNum(p[k]));
 }
 

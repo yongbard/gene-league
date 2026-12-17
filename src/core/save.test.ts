@@ -94,3 +94,30 @@ test('기술 목록이 없는 유전자 → null', () => {
   st.data[SAVE_KEY] = JSON.stringify(bad);
   expect(load(st)).toBeNull();
 });
+
+test('붙여 넣은 저장의 이상한 값(글자 끼워 넣기·범위 밖) → null', () => {
+  const s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  s.retiredCoaches.push({ id: 'rc1', grade: 0, athleteId: 'x', focus: 'speed' });
+  s.genes.push({ id: 'g1', grade: 0, genome: structuredClone(s.athletes[0].genome), usesLeft: 3, source: 'retired', skills: [] });
+  s.charBreak.serin = 0; s.coachBreak.c01 = 1;
+  expect(importSave(exportSave(s))).not.toBeNull();
+  const bad: ((x: any) => void)[] = [
+    (x) => { x.athletes[0].career.target = { tier: '<img src=x onerror=alert(1)>', place: 1, met: false }; },
+    (x) => { x.retiredCoaches[0].focus = '<img>'; },
+    (x) => { x.coachBreak.c01 = '<img>'; },
+    (x) => { x.charBreak.serin = 9; },
+    (x) => { x.genes[0].usesLeft = '<img>'; },
+    (x) => { x.athletes[0].career.coaches = [5, null, null]; },
+    (x) => { x.pending = [{ athleteId: x.athletes[0].id, eventId: 'nope' }]; },
+    (x) => { x.pending = [{ athleteId: 'ghost', eventId: 'rainyRun' }]; },
+    (x) => { x.turn = 25; },
+    (x) => { x.athletes[0].grade = 10; },
+    (x) => { x.genes[0].source = '<img>'; },
+  ];
+  for (const f of bad) {
+    const x = structuredClone(s);
+    f(x);
+    expect(importSave(exportSave(x))).toBeNull();
+  }
+});

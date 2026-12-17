@@ -27,6 +27,7 @@ export function lowBreak(s: GameState, athleteId: string, materialId: string): R
   if (a.lowBreak >= lowBreakCap(a.grade)) return { ok: false, reason: '돌파 상한' };
   s.athletes = s.athletes.filter((x) => x !== m);
   s.waiting = s.waiting.filter((x) => x !== m);
+  s.pending = s.pending.filter((p) => p.athleteId !== m.id);
   return { ok: true, value: ++a.lowBreak };
 }
 

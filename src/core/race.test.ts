@@ -70,3 +70,8 @@ test('데이터: 14개, 턴 3 ~ 24, open 5·G3 4·G2 3·G1 2, 라이벌 도전�
   expect(new Set(RACES.map((r) => r.turn)).size).toBe(14);
   expect(new Set(RACES.map((r) => r.id)).size).toBe(14);
 });
+
+test('placeCondition: 1 ~ 3등 +1, 9등부터 -1, 0 ~ 4 안', async () => {
+  const { placeCondition } = await import('./race');
+  expect([[2, 1], [2, 3], [2, 4], [2, 8], [2, 9], [4, 1], [0, 12]].map(([c, p]) => placeCondition(c, p))).toEqual([3, 3, 2, 2, 1, 4, 0]);
+});

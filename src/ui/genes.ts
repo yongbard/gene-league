@@ -21,7 +21,7 @@ register('genes', {
     }).join('');
     const genes = s.genes.map((g) => `<div class="line"><span><span class="grade" style="--grade:${gradeColor(g.grade)}">${gradeName(g.grade)}</span>
       ${esc(g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name : g.source === 'sample' ? '표본' : '은퇴 선수')}
-      <small>${SPECIES_NAMES[express(g.genome).species]} · 기술 ${g.skills.length}개</small></span><b>${g.usesLeft}회</b></div>`).join('');
+      <small>${SPECIES_NAMES[express(g.genome).species]} · 기술 ${g.skills.length}개</small></span><b>${esc(g.usesLeft)}회</b></div>`).join('');
     return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>보관함</h1></header>
       <h2>대기 명단 ${s.waiting.length}명</h2>${waiting || '<p class="empty">비어 있어요</p>'}
       <h2>유전자 ${s.genes.length}개</h2>${genes || '<p class="empty">비어 있어요</p>'}`;

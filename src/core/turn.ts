@@ -6,7 +6,7 @@ import { phase, statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
-import { entrantOf, prize, resolveRace, SAMPLE_CHANCE } from './race';
+import { entrantOf, placeCondition, prize, resolveRace, SAMPLE_CHANCE } from './race';
 import { rand, randInt } from './rng';
 import { rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newId, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
@@ -78,8 +78,7 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
     c.hp = Math.max(0, c.hp - 30);
     c.skillPoints += place === 1 ? 30 : 10;
     if (place === 1) c.wins++;
-    if (place <= 3) c.condition = Math.min(4, c.condition + 1);
-    if (place > 8) c.condition = Math.max(0, c.condition - 1);
+    c.condition = placeCondition(c.condition, place);
     if (c.target && place <= c.target.place && tierOk(c.target.tier, race)) c.target.met = true;
     const entry: RaceMine = { athleteId: a.id, place, funds: p.funds, gems: p.gems };
     if (place === 1 && rand(s.rng) < SAMPLE_CHANCE[race.tier]) {
@@ -100,7 +99,9 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
   const rivalAthletes = s.rivals.flatMap((l) => [...l.athletes, l.ace]);
   for (const e of rivals) {
     const ra = rivalAthletes.find((x) => x.id === e.id);
-    if (ra) ra.career.hp = Math.max(0, ra.career.hp - 30);
+    if (!ra) continue;
+    ra.career.hp = Math.max(0, ra.career.hp - 30);
+    ra.career.condition = placeCondition(ra.career.condition, res.order.indexOf(e.id) + 1);
   }
   report.races.push(out);
 }

@@ -16,7 +16,7 @@ register('shop', {
       const price = SHOP_PRICE[d.grade];
       return `<button class="line" data-act="buy" data-kind="${kind}" data-id="${esc(d.id)}" ${lv === MAX_BREAK || s.coins < price ? 'disabled' : ''}>
         <span><span class="grade" style="--grade:${gradeColor(d.grade as never)}">${gradeName(d.grade as never)}</span> ${esc(d.name)}
-        <small>${sub} · ${lv === undefined ? '없음' : `${lv}돌`}</small></span><b>${price}</b></button>`;
+        <small>${sub} · ${lv === undefined ? '없음' : `${esc(lv)}돌`}</small></span><b>${price}</b></button>`;
     };
     return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>코인 상점</h1><div class="money"><span>코인 ${s.coins}</span></div></header>
       <p class="sub">다 돌파한 캐릭터가 또 나오면 코인이 생겨요. 초월 이상은 합성으로만 얻어요.</p>

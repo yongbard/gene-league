@@ -60,6 +60,11 @@ export function resolveRace(r: Rng, race: RaceDef, entrants: Entrant[]): { order
   return { order: entrants.map((e) => e.id).sort((x, y) => scores[y] - scores[x]), scores };
 }
 
+// 1 ~ 3등 컨디션 +1, 9등부터 -1 (내 선수·라이벌 같게)
+export function placeCondition(c: number, place: number): number {
+  return place <= 3 ? Math.min(4, c + 1) : place > 8 ? Math.max(0, c - 1) : c;
+}
+
 export function prize(race: RaceDef, place: number): { funds: number; gems: number } {
   return { funds: (PRIZE_FUNDS[place - 1] ?? 0) * TIER_MULT[race.tier], gems: place === 1 ? WIN_GEMS[race.tier] : 0 };
 }

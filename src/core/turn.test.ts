@@ -141,3 +141,23 @@ test('사건은 턴마다 선수별 약 15%', () => {
   expect(n / 2000).toBeGreaterThan(0.12);
   expect(n / 2000).toBeLessThan(0.18);
 });
+
+test('사건이 남은 선수를 은퇴시켜도 게임이 막히지 않음', async () => {
+  const { retire } = await import('./birth');
+  const s = setup(1);
+  const a = s.athletes[0];
+  s.pending.push({ athleteId: a.id, eventId: EVENTS[0].id });
+  retire(s, a.id);
+  expect(s.pending).toEqual([]);
+  expect(endTurn(s, {}).ok).toBe(true);
+});
+
+test('사건이 남은 연구소 선수를 돌파 재료로 써도 사건이 지워짐', async () => {
+  const { lowBreak } = await import('./breakthrough');
+  const s = setup(2);
+  const [a, m] = s.athletes;
+  m.grade = a.grade;
+  s.pending.push({ athleteId: m.id, eventId: EVENTS[0].id });
+  expect(lowBreak(s, a.id, m.id).ok).toBe(true);
+  expect(s.pending).toEqual([]);
+});

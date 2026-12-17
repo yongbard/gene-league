@@ -29,7 +29,7 @@ register('athlete', {
       <a class="back" href="#lab">← 연구소</a>
       <h1>${esc(athleteName(a))} <span class="grade">${gradeName(a.grade)}</span></h1>
       <div class="sub">${SPECIES_NAMES[p.species]} · ${phase(a)} · ${c.season}/${c.length}시즌 · 체력 ${Math.round(c.hp)} · 우승 ${c.wins}/${c.races}${inLab ? '' : ' · 대기 명단'}</div>
-      ${c.target ? `<div class="sub">이번 시즌 목표: ${c.target.tier === 'any' ? '아무 경기' : c.target.tier + ' 이상'} ${c.target.place === 1 ? '우승' : c.target.place + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
+      ${c.target ? `<div class="sub">이번 시즌 목표: ${c.target.tier === 'any' ? '아무 경기' : esc(c.target.tier) + ' 이상'} ${c.target.place === 1 ? '우승' : esc(c.target.place) + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
     </header>
     <h2>능력</h2>
     ${STATS.map((k) => { const l = statLine(a, k, cap); return `<div class="stat"><span>${l.label}</span><div class="bar"><i style="width:${Math.min(100, l.pct)}%"></i></div><b>${l.value}</b></div>`; }).join('')}

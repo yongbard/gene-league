@@ -1,16 +1,23 @@
 import { expect, test } from 'vitest';
 import { leagueRaces, LEAGUE_NAMES, type RaceDef } from '../data/races';
-import { entrantOf, prize, resolveRace, sampleChance, score, type Entrant } from './race';
+import { entrantOf, fitMark, fitScore, lookOf, prize, resolveRace, sampleChance, score, strategyOf, type Entrant } from './race';
+import { SKILL_RACE, TRAIT_RACE } from '../data/raceEffects';
+import { SKILLS } from '../data/skills';
+import { TRAIT_NAMES } from '../data/loci';
 import { makeRng } from './rng';
 import { makeAthlete, newGame } from './state';
-import { baseGenome } from './testGenomes';
-import type { AptLetter } from './genome';
+import { baseGenome, wingHomo } from './testGenomes';
+import { applyCharacter } from './birth';
+import { CHARACTERS } from '../data/characters';
+import { express, type AptLetter } from './genome';
+import { LOCI } from '../data/loci';
 
 const RACE: RaceDef = { id: 't', name: '시험', turn: 3, event: 'run', distance: 'short', kind: 'league', league: 0 };
 const allB = Object.fromEntries(['run', 'swim', 'fly', 'hurdle', 'short', 'mile', 'middle', 'long', 'front', 'stalker', 'mid', 'closer'].map((k) => [k, 'B' as AptLetter]));
 
 function ent(id: string, over: Partial<Entrant> = {}): Entrant {
-  return { id, owner: 'me', stats: { speed: 100, stamina: 0, power: 0, guts: 0, wits: 0 }, aptitude: { ...allB }, condition: 2, raceMult: 1, extraMult: 1, skillCount: 0, uniqueSkills: 0, ...over };
+  return { id, owner: 'me', stats: { speed: 100, stamina: 0, power: 0, guts: 0, wits: 0 }, aptitude: { ...allB }, condition: 2, raceMult: 1, extraMult: 1, grade: 0, strategy: 'front', personality: 'moody', traits: [], skills: [],
+    look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue' }, ...over };
 }
 
 test('short 는 속도 가중치 0.4', () => {
@@ -23,7 +30,7 @@ test('적성 S 는 B 보다 점수 x1.1, 작전은 가장 좋은 작전 적성',
 });
 
 test('기술 하나 +1%, 고유 기술 +3%, 컨디션 최고 x1.2', () => {
-  expect(score(ent('a', { skillCount: 2, uniqueSkills: 1 }), RACE)).toBeCloseTo(40 * 1.05);
+  expect(score(ent('a', { skills: ['lastSpurt', 'clutch', 'u:serin'] }), RACE)).toBeCloseTo(40 * 1.05);
   expect(score(ent('a', { condition: 4 }), RACE)).toBeCloseTo(48);
 });
 
@@ -60,11 +67,67 @@ test('sampleChance: 정규 우승 2% + 1% x 리그, 컵 15%', () => {
 
 test('entrantOf: 선수 적성·종목 코치·기술 수가 들어감', () => {
   const s = newGame(1);
-  const a = makeAthlete(s, { grade: 4, genome: baseGenome(), characterId: 'serin', origin: 'gacha' });
+  const a = makeAthlete(s, { grade: 4, genome: applyCharacter(wingHomo(), CHARACTERS.find((c) => c.id === 'serin')!), characterId: 'serin', origin: 'gacha' });
   a.career.skills.push('lastSpurt');
   const e = entrantOf(s, a, RACE);
-  expect(e).toMatchObject({ id: a.id, owner: 'me', skillCount: 1, uniqueSkills: 1, extraMult: 1 });
+  expect(e).toMatchObject({ id: a.id, owner: 'me', extraMult: 1, grade: 4, strategy: 'closer', personality: 'calm' });
+  expect(e.skills).toEqual(['u:serin', 'lastSpurt']);
+  expect(e.traits).toContain('windRider');
+  expect(e.look).toMatchObject({ species: 'wing', uniform: 'blue' });
   expect(e.aptitude.run).toBe('G');
+  expect(entrantOf(s, a, RACE, 'me', 'front').strategy).toBe('front');
+});
+
+// 작전 적성만 바꾼 유전체: apt_{작전} 자리를 값 n 인 유전자 둘로
+function withApt(over: Record<string, number>, personality = 'moody') {
+  const g = baseGenome();
+  for (const [k, n] of Object.entries(over)) {
+    const l = LOCI.find((x) => x.id === `apt_${k}`)!;
+    const al = l.pool.find((p) => p.value === n)!;
+    g[l.id] = [{ id: al.id, dom: al.dom }, { id: al.id, dom: al.dom }];
+  }
+  const pl = LOCI.find((x) => x.id === 'personality')!.pool.find((p) => p.id === personality)!;
+  g.personality = [{ id: pl.id, dom: pl.dom }, { id: pl.id, dom: pl.dom }];
+  return g;
+}
+
+test('fitScore: 작전 적성 + 작전과 거리 + 성격과 작전', () => {
+  expect(fitScore({ ...allB, closer: 'A' }, 'calm', 'closer', 'long')).toBe(3);
+  expect(fitScore({ ...allB, front: 'C' }, 'calm', 'front', 'long')).toBe(-3);
+  expect(fitScore({ ...allB }, 'moody', 'mid', 'mile')).toBe(0);
+  expect([fitMark(2), fitMark(1), fitMark(0), fitMark(-1)]).toEqual(['◎', '○', '○', '△']);
+});
+
+test('strategyOf: 고유 캐릭터는 정해진 작전, 아니면 맞춤 점수 최고, 같으면 선두형', () => {
+  const s = newGame(1);
+  const serin = makeAthlete(s, { grade: 4, genome: baseGenome(), characterId: 'serin', origin: 'gacha' });
+  expect(strategyOf(serin, RACE)).toBe('closer');
+  const long = { ...RACE, distance: 'long' as const };
+  const a = makeAthlete(s, { grade: 1, genome: withApt({ closer: 4 }), origin: 'birth' });
+  expect(express(a.genome).aptitude.closer).not.toBe(express(a.genome).aptitude.front);
+  expect(strategyOf(a, long)).toBe('closer');
+  const plain = makeAthlete(s, { grade: 1, genome: withApt({}), origin: 'birth' });
+  expect(strategyOf(plain, { ...RACE, distance: 'middle' })).toBe('stalker'); // 중거리: 선행·중단·추입 +1, 같으면 앞 순서
+  expect(strategyOf(plain, { ...RACE, distance: 'short' })).toBe('front');
+});
+
+test('lookOf: 근육은 muscular, 유니폼은 연구소 색', () => {
+  const s = newGame(1);
+  const g = baseGenome();
+  g.muscle = [{ id: 'muscle', dom: true }, { id: 'muscle', dom: true }];
+  const a = makeAthlete(s, { grade: 1, genome: g, origin: 'birth' });
+  expect(lookOf(a, 'me')).toMatchObject({ body: 'muscular', uniform: 'blue', species: 'heavy' });
+  expect(lookOf(a, 'lab3').uniform).toBe('teal');
+  expect(lookOf(a, 'guest2').uniform).toBe('gray');
+  const b = makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' });
+  expect(['male', 'female']).toContain(lookOf(b, 'me').body);
+});
+
+test('경기 효과 표: 일반 기술 20개 모두, 특성 키는 모두 있는 특성', () => {
+  const general = SKILLS.filter((k) => k.kind === 'general').map((k) => k.id);
+  expect(general.length).toBe(20);
+  for (const id of general) expect(SKILL_RACE[id]).toBeDefined();
+  for (const id of Object.keys(TRAIT_RACE)) expect(TRAIT_NAMES[id]).toBeDefined();
 });
 
 test('리그 5개, 리그마다 12경기(정규 10 + 컵 2), 턴, 라이벌 도전전 2, id 겹침 없음', () => {

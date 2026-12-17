@@ -1,8 +1,11 @@
 // 경기 결과 간단판: 숫자로만 순위를 정함 (계획 3 이 같은 입력·출력으로 시뮬레이션 + 3D 로 바꿈)
+import { CHARACTERS } from '../data/characters';
+import { DISTANCE_FIT, PERSONALITY_FIT, type Strategy } from '../data/raceEffects';
 import type { RaceDef } from '../data/races';
 import { raceMult } from './career';
 import { eventCoachMult } from './coaching';
-import { express, type AptLetter } from './genome';
+import { express, type AptLetter, type Species } from './genome';
+import type { Grade } from './grades';
 import { rand, type Rng } from './rng';
 import type { Athlete, GameState, Stat } from './state';
 import { CONDITION_MULT } from './training';
@@ -15,9 +18,16 @@ export interface Entrant {
   condition: number;
   raceMult: number;
   extraMult: number; // 종목형 코치
-  skillCount: number;
-  uniqueSkills: number;
+  grade: Grade;
+  strategy: Strategy;
+  personality: string;
+  traits: string[];
+  skills: string[];
+  look: Look;
 }
+
+export type { Strategy };
+export interface Look { species: Species; hairStyle: string; hairColor: string; skin: string; body: 'male' | 'female' | 'muscular'; uniform: string }
 
 const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   short: { speed: 0.4, power: 0.3, wits: 0.1, stamina: 0.1, guts: 0.1 },
@@ -26,15 +36,49 @@ const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   long: { speed: 0.2, power: 0.1, wits: 0.2, stamina: 0.35, guts: 0.15 },
 };
 export const APT_MULT: Record<AptLetter, number> = { S: 1.1, A: 1.05, B: 1.0, C: 0.9, D: 0.8, E: 0.7, F: 0.6, G: 0.5 };
-const STRATEGIES = ['front', 'stalker', 'mid', 'closer'];
+export const STRATEGIES: readonly Strategy[] = ['front', 'stalker', 'mid', 'closer'];
 const PRIZE_FUNDS = [300, 150, 100, 60, 30];
 
-export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me'): Entrant {
+// 연구소 유니폼 셔츠 색 (LPC cloth 팔레트 이름, 설계 15: 옷은 유전 아님)
+export const UNIFORM: Record<string, string> = { me: 'blue', lab1: 'red', lab2: 'forest', lab3: 'teal', lab4: 'purple', lab5: 'yellow', guest: 'gray' };
+
+// 맞춤 점수 -3 ~ 3: 작전 적성 + 작전과 거리 + 성격과 작전 (12-17 사용자 결정)
+export function fitScore(aptitude: Record<string, AptLetter>, personality: string, strategy: Strategy, distance: RaceDef['distance']): number {
+  const apt = aptitude[strategy] === 'S' || aptitude[strategy] === 'A' ? 1 : aptitude[strategy] === 'B' ? 0 : -1;
+  const p = PERSONALITY_FIT[personality];
+  return apt + (DISTANCE_FIT[strategy][distance] ?? 0) + (p?.good.includes(strategy) ? 1 : p?.bad.includes(strategy) ? -1 : 0);
+}
+
+export const fitMark = (score: number): '◎' | '○' | '△' => (score >= 2 ? '◎' : score >= 0 ? '○' : '△');
+
+// 기본 작전: 고유 캐릭터는 정해진 작전, 아니면 그 경기 맞춤 점수가 가장 높은 작전 (같으면 앞 순서)
+export function strategyOf(a: Athlete, race: RaceDef): Strategy {
+  const c = a.characterId && CHARACTERS.find((x) => x.id === a.characterId);
+  if (c) return c.strategy;
+  const p = express(a.genome);
+  let best: Strategy = 'front', bestScore = -Infinity;
+  for (const k of STRATEGIES) {
+    const f = fitScore(p.aptitude, p.personality, k, race.distance);
+    if (f > bestScore) { best = k; bestScore = f; }
+  }
+  return best;
+}
+
+// 성별 유전자가 없어 몸은 id 해시로 (근육 종족은 muscular)
+export function lookOf(a: Athlete, owner: string): Look {
+  const p = express(a.genome);
+  let h = 0;
+  for (const ch of a.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const body = p.race.muscle ? 'muscular' : (h & 1) === 0 ? 'female' : 'male';
+  return { species: p.species, ...p.look, body, uniform: UNIFORM[owner] ?? UNIFORM[owner.replace(/\d+$/, '')] ?? UNIFORM.guest };
+}
+
+export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me', strategy = strategyOf(a, race)): Entrant {
+  const p = express(a.genome);
   return {
-    id: a.id, owner, stats: { ...a.career.stats }, aptitude: express(a.genome).aptitude, condition: a.career.condition,
+    id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
     raceMult: raceMult(a), extraMult: owner === 'me' ? eventCoachMult(s, a, race.event) : 1,
-    skillCount: a.career.skills.filter((k) => !k.startsWith('u:')).length,
-    uniqueSkills: a.career.skills.filter((k) => k.startsWith('u:')).length,
+    grade: a.grade, strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
   };
 }
 
@@ -43,7 +87,8 @@ export function score(e: Entrant, race: RaceDef): number {
   const base = (Object.keys(w) as Stat[]).reduce((sum, k) => sum + e.stats[k] * w[k], 0);
   const strat = Math.max(...STRATEGIES.map((k) => APT_MULT[e.aptitude[k]]));
   return base * APT_MULT[e.aptitude[race.event]] * APT_MULT[e.aptitude[race.distance]] * strat
-    * CONDITION_MULT[e.condition] * e.raceMult * e.extraMult * (1 + 0.01 * e.skillCount + 0.03 * e.uniqueSkills);
+    * CONDITION_MULT[e.condition] * e.raceMult * e.extraMult
+    * (1 + e.skills.reduce((x, k) => x + (k.startsWith('u:') ? 0.03 : 0.01), 0));
 }
 
 // 표준정규 (Box-Muller)

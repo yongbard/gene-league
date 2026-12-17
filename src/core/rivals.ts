@@ -1,5 +1,6 @@
 // 라이벌 연구소 5곳 (설계 10-3, 계획 2b). 라이벌 세기는 리그 능력 합 범위에 묶임, 훈련 계산은 안 함
 import { LEAGUE_COUNT, type RaceDef } from '../data/races';
+import { SKILLS } from '../data/skills';
 import { randomGenome } from './genome';
 import { rollBirthGrade, type Grade } from './grades';
 import { entrantOf, score, type Entrant } from './race';
@@ -24,8 +25,17 @@ function setTotal(s: GameState, a: Athlete, target: number): void {
   STATS.forEach((k, i) => { a.career.stats[k] = (target * w[i]) / sum; });
 }
 
+// 라이벌 기술: 일반 기술 중 n 개 (겹치지 않게). 컷인·볼거리 (계획 3)
+const GENERAL = SKILLS.filter((k) => k.kind === 'general').map((k) => k.id);
+function rivalSkills(s: GameState, n: number): string[] {
+  const pool = [...GENERAL], out: string[] = [];
+  for (let i = 0; i < n; i++) out.push(pool.splice(randInt(s.rng, pool.length), 1)[0]);
+  return out;
+}
+
 function rivalAthlete(s: GameState, league: number, pos: number, grade: Grade = Math.min(3, rollBirthGrade(s.rng, 0, 0)) as Grade): Athlete {
   const a = makeAthlete(s, { grade, genome: randomGenome(s.rng), origin: 'birth' });
+  a.career.skills = rivalSkills(s, Math.min(3, league));
   a.career.season = 1 + randInt(s.rng, a.career.length);
   const [lo, hi] = LEAGUE_BANDS[league];
   setTotal(s, a, lo + (hi - lo) * Math.min(1, pos));
@@ -41,6 +51,7 @@ function aceName(s: GameState, taken: string[]): string {
 function makeAce(s: GameState, league: number, tier: number, taken: string[]): RivalLab['ace'] {
   const a = rivalAthlete(s, league, 1, ACE_GRADE[tier - 1]);
   setTotal(s, a, LEAGUE_BANDS[league][1] * 1.1);
+  a.career.skills = rivalSkills(s, 2 + Math.min(2, league));
   return Object.assign(a, { aceName: aceName(s, taken) });
 }
 

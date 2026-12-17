@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { leagueRaces } from '../data/races';
 import { cupGuests, LEAGUE_BANDS, newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newGame, STATS } from './state';
+import { SKILLS } from '../data/skills';
 
 const total = (st: Record<string, number>) => STATS.reduce((x, k) => x + st[k], 0);
 
@@ -98,5 +99,17 @@ test('에이스 이름은 리그 안에서 겹치지 않음 (시드 20개)', () 
   for (let seed = 1; seed <= 20; seed++) {
     const s = newGame(seed);
     expect(new Set(s.rivals.map((l) => l.ace.aceName)).size).toBe(5);
+  }
+});
+
+test('라이벌 기술: 루키 0개(에이스 2개), 2부 라이벌 2개·에이스 4개, 모두 일반 기술', () => {
+  const general = new Set(SKILLS.filter((k) => k.kind === 'general').map((k) => k.id));
+  const s = newGame(5);
+  for (const l of s.rivals) { for (const a of l.athletes) expect(a.career.skills).toEqual([]); expect(l.ace.career.skills.length).toBe(2); }
+  s.league = 2;
+  for (const l of newRivals(s)) {
+    for (const a of l.athletes) expect(a.career.skills.length).toBe(2);
+    expect(l.ace.career.skills.length).toBe(4);
+    for (const a of [...l.athletes, l.ace]) { expect(new Set(a.career.skills).size).toBe(a.career.skills.length); for (const k of a.career.skills) expect(general.has(k)).toBe(true); }
   }
 });

@@ -1,5 +1,7 @@
 // 연구소(본 화면): 시즌·턴, 돈, 선수 카드 (계획 2 작업 9)
+import { LEAGUE_NAMES } from '../data/races';
 import { phase } from '../core/career';
+import { leagueRank } from '../core/turn';
 import { express } from '../core/genome';
 import { LAB_SLOTS, type Athlete, type GameState } from '../core/state';
 import { esc, register } from './app';
@@ -24,6 +26,7 @@ register('lab', {
   render: (s: GameState) => `
     <header class="top">
       <h1>시즌 ${s.season} · ${s.turn}/24턴</h1>
+      <a class="sub" href="#league">${LEAGUE_NAMES[s.league]} · ${Object.values(s.standings).every((v) => v === 0) ? '아직 정규전 전' : `${leagueRank(s)}위 · 점수 ${s.standings.me ?? 0} · ${leagueRank(s) === 1 ? '승격권' : leagueRank(s) === s.rivals.length + 1 ? '강등 위험' : '잔류권'}`} ›</a>
       <div class="money"><span>자금 ${Math.round(s.funds)}</span><span>재화 ${s.gems}</span><span>코인 ${s.coins}</span></div>
     </header>
     ${s.pending.length ? `<a class="notice" href="#turn">고를 사건이 ${s.pending.length}개 있어요</a>` : ''}

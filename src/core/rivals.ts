@@ -32,20 +32,29 @@ function rivalAthlete(s: GameState, league: number, pos: number, grade: Grade = 
   return a;
 }
 
-function makeAce(s: GameState, league: number, tier: number): RivalLab['ace'] {
+// 지금 리그 에이스와 겹치지 않는 이름
+function aceName(s: GameState, taken: string[]): string {
+  const free = ACE_NAMES.filter((n) => !taken.includes(n));
+  return free[randInt(s.rng, free.length)];
+}
+
+function makeAce(s: GameState, league: number, tier: number, taken: string[]): RivalLab['ace'] {
   const a = rivalAthlete(s, league, 1, ACE_GRADE[tier - 1]);
   setTotal(s, a, LEAGUE_BANDS[league][1] * 1.1);
-  return Object.assign(a, { aceName: ACE_NAMES[randInt(s.rng, ACE_NAMES.length)] });
+  return Object.assign(a, { aceName: aceName(s, taken) });
 }
 
 // 시즌 초 자리: 범위의 0 ~ 70% (연구소 단계가 높을수록 조금 위)
 const startPos = (s: GameState, tier: number) => 0.7 * rand(s.rng) + 0.05 * (tier - 1);
 
 export function newRivals(s: GameState): RivalLab[] {
-  return LAB_NAMES.map((name, i) => {
+  const labs: RivalLab[] = [];
+  LAB_NAMES.forEach((name, i) => {
     const tier = (i + 1) as RivalLab['tier'];
-    return { id: `lab${tier}`, name, tier, athletes: Array.from({ length: 4 }, () => rivalAthlete(s, s.league, startPos(s, tier))), ace: makeAce(s, s.league, tier) };
+    const athletes = Array.from({ length: 4 }, () => rivalAthlete(s, s.league, startPos(s, tier)));
+    labs.push({ id: `lab${tier}`, name, tier, athletes, ace: makeAce(s, s.league, tier, labs.map((l) => l.ace.aceName)) });
   });
+  return labs;
 }
 
 // 라이벌은 체력·컨디션만 계산하고, 능력 합은 턴마다 범위의 1% 씩 범위 위까지 오름 (에이스는 그대로)
@@ -85,7 +94,7 @@ export function rivalEntrants(s: GameState, race: RaceDef): Entrant[] {
 export function rivalSeasonEnd(s: GameState): void {
   for (const lab of s.rivals) {
     lab.athletes = lab.athletes.map((a) => (a.career.season >= a.career.length ? rivalAthlete(s, s.league, 0.5 * rand(s.rng)) : (a.career.season++, a)));
-    if (lab.ace.career.season >= lab.ace.career.length) lab.ace = makeAce(s, s.league, lab.tier);
+    if (lab.ace.career.season >= lab.ace.career.length) lab.ace = makeAce(s, s.league, lab.tier, s.rivals.map((l) => l.ace.aceName));
     else lab.ace.career.season++;
   }
 }

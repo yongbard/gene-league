@@ -10,6 +10,7 @@ import './ui/gacha';
 import './ui/shop';
 import './ui/coaches';
 import './ui/settings';
+import './ui/league';
 import { start } from './ui/app';
 
 start();

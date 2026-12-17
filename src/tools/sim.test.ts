@@ -5,13 +5,14 @@ import { expect, test } from 'vitest';
 import { breed, toGene } from '../core/birth';
 import { pull } from '../core/gacha';
 import { GRADE_NAMES, type Grade } from '../core/grades';
+import { LEAGUE_NAMES } from '../data/races';
 import { load, save, type Store } from '../core/save';
 import { freeSeats, moveToLab, newGame, STATS, LAB_SLOTS, type GameState } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action } from '../core/turn';
 
 const SEASONS = 30;
 
-function playTurn(s: GameState): { wins: number } {
+function playTurn(s: GameState): { wins: number; rank?: number } {
   for (const p of [...s.pending]) resolveEvent(s, p.athleteId, 0);
   const actions: Record<string, Action> = {};
   for (const a of s.athletes) {
@@ -22,7 +23,7 @@ function playTurn(s: GameState): { wins: number } {
   }
   const r = endTurn(s, actions);
   if (!r.ok) throw new Error(r.reason);
-  return { wins: r.value.races.flatMap((x) => x.mine).filter((m) => m.place === 1).length };
+  return { wins: r.value.races.flatMap((x) => x.mine).filter((m) => m.place === 1).length, rank: r.value.seasonEnd?.league.rank };
 }
 
 // 뽑기·합성·명단 정리
@@ -47,19 +48,23 @@ function manage(s: GameState, stat: { births: number; pulls: number; top: Grade 
 
 test.skipIf(!process.env.SIM)('30시즌 자동 플레이가 예외 없이 돌고 저장 검사를 통과', () => {
   const s = newGame(2026);
-  const lines = ['시즌 | 탄생 | 뽑기 | 우승 | 자금 | 재화 | 최고 탄생 등급 | 탄생 천장 단계 | 유전자 | 연구소 평균 능력 합'];
+  const lines = ['시즌 | 리그 | 순위 | 탄생 | 뽑기 | 우승 | 자금 | 재화 | 최고 탄생 등급 | 탄생 천장 단계 | 유전자 | 연구소 평균 능력 합'];
   let pityReach9 = 0;
   for (let season = 1; season <= SEASONS; season++) {
     const stat = { births: 0, pulls: 0, top: 0 as Grade };
     let wins = 0;
     manage(s, stat);
+    const league = s.league;
+    let rank = 0;
     for (let t = 0; t < 24; t++) {
-      wins += playTurn(s).wins;
+      const r = playTurn(s);
+      wins += r.wins;
+      if (r.rank) rank = r.rank;
       manage(s, stat);
     }
     if (!pityReach9 && s.pity.birthStep === 5) pityReach9 = season;
     const avg = s.athletes.length ? Math.round(s.athletes.reduce((x, a) => x + STATS.reduce((y, k) => y + a.career.stats[k], 0), 0) / s.athletes.length) : 0;
-    lines.push([season, stat.births, stat.pulls, wins, s.funds, s.gems, GRADE_NAMES[stat.top], s.pity.birthStep, s.genes.length, avg].join(' | '));
+    lines.push([season, LEAGUE_NAMES[league], rank, stat.births, stat.pulls, wins, s.funds, s.gems, GRADE_NAMES[stat.top], s.pity.birthStep, s.genes.length, avg].join(' | '));
   }
   lines.push(`기원 확정 단계(birthStep 5)에 닿은 시즌: ${pityReach9 || '30시즌 안에 못 닿음'}`);
   mkdirSync('logs', { recursive: true });

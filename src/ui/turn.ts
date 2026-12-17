@@ -1,6 +1,6 @@
 // 턴 화면: 선수마다 행동 고르기 → 턴 넘기기 → 결과, 선택지 사건 (계획 2 작업 10)
 import { EVENTS } from '../data/events';
-import { leagueRaces } from '../data/races';
+import { LEAGUE_NAMES, leagueRaces } from '../data/races';
 import { SKILLS } from '../data/skills';
 import { STATS, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
@@ -47,7 +47,8 @@ function reportView(s: GameState, r: TurnReport): string {
   }
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
   if (r.seasonEnd) {
-    parts.push(`<b>시즌 끝</b> · 재화 +${r.seasonEnd.gems}`);
+    const lg = r.seasonEnd.league;
+    parts.push(`<b>시즌 끝</b> · 리그 ${lg.rank}위 · ${lg.to > lg.from ? `${LEAGUE_NAMES[lg.to]} 승격!` : lg.to < lg.from ? `${LEAGUE_NAMES[lg.to]} 강등` : `${LEAGUE_NAMES[lg.to]} 잔류`} · 재화 +${r.seasonEnd.gems}`);
     for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성' : '실패 → 다음 시즌 슬럼프'}`);
     for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴 → 유전자와 코치가 생김`);
   }

@@ -93,3 +93,10 @@ test('rivalEntrants: 컵 대회에는 손님 8명도 나옴', () => {
   const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
   expect(rivalEntrants(s, cup).filter((e) => e.owner.startsWith('guest')).length).toBe(8);
 });
+
+test('에이스 이름은 리그 안에서 겹치지 않음 (시드 20개)', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = newGame(seed);
+    expect(new Set(s.rivals.map((l) => l.ace.aceName)).size).toBe(5);
+  }
+});

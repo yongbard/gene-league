@@ -3,7 +3,8 @@ import { LEAGUE_COUNT, type RaceDef } from '../data/races';
 import { SKILLS } from '../data/skills';
 import { randomGenome } from './genome';
 import { rollBirthGrade, type Grade } from './grades';
-import { entrantOf, score, type Entrant } from './race';
+import { entrantOf, fitScore, score, STRATEGIES, type Entrant, type Strategy } from './race';
+import { express } from './genome';
 import { makeRng, rand, randInt } from './rng';
 import { makeAthlete, STATS, type Athlete, type GameState } from './state';
 import { driftCondition } from './training';
@@ -23,6 +24,23 @@ function setTotal(s: GameState, a: Athlete, target: number): void {
   const w = STATS.map(() => 0.85 + 0.3 * rand(s.rng));
   const sum = w.reduce((x, y) => x + y, 0);
   STATS.forEach((k, i) => { a.career.stats[k] = (target * w[i]) / sum; });
+}
+
+// 연구소 성향 (12-17 사용자 결정 가): 작전을 맞춤 점수 + 성향 점수로 골라 연구소마다 버릇이 생김. 성향은 연구소 id 로 정해져 저장이 안 바뀜
+export const RIVAL_STYLES: Record<string, { name: string; short: string; bonus: Partial<Record<Strategy, number>> }> = {
+  lab1: { name: '앞에서 끄는 연구소', short: '앞에서 끔', bonus: { front: 3, stalker: 1 } },
+  lab2: { name: '적성대로 하는 연구소', short: '적성대로', bonus: {} },
+  lab3: { name: '뒤에서 노리는 연구소', short: '뒤에서 노림', bonus: { closer: 3, mid: 1 } },
+  lab4: { name: '가운데서 버티는 연구소', short: '가운데서 버팀', bonus: { mid: 3, stalker: 1 } },
+  lab5: { name: '앞 무리를 따르는 연구소', short: '앞 무리 따름', bonus: { stalker: 3, front: 1 } },
+};
+const STYLE_IDS = Object.keys(RIVAL_STYLES);
+
+function rivalStrategy(a: Athlete, race: RaceDef, style: string): Strategy {
+  const p = express(a.genome), bonus = RIVAL_STYLES[style]?.bonus ?? {};
+  // 같으면 성향이 더 좋아하는 작전
+  const v = (k: Strategy) => fitScore(p.aptitude, p.personality, k, race.distance) + (bonus[k] ?? 0);
+  return [...STRATEGIES].sort((x, y) => v(y) - v(x) || (bonus[y] ?? 0) - (bonus[x] ?? 0))[0];
 }
 
 // 라이벌 기술: 일반 기술 중 n 개 (겹치지 않게). 컷인·볼거리 (계획 3)
@@ -94,7 +112,7 @@ export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
     for (let i = 0; i < 2; i++) {
       const a = rivalAthlete(g, l, 0.4 + 0.6 * rand(g.rng));
       a.id = `g${s.season}-${race.id}-${out.length}`;
-      out.push(entrantOf(g, a, race, `guest${l}`));
+      out.push(entrantOf(g, a, race, `guest${l}`, rivalStrategy(a, race, STYLE_IDS[out.length % STYLE_IDS.length]))); // 손님은 성향을 돌아가며
     }
   }
   return out;
@@ -103,8 +121,9 @@ export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
 export function rivalEntrants(s: GameState, race: RaceDef): Entrant[] {
   const own = s.rivals.flatMap((lab) => {
     const ok = (a: Athlete) => a.career.hp >= 30 && a.career.injured === 0;
-    const best = lab.athletes.filter(ok).map((a) => entrantOf(s, a, race, lab.id)).sort((x, y) => score(y, race) - score(x, race));
-    if (race.rivalChallenge && ok(lab.ace)) return [entrantOf(s, lab.ace, race, lab.id), ...best.slice(0, 1)];
+    const ent = (a: Athlete) => entrantOf(s, a, race, lab.id, rivalStrategy(a, race, lab.id));
+    const best = lab.athletes.filter(ok).map(ent).sort((x, y) => score(y, race) - score(x, race));
+    if (race.rivalChallenge && ok(lab.ace)) return [ent(lab.ace), ...best.slice(0, 1)];
     return best.slice(0, 2);
   });
   return race.kind === 'cup' ? [...own, ...cupGuests(s, race)] : own;

@@ -6,7 +6,7 @@ import { LEAGUE_NAMES, leagueRaces } from '../data/races';
 import { SKILLS } from '../data/skills';
 import { express } from '../core/genome';
 import { entrantOf, fitMark, fitScore, score, STRATEGIES, strategyOf, type Strategy } from '../core/race';
-import { rivalEntrants } from '../core/rivals';
+import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
@@ -62,7 +62,7 @@ function raceView(s: GameState, a: Athlete): string {
 
 function raceLabel(s: GameState, id: string, owner: string): string {
   if (owner.startsWith('guest')) return `${LEAGUE_NAMES[Number(owner.slice(5))]} 선수`;
-  return nameOf(s, id);
+  return RIVAL_STYLES[owner] ? `${nameOf(s, id)} (${RIVAL_STYLES[owner].short})` : nameOf(s, id);
 }
 
 // 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음. 조각을 받는 동안 다시 보기를 눌러도 두 번 돌지 않게

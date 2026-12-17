@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { leagueRaces } from '../data/races';
-import { cupGuests, LEAGUE_BANDS, newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
+import { cupGuests, LEAGUE_BANDS, newRivals, RIVAL_STYLES, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newGame, STATS } from './state';
 import { SKILLS } from '../data/skills';
 
@@ -125,4 +125,32 @@ test('컵 손님은 시즌·경기마다 정해짐, 부르기만 해서는 상�
   expect(a[0].id).toBe(`g1-${cup.id}-0`);
   s.season = 2;
   expect(cupGuests(s, cup)[0].stats).not.toEqual(a[0].stats);
+});
+
+test('연구소 성향: 단거리에서도 작전이 한쪽으로 몰리지 않고, 연구소마다 버릇이 있음', () => {
+  const short = leagueRaces(0).find((r) => r.distance === 'short' && r.kind === 'league')!;
+  const byLab: Record<string, string[]> = {};
+  let fronts = 0, total = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const s = newGame(seed);
+    for (const e of rivalEntrants(s, short)) {
+      (byLab[e.owner] ??= []).push(e.strategy);
+      total++;
+      if (e.strategy === 'front') fronts++;
+    }
+  }
+  if (process.env.SIMLOG) console.log(JSON.stringify(Object.fromEntries(Object.entries(byLab).map(([k, v]) => [k, ['front', 'stalker', 'mid', 'closer'].map((x) => v.filter((y) => y === x).length)]))));
+  expect(fronts / total).toBeLessThan(0.6); // 성향 넣기 전 83%. 단거리는 선두형 무대라 절반쯤은 맞음
+  const all = Object.values(byLab).flat();
+  for (const k of ['front', 'stalker', 'mid', 'closer']) expect(all.filter((x) => x === k).length / all.length).toBeGreaterThanOrEqual(0.05);
+  const share = (lab: string, ks: string[]) => byLab[lab].filter((k) => ks.includes(k)).length / byLab[lab].length;
+  expect(share('lab1', ['front', 'stalker'])).toBeGreaterThanOrEqual(0.7);
+  expect(share('lab3', ['mid', 'closer'])).toBeGreaterThanOrEqual(0.7);
+  expect(RIVAL_STYLES.lab3.name.length).toBeGreaterThan(0);
+});
+
+test('컵 손님도 성향이 섞임 (단거리 컵이 아니어도 한 작전에 몰리지 않음)', () => {
+  const s = newGame(9);
+  const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
+  expect(new Set(cupGuests(s, cup).map((e) => e.strategy)).size).toBeGreaterThanOrEqual(3);
 });

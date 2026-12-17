@@ -1,0 +1,73 @@
+// 선수 상세: 능력, 적성, 성격·특성, 유전자 표, 기술, 코치 칸, 은퇴 (계획 2 작업 9)
+import { SKILLS } from '../data/skills';
+import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
+import { retire } from '../core/birth';
+import { phase, statCap } from '../core/career';
+import { coachInfo } from '../core/coaching';
+import { express } from '../core/genome';
+import { learnSkill, skillCost } from '../core/skills';
+import { moveToLab, moveToWaiting, STATS, type GameState } from '../core/state';
+import { breakLevelOf } from '../core/training';
+import { esc, register } from './app';
+import { aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
+
+let confirmRetire = '';
+
+register('athlete', {
+  title: '선수',
+  render(s: GameState, id: string) {
+    const a = [...s.athletes, ...s.waiting].find((x) => x.id === id);
+    if (!a) return '<p class="empty">선수를 찾을 수 없어요.</p><a class="link" href="#lab">연구소로</a>';
+    const inLab = s.athletes.includes(a);
+    const p = express(a.genome);
+    const c = a.career;
+    const cap = statCap(a, breakLevelOf(s, a));
+    const learnable = SKILLS.filter((k) => k.kind === 'general' && !c.skills.includes(k.id))
+      .sort((x, y) => (c.hints[y.id] ?? 0) - (c.hints[x.id] ?? 0) || skillCost(a, x.id) - skillCost(a, y.id));
+    return `
+    <header class="top" style="--grade:${gradeColor(a.grade)}">
+      <a class="back" href="#lab">← 연구소</a>
+      <h1>${esc(athleteName(a))} <span class="grade">${gradeName(a.grade)}</span></h1>
+      <div class="sub">${SPECIES_NAMES[p.species]} · ${phase(a)} · ${c.season}/${c.length}시즌 · 체력 ${Math.round(c.hp)} · 우승 ${c.wins}/${c.races}${inLab ? '' : ' · 대기 명단'}</div>
+      ${c.target ? `<div class="sub">이번 시즌 목표: ${c.target.tier === 'any' ? '아무 경기' : c.target.tier + ' 이상'} ${c.target.place === 1 ? '우승' : c.target.place + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
+    </header>
+    <h2>능력</h2>
+    ${STATS.map((k) => { const l = statLine(a, k, cap); return `<div class="stat"><span>${l.label}</span><div class="bar"><i style="width:${Math.min(100, l.pct)}%"></i></div><b>${l.value}</b></div>`; }).join('')}
+    <p class="sub">상한 ${Math.round(cap)} · 잠재력 ${p.potential}/24</p>
+    <h2>적성</h2>
+    <table class="apt">${aptRow(p).map((r) => `<tr><th>${r.group}</th>${r.items.map(([n, v]) => `<td>${n}<b class="apt-${v}">${v}</b></td>`).join('')}</tr>`).join('')}</table>
+    <h2>성격 · 특성</h2>
+    <p>성격 <b>${PERSONALITY_NAMES[p.personality]}</b></p>
+    <p>드러난 특성: ${p.traits.map((t) => `<span class="chip">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
+    <p>지니기만 한 특성: ${p.carried.map((t) => `<span class="chip dim">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
+    <h2>유전자</h2>
+    <table class="genes"><tr><th>자리</th><th>엄마</th><th>아빠</th><th>드러남</th></tr>
+      ${geneRows(a.genome).map((r) => `<tr><td>${esc(r.locus)}</td><td class="${r.domA ? 'dom' : ''}">${esc(r.a)}</td><td class="${r.domB ? 'dom' : ''}">${esc(r.b)}</td><td>${esc(r.shown)}</td></tr>`).join('')}
+    </table>
+    <p class="sub">굵은 글씨 = 우성</p>
+    <h2>기술 (점수 ${c.skillPoints})</h2>
+    <p>${c.skills.map((k) => `<span class="chip">${esc(SKILLS.find((x) => x.id === k)?.name ?? k)}</span>`).join('') || '아직 없음'}</p>
+    ${inLab ? learnable.slice(0, 8).map((k) => `<button class="line" data-act="learn" data-skill="${k.id}" ${c.skillPoints < skillCost(a, k.id) ? 'disabled' : ''}>
+      <span>${esc(k.name)}${c.hints[k.id] ? ` <i class="hint">힌트 ${c.hints[k.id]}</i>` : ''}<small>${esc(k.text)}</small></span><b>${skillCost(a, k.id)}</b></button>`).join('') : ''}
+    ${inLab ? `<h2>코치</h2>${c.coaches.map((id, i) => { const ci = id ? coachInfo(s, id) : null; return `<a class="line" href="#coaches/${esc(a.id)}">칸 ${i + 1}: ${ci ? `${gradeName(ci.grade)} ${esc(focusName(ci.focus))} · 친밀도 ${Math.round(c.friendship[ci.id] ?? 0)}` : '비어 있음'}</a>`; }).join('')}` : ''}
+    <div class="actions">
+      ${inLab ? '<button data-act="toWaiting">대기 명단으로</button>' : '<button data-act="toLab">연구소로</button>'}
+      ${inLab ? `<button class="danger" data-act="retire">${confirmRetire === a.id ? '정말 은퇴할까요? 한 번 더' : '은퇴'}</button>` : ''}
+    </div>
+    <p class="sub">${STATS.map((k) => `${STAT_NAMES[k]} ${Math.round(c.stats[k])}`).join(' · ')}</p>`;
+  },
+  act(s, act, data, id) {
+    if (act !== 'retire') confirmRetire = '';
+    if (act === 'learn') { const r = learnSkill(s, id, data.skill!); return r.ok ? '기술을 배웠어요' : r.reason; }
+    if (act === 'toWaiting') { const r = moveToWaiting(s, id); return r.ok ? '대기 명단으로 옮겼어요' : r.reason; }
+    if (act === 'toLab') { const r = moveToLab(s, id); return r.ok ? '연구소로 옮겼어요' : r.reason; }
+    if (act === 'retire') {
+      if (confirmRetire !== id) { confirmRetire = id; return; }
+      confirmRetire = '';
+      const r = retire(s, id);
+      if (!r.ok) return r.reason;
+      location.hash = '#genes';
+      return '은퇴했어요. 유전자와 코치가 생겼어요';
+    }
+  },
+});

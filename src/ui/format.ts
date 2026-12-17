@@ -1,0 +1,62 @@
+// 화면에 보일 글 만들기 (시험 있음). DOM 을 만지지 않는다
+import { CHARACTERS } from '../data/characters';
+import { LOCI, PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
+import type { AptLetter, Genome, Phenotype } from '../core/genome';
+import { GRADE_NAMES, type Grade } from '../core/grades';
+import type { Athlete, Stat } from '../core/state';
+
+export const STAT_NAMES: Record<Stat, string> = { speed: '속도', stamina: '지구력', power: '힘', guts: '근성', wits: '판단' };
+export const SPECIES_NAMES = { heavy: '고중력', wing: '저중력', ocean: '해양', mix: '혼혈', plain: '기본' } as const;
+export const APT_NAMES: Record<string, string> = {
+  run: '달리기', swim: '수영', fly: '비행', hurdle: '장애물', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
+  front: '선두형', stalker: '선행형', mid: '중단형', closer: '추입형',
+};
+const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e', '#e5484d', '#f4f4f5', '#b8962e',
+  'linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)'];
+
+export const gradeName = (g: Grade): string => GRADE_NAMES[g];
+export const gradeColor = (g: Grade): string => COLORS[g];
+
+export function athleteName(a: Athlete): string {
+  return a.characterId ? (CHARACTERS.find((c) => c.id === a.characterId)?.name ?? a.characterId) : `선수 ${a.id}`;
+}
+
+export function statLine(a: Athlete, stat: Stat, cap: number): { label: string; value: number; pct: number } {
+  const v = a.career.stats[stat];
+  return { label: STAT_NAMES[stat], value: Math.round(v), pct: Math.round((v / cap) * 1000) / 10 };
+}
+
+export function aptRow(p: Phenotype): { group: string; items: [string, AptLetter][] }[] {
+  const g = (group: string, keys: string[]) => ({ group, items: keys.map((k) => [APT_NAMES[k], p.aptitude[k]] as [string, AptLetter]) });
+  return [g('종목', ['run', 'swim', 'fly', 'hurdle']), g('거리', ['short', 'mile', 'middle', 'long']), g('작전', ['front', 'stalker', 'mid', 'closer'])];
+}
+
+const LOCUS_NAMES: Record<string, string> = {
+  muscle: '근육형', wing: '날개', fin: '지느러미', hairStyle: '머리 모양', hairColor: '머리색', skin: '피부', personality: '성격',
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`trait${i}`, `특성 ${i}`])),
+  ...Object.fromEntries([1, 2, 3].map((i) => [`potential${i}`, `잠재력 ${i}`])),
+  ...Object.fromEntries(Object.entries(APT_NAMES).map(([k, v]) => [`apt_${k}`, `${v} 적성`])),
+};
+const ALLELE_NAMES: Record<string, string> = {
+  muscle: '근육', noMuscle: '없음', wing: '날개', noWing: '없음', fin: '지느러미', noFin: '없음', none: '없음',
+  ...TRAIT_NAMES, ...PERSONALITY_NAMES, ...Object.fromEntries([0, 1, 2, 3, 4].map((v) => [`v${v}`, String(v)])),
+};
+const alleleName = (id: string) => ALLELE_NAMES[id] ?? id;
+
+export interface GeneRow { locus: string; group: string; a: string; b: string; shown: string; domA: boolean; domB: boolean }
+
+// 자리마다 두 유전자와 드러난 것 (외모는 LPC 부품 이름 그대로)
+export function geneRows(g: Genome): GeneRow[] {
+  return LOCI.map((l) => {
+    const [a, b] = g[l.id];
+    let shown = a.id;
+    if (a.id !== b.id) {
+      if (a.dom !== b.dom) shown = a.dom ? a.id : b.id;
+      else shown = l.pool.findIndex((p) => p.id === a.id) <= l.pool.findIndex((p) => p.id === b.id) ? a.id : b.id;
+    }
+    const value = l.kind === 'additive' ? String(Number(alleleName(a.id)) + Number(alleleName(b.id))) : alleleName(shown);
+    return { locus: LOCUS_NAMES[l.id] ?? l.id, group: l.group, a: alleleName(a.id), b: alleleName(b.id), shown: value, domA: a.dom, domB: b.dom };
+  });
+}
+
+export const focusName = (f: string): string => (STAT_NAMES as Record<string, string>)[f] ?? APT_NAMES[f] ?? ({ recovery: '회복', events: '사건' } as Record<string, string>)[f] ?? f;

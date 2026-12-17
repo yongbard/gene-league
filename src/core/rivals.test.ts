@@ -68,3 +68,9 @@ test('이번 턴에 다친 라이벌은 부상 2턴이 그대로', () => {
   for (let seed = 1; seed < 300; seed++) { s.rng.s = seed; a.career.hp = 40; a.career.injured = 0; rivalTurn(s); if (a.career.injured) break; }
   expect(a.career.injured).toBe(2);
 });
+
+test('라이벌 시작 능력은 상한의 60% 를 넘지 않음', async () => {
+  const { statCap } = await import('./career');
+  const s = newGame(8);
+  for (const a of s.rivals.flatMap((l) => [...l.athletes, l.ace])) expect(a.career.stats.speed).toBeLessThanOrEqual(statCap(a, 0) * 0.6 + 1e-6);
+});

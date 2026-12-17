@@ -18,7 +18,7 @@ const ACE_GRADE: Grade[] = [2, 3, 3, 4, 5];
 function rivalAthlete(s: GameState, grade: Grade, tier: number, fresh: boolean): Athlete {
   const a = makeAthlete(s, { grade, genome: randomGenome(s.rng), origin: 'birth' });
   a.career.season = fresh ? 1 : 1 + randInt(s.rng, a.career.length);
-  const share = Math.min(0.9, 0.15 + 0.12 * (a.career.season - 1) + 0.03 * tier);
+  const share = Math.min(0.6, 0.15 + 0.12 * (a.career.season - 1) + 0.03 * tier); // 12-17 사용자 조정: 최대 90% → 60%
   for (const k of STATS) a.career.stats[k] = statCap(a, 0) * share;
   return a;
 }

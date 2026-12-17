@@ -13,6 +13,7 @@ import { newId, STATS, type Athlete, type GameState, type Result, type Stat, typ
 import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './training';
 
 export const SEASON_TURNS = 24;
+export const TURN_FUNDS = 100; // 12-17 사용자 조정: 40 → 100 (한 시즌 합성 12번쯤)
 export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'race'; raceId: string };
 
 export interface RaceMine { athleteId: string; place: number; funds: number; gems: number; sample?: string }
@@ -151,7 +152,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
       report.events.push(ev);
     }
   }
-  s.funds += 40;
+  s.funds += TURN_FUNDS;
   if (++s.turn > SEASON_TURNS) report.seasonEnd = seasonEnd(s);
   return { ok: true, value: report };
 }

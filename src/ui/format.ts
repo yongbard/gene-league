@@ -8,7 +8,7 @@ import { statCap } from '../core/career';
 import { BIRTH_PITY } from '../core/birth';
 import { PITY_MAX } from '../core/gacha';
 import { trainingBonus } from '../core/coaching';
-import { breakLevelOf, failChance, SUB_STAT, trainMult } from '../core/training';
+import { breakLevelOf, failChance, SUB_STAT, TRAIN_MAIN, TRAIN_SUB, trainMult } from '../core/training';
 
 export const STAT_NAMES: Record<Stat, string> = { speed: '속도', stamina: '지구력', power: '힘', guts: '근성', wits: '판단' };
 export const SPECIES_NAMES = { heavy: '고중력', wing: '저중력', ocean: '해양', mix: '혼혈', plain: '기본' } as const;
@@ -70,8 +70,8 @@ export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: numb
   const m = trainMult(a, trainingBonus(s, a, stat));
   const cap = statCap(a, breakLevelOf(s, a));
   return {
-    gain: Math.round(Math.min(10 * m, cap - a.career.stats[stat])),
-    sub: Math.round(Math.min(3 * m, cap - a.career.stats[SUB_STAT[stat]])),
+    gain: Math.round(Math.min(TRAIN_MAIN * m, cap - a.career.stats[stat])),
+    sub: Math.round(Math.min(TRAIN_SUB * m, cap - a.career.stats[SUB_STAT[stat]])),
     fail: Math.round(failChance(a) * 100),
   };
 }

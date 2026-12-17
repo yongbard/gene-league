@@ -60,21 +60,21 @@ test('사용 횟수: 은퇴 유전자 3번 쓰면 사라짐, 표본은 1번', ()
   expect(breed(s, a.id, b.id).ok).toBe(false);
 });
 
-test('천장: 40번째 합성은 유니크 이상, 다음 단계는 그 뒤 80번째에 전설 이상', () => {
+test('천장: 20번째 합성은 유니크 이상, 다음 단계는 그 뒤 30번째에 전설 이상', () => {
   const s = newGame(2); s.funds = 1e9;
   const a = gene(s, 1e6), b = gene(s, 1e6);
   const outs = [];
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 50; i++) {
     const r = breed(s, a.id, b.id);
     expect(r.ok).toBe(true);
     if (r.ok) outs.push(r.value);
     s.athletes = []; s.waiting = []; s.charBreak = {};
   }
-  expect(outs[39].pityHit).toBe(true);
-  expect(outs[39].grade).toBeGreaterThanOrEqual(4);
-  expect(outs.slice(0, 39).every((o) => !o.pityHit)).toBe(true);
-  expect(outs[119].pityHit).toBe(true);
-  expect(outs[119].grade).toBeGreaterThanOrEqual(5);
+  expect(outs[19].pityHit).toBe(true);
+  expect(outs[19].grade).toBeGreaterThanOrEqual(4);
+  expect(outs.slice(0, 19).every((o) => !o.pityHit)).toBe(true);
+  expect(outs[49].pityHit).toBe(true);
+  expect(outs[49].grade).toBeGreaterThanOrEqual(5);
   expect(s.pity).toMatchObject({ birthStep: 2, birthGauge: 0 });
 });
 
@@ -82,7 +82,7 @@ test('이미 가진 고유 캐릭터가 나오면 선수 없이 돌파', () => {
   const s = newGame(3); s.funds = 1e9;
   const a = gene(s, 1e6), b = gene(s, 1e6);
   for (const c of CHARACTERS) s.charBreak[c.id] = 0;
-  s.pity.birthGauge = 39; // 다음 합성이 유니크 이상 확정
+  s.pity.birthGauge = 19; // 다음 합성이 유니크 이상 확정
   const r = breed(s, a.id, b.id);
   expect(r.ok).toBe(true);
   if (r.ok) {

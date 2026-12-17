@@ -5,6 +5,9 @@ import { rand, randInt } from './rng';
 import type { Athlete, GameState, Stat } from './state';
 
 export const CONDITION_MULT = [0.8, 0.9, 1.0, 1.1, 1.2] as const;
+// 12-17 사용자 조정: 10·3 → 30·9 (커리어 동안 상한의 70 ~ 80% 까지)
+export const TRAIN_MAIN = 30;
+export const TRAIN_SUB = 9;
 export const SUB_STAT: Record<Stat, Stat> = { speed: 'power', stamina: 'guts', power: 'stamina', guts: 'speed', wits: 'speed' };
 
 export interface TrainOutcome { gains: Partial<Record<Stat, number>>; failed: boolean; hpAfter: number }
@@ -38,7 +41,7 @@ export function train(s: GameState, a: Athlete, stat: Stat, coachBonus: number):
   }
   const cap = statCap(a, breakLevelOf(s, a)), m = trainMult(a, coachBonus);
   const gains: Partial<Record<Stat, number>> = {};
-  for (const [st, base] of [[stat, 10], [SUB_STAT[stat], 3]] as const) {
+  for (const [st, base] of [[stat, TRAIN_MAIN], [SUB_STAT[stat], TRAIN_SUB]] as const) {
     const before = c.stats[st];
     c.stats[st] = Math.min(cap, before + base * m);
     gains[st] = c.stats[st] - before;

@@ -16,13 +16,13 @@ function setup(personality = 'competitive', trait5 = 'none'): [GameState, Athlet
   return [s, a];
 }
 
-test('보통 컨디션·신인·코치 없음: 속도 +10, 힘 +3, 체력 -20, 기술 점수 +5', () => {
+test('보통 컨디션·신인·코치 없음: 속도 +30, 힘 +9, 체력 -20, 기술 점수 +5', () => {
   const [s, a] = setup();
   const before = { ...a.career.stats };
   const o = train(s, a, 'speed', 0);
   expect(o.failed).toBe(false);
-  expect(a.career.stats.speed - before.speed).toBeCloseTo(10);
-  expect(a.career.stats.power - before.power).toBeCloseTo(3);
+  expect(a.career.stats.speed - before.speed).toBeCloseTo(30);
+  expect(a.career.stats.power - before.power).toBeCloseTo(9);
   expect(a.career.hp).toBe(80);
   expect(a.career.skillPoints).toBe(5);
 });
@@ -32,16 +32,16 @@ test('노력파 x1.15, 게으름 x0.9, 컨디션 최고 x1.2, 코치 보너스 0
     const [s, a] = setup(p); a.career.condition = cond;
     const b = a.career.stats.guts; train(s, a, 'guts', coach); return a.career.stats.guts - b;
   };
-  expect(gain('diligent', 2, 0)).toBeCloseTo(11.5);
-  expect(gain('lazy', 2, 0)).toBeCloseTo(9);
-  expect(gain('competitive', 4, 0)).toBeCloseTo(12);
-  expect(gain('competitive', 2, 0.3)).toBeCloseTo(13);
+  expect(gain('diligent', 2, 0)).toBeCloseTo(34.5);
+  expect(gain('lazy', 2, 0)).toBeCloseTo(27);
+  expect(gain('competitive', 4, 0)).toBeCloseTo(36);
+  expect(gain('competitive', 2, 0.3)).toBeCloseTo(39);
 });
 
 test('슬럼프면 x0.8', () => {
   const [s, a] = setup(); a.career.slump = true;
   const b = a.career.stats.speed; train(s, a, 'speed', 0);
-  expect(a.career.stats.speed - b).toBeCloseTo(8);
+  expect(a.career.stats.speed - b).toBeCloseTo(24);
 });
 
 test('상한을 넘지 않음', () => {

@@ -10,7 +10,8 @@ import { freeSeats, makeAthlete, newId, placeAthlete, STATS, type Athlete, type 
 export const BIRTH_COST = 200;
 export const RETIRED_USES = 3;
 export const BIRTH_PITY: readonly { at: number; grade: Grade }[] = [
-  { at: 40, grade: 4 }, { at: 80, grade: 5 }, { at: 120, grade: 6 }, { at: 160, grade: 7 }, { at: 200, grade: 8 }, { at: 250, grade: 9 },
+  // 12-17 사용자 조정: 40·80·120·160·200·250 → 20·30·40·50·60·80 (기원까지 280번)
+  { at: 20, grade: 4 }, { at: 30, grade: 5 }, { at: 40, grade: 6 }, { at: 50, grade: 7 }, { at: 60, grade: 8 }, { at: 80, grade: 9 },
 ];
 
 export interface BirthOutcome { grade: Grade; character?: string; dup?: 'break' | 'coins'; athlete?: Athlete; pityHit: boolean }

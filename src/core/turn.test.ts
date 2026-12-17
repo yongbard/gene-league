@@ -69,11 +69,11 @@ test('행동이 빠진 선수가 있으면 거절', () => {
   expect(s).toEqual(before);
 });
 
-test('연구소가 비어 있어도 턴이 넘어가고 자금 +40', () => {
+test('연구소가 비어 있어도 턴이 넘어가고 자금 +100', () => {
   const s = setup(0);
   expect(endTurn(s, {}).ok).toBe(true);
   expect(s.turn).toBe(2);
-  expect(s.funds).toBe(1040);
+  expect(s.funds).toBe(1100);
 });
 
 test('경기: 내 선수 둘이 같은 경기에 나가면 한 번에 계산되고 둘 다 순위가 있음, 체력 -30', () => {

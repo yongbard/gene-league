@@ -1,32 +1,36 @@
-// 한 시즌 대회 일정 14개 (계획 2 시작값). 출전 조건은 능력 합
+// 리그 5단계와 시즌 일정 (설계 10-3, 계획 2b). 리그마다 정규전 10 + 컵 대회 2
 export interface RaceDef {
   id: string;
   name: string;
   turn: number;
   event: 'run' | 'swim' | 'fly';
   distance: 'short' | 'mile' | 'middle' | 'long';
-  tier: 'open' | 'G3' | 'G2' | 'G1';
-  minTotal: number;
+  kind: 'league' | 'cup';
+  league: number; // 0 루키 ~ 4 챔피언스
   rivalChallenge?: boolean;
 }
 
-const MIN = { open: 0, G3: 900, G2: 1500, G1: 2200 } as const;
-const r = (id: string, name: string, turn: number, event: RaceDef['event'], distance: RaceDef['distance'], tier: RaceDef['tier'], rivalChallenge?: boolean): RaceDef =>
-  ({ id, name, turn, event, distance, tier, minTotal: MIN[tier], ...(rivalChallenge ? { rivalChallenge } : {}) });
+export const LEAGUE_NAMES = ['루키 리그', '3부 리그', '2부 리그', '1부 리그', '챔피언스 리그'] as const;
+export const LEAGUE_COUNT = LEAGUE_NAMES.length;
 
-export const RACES: readonly RaceDef[] = [
-  r('rookieDash', '신인 질주전', 3, 'run', 'short', 'open'),
-  r('harborSwim', '항구 수영전', 5, 'swim', 'mile', 'open'),
-  r('skyOpen', '하늘 개막전', 7, 'fly', 'middle', 'open'),
-  r('valleyCup', '계곡 컵', 8, 'run', 'mile', 'G3'),
-  r('reefRelay', '산호초 단거리', 10, 'swim', 'short', 'open'),
-  r('cloudCup', '구름 컵', 12, 'fly', 'short', 'G3'),
-  r('dustTrail', '먼지 길 오픈', 13, 'run', 'long', 'open'),
-  r('rivalSpring', '봄 라이벌 도전전', 14, 'run', 'middle', 'G2', true),
-  r('tideCup', '조류 컵', 16, 'swim', 'middle', 'G3'),
-  r('stormStakes', '폭풍 대상', 18, 'fly', 'long', 'G2'),
-  r('ridgeCup', '능선 컵', 19, 'run', 'middle', 'G3'),
-  r('rivalAutumn', '가을 라이벌 도전전', 21, 'swim', 'long', 'G2', true),
-  r('orbitalGP', '궤도 그랑프리', 22, 'fly', 'mile', 'G1'),
-  r('genesisCup', '제네시스 컵', 24, 'run', 'long', 'G1'),
-];
+const EVENTS: RaceDef['event'][] = ['run', 'swim', 'fly'];
+const DISTANCES: RaceDef['distance'][] = ['short', 'mile', 'middle', 'long'];
+const PLACES = ['새벽', '항구', '구름', '계곡', '산호초', '먼지 길', '능선', '조류', '폭풍', '궤도'];
+const KIND_WORD = { run: '질주전', swim: '수영전', fly: '비행전' } as const;
+const LEAGUE_TURNS = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21];
+
+export function leagueRaces(league: number): RaceDef[] {
+  const races: RaceDef[] = LEAGUE_TURNS.map((turn, i) => {
+    const event = EVENTS[i % 3];
+    const challenge = turn === 9 || turn === 19;
+    return {
+      id: `L${league}-${turn}`, name: challenge ? `${PLACES[i]} 라이벌 도전전` : `${PLACES[i]} ${KIND_WORD[event]}`,
+      turn, event, distance: DISTANCES[(i + league) % 4], kind: 'league', league, ...(challenge ? { rivalChallenge: true } : {}),
+    };
+  });
+  races.push(
+    { id: `C${league}-12`, name: '여름 오픈 컵', turn: 12, event: 'fly', distance: 'mile', kind: 'cup', league },
+    { id: `C${league}-24`, name: '제네시스 컵', turn: 24, event: 'run', distance: 'long', kind: 'cup', league },
+  );
+  return races;
+}

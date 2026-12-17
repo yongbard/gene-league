@@ -1,12 +1,12 @@
 // 턴 진행, 선택지 사건, 시즌 끝 (설계 6-6, 9, 계획 2 작업 7)
 import { EVENTS } from '../data/events';
-import { RACES, type RaceDef } from '../data/races';
+import { leagueRaces, type RaceDef } from '../data/races';
 import { retire } from './birth';
 import { phase, statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
-import { entrantOf, placeCondition, prize, resolveRace, SAMPLE_CHANCE } from './race';
+import { entrantOf, placeCondition, prize, resolveRace, sampleChance } from './race';
 import { rand, randInt } from './rng';
 import { rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newId, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
@@ -30,7 +30,7 @@ const total = (a: Athlete) => STATS.reduce((x, k) => x + a.career.stats[k], 0);
 
 export function availableRaces(s: GameState, a: Athlete): RaceDef[] {
   if (a.career.injured > 0 || a.career.hp < 30) return [];
-  return RACES.filter((r) => r.turn === s.turn && total(a) >= r.minTotal);
+  return leagueRaces(s.league).filter((r) => r.turn === s.turn);
 }
 
 const TARGETS: Record<string, [Target['tier'], number]> = { 신인: ['any', 5], 성장기: ['G3', 3], 전성기: ['G2', 1], 하락기: ['any', 3] };
@@ -44,8 +44,6 @@ export function setTargets(s: GameState): void {
   for (const a of s.athletes) a.career.target = targetFor(a);
 }
 
-const TIER_RANK = { open: 0, G3: 1, G2: 2, G1: 3 } as const;
-const tierOk = (t: Target['tier'], race: RaceDef) => t === 'any' || TIER_RANK[race.tier] >= TIER_RANK[t];
 
 function addSample(s: GameState, grade: Grade, genome = randomGenome(s.rng)): string {
   const id = newId(s, 'g');
@@ -80,10 +78,10 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], report: TurnRepor
     c.skillPoints += place === 1 ? 30 : 10;
     if (place === 1) c.wins++;
     c.condition = placeCondition(c.condition, place);
-    if (c.target && place <= c.target.place && tierOk(c.target.tier, race)) c.target.met = true;
+    if (c.target && place <= c.target.place) c.target.met = true;
     const entry: RaceMine = { athleteId: a.id, place, funds: p.funds, gems: p.gems };
-    if (place === 1 && rand(s.rng) < SAMPLE_CHANCE[race.tier]) {
-      entry.sample = addSample(s, Math.min(3, TIER_RANK[race.tier] + randInt(s.rng, 2)) as Grade);
+    if (place === 1 && rand(s.rng) < sampleChance(race)) {
+      entry.sample = addSample(s, Math.min(3, race.league + randInt(s.rng, 2)) as Grade);
     }
     // 라이벌 도전전: 에이스보다 앞서면 15% 로 그 에이스 표본
     if (race.rivalChallenge && !entry.sample) {
@@ -140,7 +138,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
       if (!outcome.failed) for (const skillId of afterTraining(s, a, act.stat)) report.hints.push({ athleteId: a.id, skillId });
     } else racers.set(act.raceId, [...(racers.get(act.raceId) ?? []), a]);
   }
-  for (const [raceId, mine] of racers) runRace(s, RACES.find((r) => r.id === raceId)!, mine, report);
+  for (const [raceId, mine] of racers) runRace(s, leagueRaces(s.league).find((r) => r.id === raceId)!, mine, report);
   rivalTurn(s);
 
   for (const a of s.athletes) {

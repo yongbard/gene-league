@@ -1,6 +1,6 @@
 // 턴 화면: 선수마다 행동 고르기 → 턴 넘기기 → 결과, 선택지 사건 (계획 2 작업 10)
 import { EVENTS } from '../data/events';
-import { RACES } from '../data/races';
+import { leagueRaces } from '../data/races';
 import { SKILLS } from '../data/skills';
 import { STATS, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
@@ -41,7 +41,7 @@ function reportView(s: GameState, r: TurnReport): string {
     parts.push(`${esc(nameOf(s, t.athleteId))}: ${t.outcome.failed ? '훈련 실패, 부상 2턴 · ' : ''}${g}`);
   }
   for (const race of r.races) {
-    const def = RACES.find((x) => x.id === race.raceId)!;
+    const def = leagueRaces(s.league).find((x) => x.id === race.raceId)!;
     parts.push(`<b>${esc(def.name)}</b> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(nameOf(s, id))}`).join(' · ')}`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
@@ -72,7 +72,7 @@ register('turn', {
       return `<div class="panel">${head}<div class="seg">
         ${STATS.map((k) => { const p = trainPreview(s, a, k); return btn({ kind: 'train', stat: k }, STAT_NAMES[k], `+${p.gain}${p.fail ? ` · 실패 ${p.fail}%` : ''}`); }).join('')}
         ${btn({ kind: 'rest' }, '휴식', '체력 +50')}
-        ${races.map((r) => btn({ kind: 'race', raceId: r.id }, esc(r.name), `${r.tier} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`)).join('')}
+        ${races.map((r) => btn({ kind: 'race', raceId: r.id }, esc(r.name), `${r.kind === 'cup' ? '컵' : '정규'} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`)).join('')}
       </div></div>`;
     }).join('') || '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}
     <div class="actions">

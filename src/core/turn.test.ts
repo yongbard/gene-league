@@ -29,20 +29,20 @@ test('부상 선수는 훈련을 넣어도 휴식, 부상 턴 -1', () => {
   expect(a.career.injured).toBe(1);
 });
 
-test('출전 조건이 안 맞는 경기, 이번 턴이 아닌 경기 → 거절, 상태 그대로', () => {
+test('다른 리그 경기, 이번 턴이 아닌 경기 → 거절, 상태 그대로', () => {
   const s = setup(1);
   const a = s.athletes[0];
-  s.turn = 22; // 궤도 그랑프리(G1, 능력 합 2200)
+  s.turn = 3;
   const before = structuredClone(s);
-  expect(endTurn(s, { [a.id]: { kind: 'race', raceId: 'orbitalGP' } }).ok).toBe(false);
-  expect(endTurn(s, { [a.id]: { kind: 'race', raceId: 'rookieDash' } }).ok).toBe(false);
+  expect(endTurn(s, { [a.id]: { kind: 'race', raceId: 'L1-3' } }).ok).toBe(false);
+  expect(endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-5' } }).ok).toBe(false);
   expect(s).toEqual(before);
 });
 
 test('체력 30 미만이면 경기 목록에 없음', () => {
   const s = setup(1);
   s.turn = 3;
-  expect(availableRaces(s, s.athletes[0]).map((r) => r.id)).toEqual(['rookieDash']);
+  expect(availableRaces(s, s.athletes[0]).map((r) => r.id)).toEqual(['L0-3']);
   s.athletes[0].career.hp = 29;
   expect(availableRaces(s, s.athletes[0])).toEqual([]);
 });
@@ -80,7 +80,7 @@ test('경기: 내 선수 둘이 같은 경기에 나가면 한 번에 계산되�
   const s = setup(2);
   s.turn = 3;
   const [a, b] = s.athletes;
-  const r = endTurn(s, { [a.id]: { kind: 'race', raceId: 'rookieDash' }, [b.id]: { kind: 'race', raceId: 'rookieDash' } });
+  const r = endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-3' }, [b.id]: { kind: 'race', raceId: 'L0-3' } });
   expect(r.ok).toBe(true);
   if (!r.ok) return;
   expect(r.value.races.length).toBe(1);

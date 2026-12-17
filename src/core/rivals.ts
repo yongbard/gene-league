@@ -53,7 +53,7 @@ const total = (a: Athlete) => STATS.reduce((x, k) => x + a.career.stats[k], 0);
 
 export function rivalEntrants(s: GameState, race: RaceDef): Entrant[] {
   return s.rivals.flatMap((lab) => {
-    const ok = (a: Athlete) => total(a) >= race.minTotal && a.career.hp >= 30 && a.career.injured === 0;
+    const ok = (a: Athlete) => a.career.hp >= 30 && a.career.injured === 0;
     const best = lab.athletes.filter(ok).map((a) => entrantOf(s, a, race, lab.id)).sort((x, y) => score(y, race) - score(x, race));
     if (race.rivalChallenge && ok(lab.ace)) return [entrantOf(s, lab.ace, race, lab.id), ...best.slice(0, 1)];
     return best.slice(0, 2);

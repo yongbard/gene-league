@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { RACES } from '../data/races';
+import { leagueRaces } from '../data/races';
 import { rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
 import { newGame, STATS } from './state';
 
@@ -26,18 +26,12 @@ test('rivalTurn 한 번이면 라이벌 선수 능력 합이 오름', () => {
   expect(after).toBeGreaterThan(before);
 });
 
-test('rivalEntrants: 출전 조건 미달은 안 나옴, 곳마다 최대 2명, 도전전에는 에이스', () => {
+test('rivalEntrants: 곳마다 최대 2명, 도전전에는 에이스', () => {
   const s = newGame(3);
-  const g1 = RACES.find((r) => r.tier === 'G1')!;
-  for (const e of rivalEntrants(s, g1)) {
-    const a = s.rivals.flatMap((l) => [...l.athletes, l.ace]).find((x) => x.id === e.id)!;
-    expect(total(a.career.stats)).toBeGreaterThanOrEqual(g1.minTotal);
-  }
-  const open = RACES.find((r) => r.tier === 'open')!;
-  const es = rivalEntrants(s, open);
+  const races = leagueRaces(0);
+  const es = rivalEntrants(s, races[0]);
   for (const l of s.rivals) expect(es.filter((e) => e.owner === l.id).length).toBeLessThanOrEqual(2);
-  const ch = RACES.find((r) => r.rivalChallenge)!;
-  for (const l of s.rivals) l.ace.career.stats = { speed: 900, stamina: 900, power: 900, guts: 900, wits: 900 };
+  const ch = races.find((r) => r.rivalChallenge)!;
   const ids = rivalEntrants(s, ch).map((e) => e.id);
   for (const l of s.rivals) expect(ids).toContain(l.ace.id);
 });

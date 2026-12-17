@@ -57,8 +57,9 @@ test('inheritHints: 부모 일반 기술 10개면 힌트 약 2개, 고유 기술
   const skills = [...general.slice(0, 10).map((k) => k.id), 'u:serin'];
   const parent = { id: 'g1', grade: 0, genome: baseGenome(), usesLeft: 3, source: 'retired', skills } as GeneRecord;
   let total = 0;
+  const { s } = setup();
   for (let i = 0; i < 1000; i++) {
-    const { a } = setup();
+    const a = makeAthlete(s, { grade: 2, genome: baseGenome(), origin: 'gacha' });
     inheritHints(r, a, [parent]);
     expect(a.career.hints['u:serin']).toBeUndefined();
     total += Object.keys(a.career.hints).length;

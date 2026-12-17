@@ -9,14 +9,13 @@ import { load, save, type Store } from '../core/save';
 import { freeSeats, moveToLab, newGame, STATS, LAB_SLOTS, type GameState } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action } from '../core/turn';
 
-const TIER_RANK = { open: 0, G3: 1, G2: 2, G1: 3 } as const;
 const SEASONS = 30;
 
 function playTurn(s: GameState): { wins: number } {
   for (const p of [...s.pending]) resolveEvent(s, p.athleteId, 0);
   const actions: Record<string, Action> = {};
   for (const a of s.athletes) {
-    const races = availableRaces(s, a).sort((x, y) => TIER_RANK[y.tier] - TIER_RANK[x.tier]);
+    const races = availableRaces(s, a);
     if (a.career.hp < 40 || a.career.injured > 0) actions[a.id] = { kind: 'rest' };
     else if (races.length) actions[a.id] = { kind: 'race', raceId: races[0].id };
     else actions[a.id] = { kind: 'train', stat: STATS.reduce((lo, k) => (a.career.stats[k] < a.career.stats[lo] ? k : lo), STATS[0]) };

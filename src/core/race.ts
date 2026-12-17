@@ -27,10 +27,7 @@ const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
 };
 export const APT_MULT: Record<AptLetter, number> = { S: 1.1, A: 1.05, B: 1.0, C: 0.9, D: 0.8, E: 0.7, F: 0.6, G: 0.5 };
 const STRATEGIES = ['front', 'stalker', 'mid', 'closer'];
-export const SAMPLE_CHANCE: Record<RaceDef['tier'], number> = { open: 0, G3: 0.02, G2: 0.04, G1: 0.08 };
 const PRIZE_FUNDS = [300, 150, 100, 60, 30];
-const TIER_MULT: Record<RaceDef['tier'], number> = { open: 1, G3: 1.5, G2: 2.5, G1: 4 };
-const WIN_GEMS: Record<RaceDef['tier'], number> = { open: 20, G3: 50, G2: 100, G1: 200 };
 
 export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me'): Entrant {
   return {
@@ -65,6 +62,13 @@ export function placeCondition(c: number, place: number): number {
   return place <= 3 ? Math.min(4, c + 1) : place > 8 ? Math.max(0, c - 1) : c;
 }
 
+// 우승했을 때 표본 확률: 정규전 2% + 1% x 리그, 컵 15%
+export function sampleChance(race: RaceDef): number {
+  return race.kind === 'cup' ? 0.15 : 0.02 + 0.01 * race.league;
+}
+
 export function prize(race: RaceDef, place: number): { funds: number; gems: number } {
-  return { funds: (PRIZE_FUNDS[place - 1] ?? 0) * TIER_MULT[race.tier], gems: place === 1 ? WIN_GEMS[race.tier] : 0 };
+  const mult = (1 + 0.5 * race.league) * (race.kind === 'cup' ? 2 : 1);
+  const gems = place !== 1 ? 0 : race.kind === 'cup' ? 300 : 20 + 20 * race.league;
+  return { funds: (PRIZE_FUNDS[place - 1] ?? 0) * mult, gems };
 }

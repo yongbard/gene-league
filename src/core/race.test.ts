@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { RACES, type RaceDef } from '../data/races';
-import { entrantOf, prize, resolveRace, score, type Entrant } from './race';
+import { leagueRaces, LEAGUE_NAMES, type RaceDef } from '../data/races';
+import { entrantOf, prize, resolveRace, sampleChance, score, type Entrant } from './race';
 import { makeRng } from './rng';
 import { makeAthlete, newGame } from './state';
 import { baseGenome } from './testGenomes';
 import type { AptLetter } from './genome';
 
-const RACE: RaceDef = { id: 't', name: '시험', turn: 3, event: 'run', distance: 'short', tier: 'open', minTotal: 0 };
+const RACE: RaceDef = { id: 't', name: '시험', turn: 3, event: 'run', distance: 'short', kind: 'league', league: 0 };
 const allB = Object.fromEntries(['run', 'swim', 'fly', 'hurdle', 'short', 'mile', 'middle', 'long', 'front', 'stalker', 'mid', 'closer'].map((k) => [k, 'B' as AptLetter]));
 
 function ent(id: string, over: Partial<Entrant> = {}): Entrant {
@@ -45,11 +45,17 @@ test('resolveRace: 비슷하면 엎치락뒤치락', () => {
   expect(win).toBeLessThan(600);
 });
 
-test('prize: G1 우승 자금 1200 재화 200, 2등 재화 0, 6등 0', () => {
-  const g1 = { ...RACE, tier: 'G1' as const };
-  expect(prize(g1, 1)).toEqual({ funds: 1200, gems: 200 });
-  expect(prize(g1, 2)).toEqual({ funds: 600, gems: 0 });
-  expect(prize(g1, 6)).toEqual({ funds: 0, gems: 0 });
+test('prize: 2부 정규 1등 자금 600 재화 60, 2등 재화 0, 6등 0, 컵 1등 자금 1200 재화 300', () => {
+  const r = { ...RACE, league: 2 };
+  expect(prize(r, 1)).toEqual({ funds: 600, gems: 60 });
+  expect(prize(r, 2)).toEqual({ funds: 300, gems: 0 });
+  expect(prize(r, 6)).toEqual({ funds: 0, gems: 0 });
+  expect(prize({ ...r, kind: 'cup' }, 1)).toEqual({ funds: 1200, gems: 300 });
+});
+
+test('sampleChance: 정규 우승 2% + 1% x 리그, 컵 15%', () => {
+  expect(sampleChance({ ...RACE, league: 3 })).toBeCloseTo(0.05);
+  expect(sampleChance({ ...RACE, kind: 'cup' })).toBe(0.15);
 });
 
 test('entrantOf: 선수 적성·종목 코치·기술 수가 들어감', () => {
@@ -61,17 +67,16 @@ test('entrantOf: 선수 적성·종목 코치·기술 수가 들어감', () => {
   expect(e.aptitude.run).toBe('G');
 });
 
-test('데이터: 14개, 턴 3 ~ 24, open 5·G3 4·G2 3·G1 2, 라이벌 도전전 2, 한 턴에 하나', () => {
-  expect(RACES.length).toBe(14);
-  expect(RACES.every((r) => r.turn >= 3 && r.turn <= 24)).toBe(true);
-  const n = (t: string) => RACES.filter((r) => r.tier === t).length;
-  expect([n('open'), n('G3'), n('G2'), n('G1')]).toEqual([5, 4, 3, 2]);
-  expect(RACES.filter((r) => r.rivalChallenge).length).toBe(2);
-  expect(new Set(RACES.map((r) => r.turn)).size).toBe(14);
-  expect(new Set(RACES.map((r) => r.id)).size).toBe(14);
-});
-
-test('placeCondition: 1 ~ 3등 +1, 9등부터 -1, 0 ~ 4 안', async () => {
-  const { placeCondition } = await import('./race');
-  expect([[2, 1], [2, 3], [2, 4], [2, 8], [2, 9], [4, 1], [0, 12]].map(([c, p]) => placeCondition(c, p))).toEqual([3, 3, 2, 2, 1, 4, 0]);
+test('리그 5개, 리그마다 12경기(정규 10 + 컵 2), 턴, 라이벌 도전전 2, id 겹침 없음', () => {
+  expect(LEAGUE_NAMES).toEqual(['루키 리그', '3부 리그', '2부 리그', '1부 리그', '챔피언스 리그']);
+  const ids = new Set<string>();
+  for (let l = 0; l < 5; l++) {
+    const rs = leagueRaces(l);
+    expect(rs.filter((r) => r.kind === 'league').map((r) => r.turn)).toEqual([3, 5, 7, 9, 11, 13, 15, 17, 19, 21]);
+    expect(rs.filter((r) => r.kind === 'cup').map((r) => r.turn)).toEqual([12, 24]);
+    expect(rs.filter((r) => r.rivalChallenge).map((r) => r.turn)).toEqual([9, 19]);
+    expect(rs.every((r) => r.league === l)).toBe(true);
+    expect(new Set(rs.map((r) => r.event)).size).toBe(3);
+    for (const r of rs) { expect(ids.has(r.id)).toBe(false); ids.add(r.id); }
+  }
 });

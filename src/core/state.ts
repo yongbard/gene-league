@@ -60,6 +60,7 @@ export interface GameState {
   turn: number; // 1 ~ 24
   pending: { athleteId: string; eventId: string }[]; // 고를 때까지 턴을 못 넘기는 사건
   rivals: RivalLab[];
+  league: number; // 0 루키 ~ 4 챔피언스
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -72,7 +73,7 @@ export function newGame(seed: number): GameState {
     version: 1, rng: makeRng(seed), gems: 3000, funds: 1000, coins: 0, nextId: 1,
     athletes: [], waiting: [], genes: [], charBreak: {}, coachBreak: {}, retiredCoaches: [],
     pity: { athlete: 0, coach: 0, birthStep: 0, birthGauge: 0 },
-    season: 1, turn: 1, pending: [], rivals: [],
+    season: 1, turn: 1, pending: [], rivals: [], league: 0,
   };
   s.rivals = newRivals(s);
   return s;

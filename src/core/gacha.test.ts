@@ -1,0 +1,102 @@
+import { expect, test } from 'vitest';
+import { CHARACTERS } from '../data/characters';
+import { COACHES } from '../data/coaches';
+import { buy, pull, type Banner } from './gacha';
+import { express, randomGenome } from './genome';
+import { makeRng } from './rng';
+import { newGame } from './state';
+
+const ATH: Banner = { kind: 'athlete', pickupId: 'serin' };
+const COACH: Banner = { kind: 'coach', pickupId: 'c30' };
+
+test('재화 부족 → 거절, 상태 그대로', () => {
+  const s = newGame(1); s.gems = 999;
+  const before = structuredClone(s);
+  expect(pull(s, ATH, 10).ok).toBe(false);
+  expect(s).toEqual(before);
+});
+
+test('대기 명단이 넘칠 10연차 → 거절, 상태 그대로', () => {
+  const s = newGame(1);
+  const r = makeRng(1);
+  for (let i = 0; i < 26; i++) (i < 5 ? s.athletes : s.waiting).push({ id: `x${i}`, grade: 0, genome: randomGenome(r), lowBreak: 0, origin: 'gacha' });
+  const before = structuredClone(s);
+  expect(pull(s, ATH, 10).ok).toBe(false);
+  expect(s).toEqual(before);
+  expect(pull(s, COACH, 10).ok).toBe(true); // 코치 뽑기는 자리가 필요 없음
+});
+
+test('픽업이 그 배너 종류가 아니면 거절', () => {
+  const s = newGame(1);
+  expect(pull(s, { kind: 'athlete', pickupId: 'c01' }, 1).ok).toBe(false);
+  expect(pull(s, { kind: 'coach', pickupId: 'serin' }, 1).ok).toBe(false);
+});
+
+test('1회: 재화 100 빠지고, 낮은 등급이면 선수가 생김', () => {
+  const s = newGame(2);
+  const r = pull(s, ATH, 1);
+  expect(r.ok).toBe(true);
+  expect(s.gems).toBe(2900);
+  if (r.ok && r.value[0].result === 'athlete') expect(s.athletes.map((a) => a.id)).toContain(r.value[0].athleteId);
+});
+
+test('10연차에 희귀 이상 1장 이상 (1000번)', () => {
+  const s = newGame(3); s.gems = 1e9;
+  for (let i = 0; i < 1000; i++) {
+    const r = pull(s, ATH, 10);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.some((x) => x.grade >= 2)).toBe(true);
+    s.athletes = []; s.waiting = [];
+  }
+});
+
+test('200번째 뽑기는 픽업 확정, 게이지 0', () => {
+  const s = newGame(4); s.gems = 1e9;
+  let last;
+  for (let i = 0; i < 200; i++) { const r = pull(s, ATH, 1); if (r.ok) last = r.value[0]; s.athletes = []; s.waiting = []; }
+  expect(last).toMatchObject({ id: 'serin', pity: true, grade: 4 });
+  expect(s.pity.athlete).toBe(0);
+});
+
+test('뽑은 고유 캐릭터 선수는 대표 성격이 드러남', () => {
+  const s = newGame(5); s.gems = 1e9; s.pity.athlete = 199;
+  const r = pull(s, ATH, 1);
+  expect(r.ok && r.value[0].result).toBe('new');
+  const a = s.athletes.find((x) => x.characterId === 'serin')!;
+  expect(express(a.genome).personality).toBe('calm');
+});
+
+test('뽑기 분포가 표와 맞음 (코치 10만 번 1회씩, 일반 45% ± 0.5)', () => {
+  const s = newGame(6); s.gems = 1e9;
+  let n = 0;
+  for (let i = 0; i < 100000; i++) { s.pity.coach = 0; const r = pull(s, COACH, 1); if (r.ok && r.value[0].grade === 0) n++; } // 천장은 빼고 표만 확인
+  expect(n / 100000).toBeGreaterThan(0.445);
+  expect(n / 100000).toBeLessThan(0.455);
+});
+
+test('한 등급 캐릭터를 모두 4돌로 만든 뒤 뽑으면 코인 (선수 안 생김)', () => {
+  const s = newGame(7); s.gems = 1e9;
+  for (const c of CHARACTERS.filter((x) => x.grade === 4)) s.charBreak[c.id] = 4;
+  s.pity.athlete = 199;
+  const r = pull(s, ATH, 1);
+  expect(r.ok && r.value[0].result).toBe('coins');
+  expect(s.coins).toBe(20);
+  expect(s.athletes.length).toBe(0);
+});
+
+test('상점: 코인 부족 거절, 초월 이상은 팔지 않음, 사면 결과대로', () => {
+  const s = newGame(8);
+  expect(buy(s, 'char', 'serin').ok).toBe(false); // 코인 0
+  s.coins = 1e6;
+  const top = CHARACTERS.find((c) => c.grade >= 7)!;
+  expect(buy(s, 'char', top.id).ok).toBe(false);
+  expect(buy(s, 'char', 'serin')).toEqual({ ok: true, value: 'new' });
+  expect(s.coins).toBe(1e6 - 200);
+  expect(s.athletes.some((a) => a.characterId === 'serin')).toBe(true);
+  expect(buy(s, 'char', 'serin')).toEqual({ ok: true, value: 'break' });
+  expect(buy(s, 'coach', COACHES[0].id)).toEqual({ ok: true, value: 'new' });
+  s.charBreak.serin = 4;
+  const before = structuredClone(s);
+  expect(buy(s, 'char', 'serin').ok).toBe(false); // 다 돌파한 것을 사면 코인만 날림
+  expect(s).toEqual(before);
+});

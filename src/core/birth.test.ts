@@ -21,7 +21,7 @@ test('같은 유전자를 둘 다로 → 거절, 상태 그대로', () => {
 
 test('자금 부족 → 거절, 상태 그대로', () => {
   const s = newGame(1); const a = gene(s), b = gene(s);
-  s.funds = 199;
+  s.funds = 599;
   const before = structuredClone(s);
   expect(breed(s, a.id, b.id).ok).toBe(false);
   expect(s).toEqual(before);
@@ -37,11 +37,11 @@ test('없는 유전자, 연구소·대기 명단이 꽉 참 → 거절', () => {
   expect(s).toEqual(before);
 });
 
-test('성공: 자금 200 빠지고 선수가 연구소에, 부모 기록', () => {
+test('성공: 자금 600 빠지고 선수가 연구소에, 부모 기록', () => {
   const s = newGame(1); const a = gene(s), b = gene(s);
   const res = breed(s, a.id, b.id);
   expect(res.ok).toBe(true);
-  expect(s.funds).toBe(800);
+  expect(s.funds).toBe(400);
   if (res.ok && res.value.athlete) {
     expect(s.athletes).toContain(res.value.athlete);
     expect(res.value.athlete.parents).toEqual([a.id, b.id]);

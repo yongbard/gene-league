@@ -2,7 +2,7 @@
 // 실행: SIM=1 npx vitest run src/tools/sim.test.ts  → logs/sim-{날짜}.txt
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { breed, toGene } from '../core/birth';
+import { BIRTH_COST, breed, toGene } from '../core/birth';
 import { pull } from '../core/gacha';
 import { GRADE_NAMES, type Grade } from '../core/grades';
 import { LEAGUE_NAMES } from '../data/races';
@@ -34,7 +34,7 @@ function manage(s: GameState, stat: { births: number; pulls: number; top: Grade 
     if (!r.ok) break;
     stat.pulls += 10;
   }
-  while (s.genes.length >= 2 && s.funds >= 200) {
+  while (s.genes.length >= 2 && s.funds >= BIRTH_COST) {
     if (freeSeats(s) < 1 && s.waiting.length) toGene(s, [...s.waiting].sort((x, y) => x.grade - y.grade)[0].id);
     const [m, d] = [...s.genes].sort((x, y) => y.grade - x.grade);
     const r = breed(s, m.id, d.id);

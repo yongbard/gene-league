@@ -7,7 +7,7 @@ import { pick, type Rng } from './rng';
 import { inheritHints } from './skills';
 import { freeSeats, makeAthlete, newId, placeAthlete, STATS, type Athlete, type GameState, type GeneRecord, type Result } from './state';
 
-export const BIRTH_COST = 200;
+export const BIRTH_COST = 600; // 12-17 사용자 조정: 200 → 600 (상금이 들어오면 한 시즌 합성이 너무 많았음)
 export const RETIRED_USES = 3;
 export const BIRTH_PITY: readonly { at: number; grade: Grade }[] = [
   // 12-17 사용자 조정: 40·80·120·160·200·250 → 20·30·40·50·60·80 (기원까지 280번)

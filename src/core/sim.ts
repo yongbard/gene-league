@@ -1,0 +1,197 @@
+// 경기 시뮬레이션 (계획 3): 0.1초마다 선수마다 위치·속도·체력. 순위와 재생 기록을 돌려줌
+// 능력은 출전 선수 평균에 대한 비율(rel)로 써서 리그가 달라도 같은 차이는 같은 만큼 유리 (12-17 사용자 결정: 능력 차 줄이고 맞춤이 이기게)
+import { PERSONALITY_RACE, SKILL_RACE, TRAIT_RACE, UNIQUE_RACE, type RaceMod, type Strategy } from '../data/raceEffects';
+import type { RaceDef } from '../data/races';
+import { APT_MULT, fitScore, gauss, type Entrant } from './race';
+import { rand, type Rng } from './rng';
+import { STATS, type Stat } from './state';
+import { CONDITION_MULT } from './training';
+
+export interface Replay {
+  length: number;
+  step: number; // 프레임 간격(초)
+  ids: string[];
+  x: number[][]; // 프레임마다 ids 순서의 위치(m)
+  finish: number[]; // ids 순서의 결승 시각(초)
+  skills: { t: number; i: number; skillId: string }[];
+  photo: boolean;
+}
+
+export const COURSE_M: Record<RaceDef['distance'], number> = { short: 1200, mile: 1600, middle: 2000, long: 2600 };
+// 출발 / 중반 / 막판 목표 = 최고 속도 x 이 배수
+export const STRATEGY_PACE: Record<Strategy, [number, number, number]> = {
+  front: [1.0, 0.965, 0.975],
+  stalker: [0.98, 0.965, 0.99],
+  mid: [0.96, 0.96, 1.005],
+  closer: [0.94, 0.955, 1.02],
+};
+export const SPEED_EXP = 0.05;
+export const FORM_SD = 0.012;
+export const FIT_STEP = 0.008;
+// 평균 선수(rel 1, 선행형)가 끝날 때 남기는 체력
+const LEFT: Record<RaceDef['distance'], number> = { short: 0.45, mile: 0.3, middle: 0.15, long: 0 };
+const PHASE_END = [0.1, 0.66, 1];
+const DT = 0.1, FRAME = 0.5, MAX_T = 600;
+const GUTS_LATE = 0.03;
+
+const a4 = (l: string) => APT_MULT[l as keyof typeof APT_MULT] ** 0.25;
+
+// 평균 선수의 (v/top)^2 평균 → 1 m 마다 닳는 양 (선행형 표로 계산, 표를 바꾸면 따라 바뀜)
+function drainPerMeter(distance: RaceDef['distance']): number {
+  const p = STRATEGY_PACE.stalker;
+  const lens = [PHASE_END[0], PHASE_END[1] - PHASE_END[0], 1 - PHASE_END[1]];
+  const late = p[2] * (1 + GUTS_LATE);
+  const meanSq = lens[0] * p[0] ** 2 + lens[1] * p[1] ** 2 + lens[2] * late ** 2;
+  return (1 - LEFT[distance]) / COURSE_M[distance] / meanSq;
+}
+
+function mergeMods(list: (RaceMod | undefined)[]): Required<Omit<RaceMod, 'event'>> & { event: Record<string, number> } {
+  const m = { top: 1, late: 1, hpMax: 1, drain: 1, midDrain: 1, accel: 1, startAccel: 1, lateAccel: 1, noise: 1, skill: 0,
+    blockChance: 1, blockSoft: false, cup: 1, behind: 1, secondWind: 0, event: { run: 1, swim: 1, fly: 1 } as Record<string, number> };
+  for (const x of list) {
+    if (!x) continue;
+    for (const k of ['top', 'late', 'hpMax', 'drain', 'midDrain', 'accel', 'startAccel', 'lateAccel', 'noise', 'blockChance', 'cup', 'behind'] as const) m[k] *= x[k] ?? 1;
+    m.skill += x.skill ?? 0;
+    m.secondWind += x.secondWind ?? 0;
+    m.blockSoft ||= !!x.blockSoft;
+    for (const [ev, v] of Object.entries(x.event ?? {})) m.event[ev] *= v;
+  }
+  return m;
+}
+
+interface Boost { speed: number; accel: number; until: number }
+interface Runner {
+  e: Entrant; rel: Record<Stat, number>; mods: ReturnType<typeof mergeMods>;
+  top: number; acc: number; hpMax: number; hp: number; drain: number; skillChance: number;
+  x: number; v: number; done: boolean; finish: number; tired: boolean; wound: boolean;
+  blockedUntil: number; blockRolled: [boolean, boolean];
+  active: { id: string; when: string; from: number; used: boolean }[];
+  uniqueAt: number; boosts: Boost[];
+}
+
+export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { order: string[]; replay: Replay; hpLeft: number[] } {
+  const L = COURSE_M[race.distance];
+  const D = drainPerMeter(race.distance);
+  const n = entrants.length;
+  const eff = entrants.map((e) => Object.fromEntries(STATS.map((k) => [k,
+    Math.max(50, e.stats[k]) * CONDITION_MULT[e.condition] * e.raceMult * e.extraMult])) as Record<Stat, number>);
+  const mean = Object.fromEntries(STATS.map((k) => [k, eff.reduce((x, s) => x + s[k], 0) / n])) as Record<Stat, number>;
+  const count = (k: Strategy) => entrants.filter((e) => e.strategy === k).length;
+  const paceWar = count('front') >= 3; // 선두 다툼
+  const crowd = n >= 5 && (count('mid') + count('closer')) / n >= 0.6; // 혼잡
+
+  const runners: Runner[] = entrants.map((e, i) => {
+    const rel = Object.fromEntries(STATS.map((k) => [k, eff[i][k] / mean[k]])) as Record<Stat, number>;
+    const mods = mergeMods([...e.traits.map((t) => TRAIT_RACE[t]), PERSONALITY_RACE[e.personality]]);
+    const passive = e.skills.map((k) => SKILL_RACE[k]).filter((k) => k?.when === 'passive' && (!k.event || k.event === race.event));
+    const pTop = passive.reduce((x, k) => x * (k.top ?? 1), 1);
+    const pDrain = passive.reduce((x, k) => x * (k.drain ?? 1), 1);
+    const pNoise = passive.reduce((x, k) => x * (k.noise ?? 1), 1);
+    const eventApt = e.aptitude[race.event];
+    const stubborn = e.personality === 'stubborn' ? (eventApt === 'S' || eventApt === 'A' ? 1.02 : 0.98) : 1;
+    const fit = 1 + FIT_STEP * fitScore(e.aptitude, e.personality, e.strategy, race.distance);
+    const form = 1 + FORM_SD * gauss(r) * mods.noise * pNoise / Math.sqrt(rel.wits);
+    const top = 18 * rel.speed ** SPEED_EXP * a4(eventApt) * a4(e.aptitude[race.distance]) * fit * form
+      * mods.top * pTop * mods.event[race.event] * (race.kind === 'cup' ? mods.cup : 1) * stubborn;
+    const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax;
+    const active = e.skills.flatMap((id) => {
+      const k = SKILL_RACE[id];
+      if (!k || k.when === 'passive' || (k.event && k.event !== race.event)) return [];
+      // 중반 기술은 중반 안 무작위 지점에서 (한꺼번에 터지지 않게)
+      const from = k.from ?? (k.when === 'middle' ? 0.15 + 0.45 * rand(r) : k.when === 'start' ? 0 : PHASE_END[1]);
+      return [{ id, when: k.when, from, used: false }];
+    });
+    const uniqueAt = e.skills.some((k) => k.startsWith('u:')) ? UNIQUE_RACE.from + (UNIQUE_RACE.to - UNIQUE_RACE.from) * rand(r) : Infinity;
+    return {
+      e, rel, mods, top, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
+      skillChance: Math.min(0.9, 0.45 * Math.sqrt(rel.wits) + mods.skill),
+      x: 0, v: 0, done: false, finish: Infinity, tired: false, wound: false,
+      blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [],
+    };
+  });
+
+  const replay: Replay = { length: L, step: FRAME, ids: entrants.map((e) => e.id), x: [runners.map(() => 0)], finish: [], skills: [], photo: false };
+  const fire = (ru: Runner, i: number, t: number, id: string, speed = 0, dur = 0, accel = 1, heal = 0) => {
+    replay.skills.push({ t: Math.round(t * 10) / 10, i, skillId: id });
+    if (dur) ru.boosts.push({ speed, accel, until: t + dur });
+    if (heal) ru.hp = Math.min(ru.hpMax, ru.hp + heal * ru.hpMax);
+  };
+  const tryActive = (ru: Runner, i: number, t: number, when: string, p: number) => {
+    for (const s of ru.active) {
+      if (s.used || s.when !== when || p < s.from) continue;
+      s.used = true;
+      if (rand(r) >= ru.skillChance) continue;
+      const k = SKILL_RACE[s.id];
+      if (k.unblock) ru.blockedUntil = t;
+      fire(ru, i, t, s.id, k.speed ?? 0, k.dur ?? 0, k.accel ?? 1, k.heal ?? 0);
+    }
+  };
+
+  let t = 0, tick = 0;
+  while (t < MAX_T) {
+    const xs = runners.map((ru) => ru.x);
+    const rankOf = (i: number) => 1 + xs.filter((x, j) => j !== i && (x > xs[i] || (x === xs[i] && j < i))).length;
+    const near = (i: number, d: number) => xs.filter((x, j) => j !== i && Math.abs(x - xs[i]) <= d).length;
+    runners.forEach((ru, i) => {
+      if (ru.done) { ru.v *= 0.95; ru.x += ru.v * DT; return; }
+      const p = ru.x / L;
+      const phase = p < PHASE_END[0] ? 0 : p < PHASE_END[1] ? 1 : 2;
+      const late = phase === 2;
+
+      // 막힘: 중단·추입형이 중반·막판에 들어설 때 한 번씩
+      if (phase > 0 && (ru.e.strategy === 'mid' || ru.e.strategy === 'closer') && !ru.blockRolled[phase - 1]) {
+        ru.blockRolled[phase - 1] = true;
+        const chance = Math.min(0.6, 0.25 / ru.rel.wits) * ru.mods.blockChance * (crowd ? 1.5 : 1);
+        if (rand(r) < chance) { ru.blockedUntil = t + 1.5; tryActive(ru, i, t, 'blocked', p); }
+      }
+      tryActive(ru, i, t, 'start', p);
+      if (phase >= 1) tryActive(ru, i, t, 'middle', p);
+      if (late) {
+        tryActive(ru, i, t, 'late', p);
+        if (xs.some((x, j) => j !== i && x < xs[i] && xs[i] - x <= 1)) tryActive(ru, i, t, 'chased', p);
+        if (rankOf(i) > n / 2) tryActive(ru, i, t, 'behind', p);
+      }
+      if (near(i, 1) > 0) tryActive(ru, i, t, 'close', p);
+      if (ru.hp < 0.2 * ru.hpMax) tryActive(ru, i, t, 'tired', p);
+      if (p >= ru.uniqueAt) {
+        ru.uniqueAt = Infinity;
+        if (rand(r) < UNIQUE_RACE.chance) fire(ru, i, t, ru.e.skills.find((k) => k.startsWith('u:'))!, UNIQUE_RACE.speed, UNIQUE_RACE.dur, 1, UNIQUE_RACE.heal);
+      }
+
+      let target = ru.top * STRATEGY_PACE[ru.e.strategy][phase];
+      if (late) {
+        target *= (1 + GUTS_LATE * Math.sqrt(ru.rel.guts)) * ru.mods.late;
+        if (rankOf(i) > 4) target *= ru.mods.behind;
+        if (ru.e.personality === 'competitive' && near(i, 2) > 0) target *= 1.015;
+      }
+      if (ru.e.personality === 'timid' && phase >= 1 && near(i, 3) >= (crowd ? 2 : 3)) target *= 0.98;
+      if (ru.hp <= 0) target *= 0.92 + 0.04 * Math.min(1.5, ru.rel.guts);
+      if (t < ru.blockedUntil) target *= ru.mods.blockSoft ? 0.95 : 0.9;
+      ru.boosts = ru.boosts.filter((b) => b.until > t);
+      target += ru.boosts.reduce((x, b) => x + b.speed, 0);
+      const acc = ru.acc * (phase === 0 ? 1.5 * ru.mods.startAccel : 1) * (late ? ru.mods.lateAccel : 1)
+        * ru.boosts.reduce((x, b) => x * b.accel, 1);
+      ru.v += (target - ru.v) * Math.min(1, DT * acc);
+
+      const dx = ru.v * DT;
+      const war = paceWar && ru.e.strategy === 'front' && phase < 2 ? 1.15 : 1;
+      ru.hp -= dx * (ru.v / ru.top) ** 2 * D * ru.drain * (phase === 1 ? ru.mods.midDrain : 1) * war;
+      if (ru.hp <= 0 && !ru.wound) {
+        ru.wound = true;
+        if (ru.mods.secondWind) ru.hp += ru.mods.secondWind * ru.hpMax;
+      }
+      if (ru.x + dx >= L) { ru.finish = t + (L - ru.x) / ru.v; ru.done = true; }
+      ru.x += dx;
+    });
+    t = Math.round((t + DT) * 10) / 10;
+    if (++tick % (FRAME / DT) === 0) {
+      replay.x.push(runners.map((ru) => Math.round(ru.x * 10) / 10));
+      if (runners.every((ru) => ru.done)) break;
+    }
+  }
+
+  replay.finish = runners.map((ru) => ru.finish);
+  const idx = runners.map((_, i) => i).sort((a, b) => replay.finish[a] - replay.finish[b] || a - b);
+  replay.photo = n >= 2 && replay.finish[idx[1]] - replay.finish[idx[0]] < 0.05;
+  return { order: idx.map((i) => entrants[i].id), replay, hpLeft: runners.map((ru) => ru.hp) };
+}

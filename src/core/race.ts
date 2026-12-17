@@ -92,7 +92,7 @@ export function score(e: Entrant, race: RaceDef): number {
 }
 
 // 표준정규 (Box-Muller)
-function gauss(r: Rng): number {
+export function gauss(r: Rng): number {
   return Math.sqrt(-2 * Math.log(1 - rand(r))) * Math.cos(2 * Math.PI * rand(r));
 }
 

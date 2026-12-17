@@ -213,3 +213,10 @@
 - 단거리 라이벌 작전(30게임): 선두형 83% → 약 50%, 네 작전 모두 나옴. 연구소마다 70% 이상 자기 버릇
 - 자동 플레이 30시즌(logs/sim-2026-12-17.txt, 이전 logs/sim-2026-12-17-before-styles.txt): 우승 59(이전 56), 탄생 235, 3시즌 루키 1위 → 6시즌 1부 → 강등 뒤 3부 ~ 2부, 기원 확정 단계 26시즌
 - 시험 189개 통과
+
+## 2026-12-17 GitHub 레포와 Pages 배포
+
+- 사용자 요청: 원격 레포를 만들고 폰으로 보기
+- 한 일: LPC 라이선스가 게임 안 출처 표시를 요구해 배포 전에 만든 사람 화면(src/ui/credits.ts, 더보기 → 만든 사람: LPC 33장 원래 경로·그린 사람·라이선스·주소, Babylon.js) 추가. .github/workflows/pages.yml (fantasy_defense 와 같음: npm ci → typecheck → test → build → Pages). 공개 레포 yongbard/gene-league 만들고 main push, Pages(build_type workflow) 켬
+- 결과: https://yongbard.github.io/gene-league/ (첫 배포 성공, 배포된 사이트에서 ?demo=1#watch 경기 재생·콘솔 오류 없음 확인). 링크 모음(links_hub_261216)에 "유전자 리그" 추가·push
+- 시험 190개 통과

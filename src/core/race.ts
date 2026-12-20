@@ -1,5 +1,5 @@
 // 경기 출전 정보, 맞춤 점수, 세기 추정(score: 목표·라이벌 고르기용), 상금. 경기 자체는 sim.ts (계획 3)
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, speciesOf, type CharLook } from '../data/characters';
 import { DISTANCE_FIT, PERSONALITY_FIT, type Strategy } from '../data/raceEffects';
 import type { RaceDef } from '../data/races';
 import { raceMult } from './career';
@@ -27,8 +27,12 @@ export interface Entrant {
 }
 
 export type { Strategy };
-// wing·fin: 혼혈은 종족 이름만으로 어느 부위가 있는지 몰라서 따로
-export interface Look { species: Species; hairStyle: string; hairColor: string; skin: string; body: 'male' | 'female' | 'muscular'; uniform: string; wing: boolean; fin: boolean }
+// wing·fin: 혼혈은 종족 이름만으로 어느 부위가 있는지 몰라서 따로. outfit·acc 는 고유 캐릭터만 (자기 옷, 장식)
+export interface Look {
+  species: Species; hairStyle: string; hairColor: string; skin: string; body: 'male' | 'female' | 'muscular'; uniform: string; wing: boolean; fin: boolean;
+  acc?: string[];
+  outfit?: { shirt: string; shorts: string; shoes: string; top: 'shirt' | 'tank'; wings?: string };
+}
 
 const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   short: { speed: 0.4, power: 0.3, wits: 0.1, stamina: 0.1, guts: 0.1 },
@@ -65,13 +69,24 @@ export function strategyOf(a: Athlete, race: RaceDef): Strategy {
   return best;
 }
 
-// 성별 유전자가 없어 몸은 id 해시로 (근육 종족은 muscular)
+export function lookFromChar(c: CharLook, uniform: string): Look {
+  return {
+    species: speciesOf(c.parts), hairStyle: c.hairStyle, hairColor: c.hairColor, skin: c.skin,
+    body: c.female ? 'female' : c.parts.muscle ? 'muscular' : 'male', uniform, wing: c.parts.wing, fin: c.parts.fin,
+    acc: c.acc, outfit: { shirt: c.shirt, shorts: c.shorts, shoes: c.shoes, top: c.top, wings: c.wings },
+  };
+}
+
+// 성별 유전자가 없어 몸은 id 해시로 (근육 종족은 muscular). 고유 캐릭터는 명단 모습
 export function lookOf(a: Athlete, owner: string): Look {
+  const uniform = UNIFORM[owner] ?? UNIFORM[owner.replace(/\d+$/, '')] ?? UNIFORM.guest;
+  const c = a.characterId && CHARACTERS.find((x) => x.id === a.characterId);
+  if (c) return lookFromChar(c.look, uniform);
   const p = express(a.genome);
   let h = 0;
   for (const ch of a.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
   const body = p.race.muscle ? 'muscular' : (h & 1) === 0 ? 'female' : 'male';
-  return { species: p.species, ...p.look, body, wing: p.race.wing, fin: p.race.fin, uniform: UNIFORM[owner] ?? UNIFORM[owner.replace(/\d+$/, '')] ?? UNIFORM.guest };
+  return { species: p.species, ...p.look, body, wing: p.race.wing, fin: p.race.fin, uniform };
 }
 
 export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me', strategy = strategyOf(a, race)): Entrant {

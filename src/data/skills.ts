@@ -27,5 +27,5 @@ export const SKILLS: readonly SkillDef[] = [
   g('concentration', '집중', 'any', 120, '컨디션이 나빠도 덜 흔들린다'),
   g('clutch', '승부사', 'any', 180, '결승 앞 접전에서 강해진다'),
   g('comeback', '역전의 기운', 'any', 160, '뒤처져 있을수록 막판에 빨라진다'),
-  ...CHARACTERS.map((c): SkillDef => ({ id: `u:${c.id}`, name: c.skill, cost: 0, kind: 'unique', tag: 'any', text: `${c.name}의 고유 기술` })),
+  ...CHARACTERS.map((c): SkillDef => ({ id: `u:${c.id}`, name: c.skill, cost: 0, kind: 'unique', tag: 'any', text: c.skillText })),
 ];

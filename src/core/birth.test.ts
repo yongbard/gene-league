@@ -137,3 +137,13 @@ test('탄생: 부모가 배운 기술이 힌트로 넘어옴 (부모 둘 다 막
   expect(hit / n).toBeGreaterThan(0.28);
   expect(hit / n).toBeLessThan(0.44);
 });
+
+test('applyCharacter: 종족 자리도 캐릭터에 맞춤', () => {
+  const r = makeRng(5);
+  const of = (id: string) => CHARACTERS.find((c) => c.id === id)!;
+  for (let i = 0; i < 30; i++) {
+    expect(express(applyCharacter(randomGenome(r), of('serin'))).race).toEqual({ muscle: false, wing: true, fin: false });
+    expect(express(applyCharacter(randomGenome(r), of('dorgan'))).race).toEqual({ muscle: true, wing: false, fin: false });
+    expect(express(applyCharacter(randomGenome(r), of('niel'))).race).toEqual({ muscle: false, wing: true, fin: true });
+  }
+});

@@ -10,16 +10,23 @@ const SRC = meta.src as Record<string, string>;
 // 옷은 유전 아님: 셔츠는 연구소 유니폼 색, 바지·신발은 모두 같음 (설계 15)
 const SHORTS = 'charcoal', SHOES = 'white';
 
+// 장식은 원래 색 그대로(색 이름 ''). 뿔은 뒤 조각이 맨 앞, 앞 조각은 머리카락 뒤 (시험판 make_refs.py 와 같은 순서)
+const ACC_FG = ['horns', 'bandana', 'tiara', 'shades', 'scarf'];
+const accFile = (a: string) => (a === 'horns' ? 'acc_hornsfg' : `acc_${a}`);
+
 export function layersFor(look: Look): [file: string, group: Group, color: string][] {
   const g = look.body === 'female' ? 'f' : 'm', head = look.body === 'female' ? 'female' : 'male';
+  const o = look.outfit, acc = look.acc ?? [], wings = o?.wings ?? look.hairColor;
   const L: [string, Group, string][] = [];
-  if (look.wing) L.push(['wing_bg', 'hair', look.hairColor]);
+  if (acc.includes('horns')) L.push(['acc_hornsbg', 'cloth', '']);
+  if (look.wing) L.push(['wing_bg', 'hair', wings]);
   if (look.fin) L.push(['tail_bg', 'body', look.skin]);
-  L.push([`body_${look.body}`, 'body', look.skin], [`shoes_${g}`, 'cloth', SHOES], [`shorts_${g}`, 'cloth', SHORTS],
-    [`${look.body === 'muscular' ? 'tank' : 'shirt'}_${g}`, 'cloth', look.uniform], [`head_${head}`, 'body', look.skin], [`face_${head}`, 'body', look.skin]);
+  L.push([`body_${look.body}`, 'body', look.skin], [`shoes_${g}`, 'cloth', o?.shoes ?? SHOES], [`shorts_${g}`, 'cloth', o?.shorts ?? SHORTS],
+    [`${o?.top ?? (look.body === 'muscular' ? 'tank' : 'shirt')}_${g}`, 'cloth', o?.shirt ?? look.uniform], [`head_${head}`, 'body', look.skin], [`face_${head}`, 'body', look.skin]);
   if (look.fin) L.push(['fin', 'body', look.skin]);
   L.push([`hair_${look.hairStyle}`, 'hair', look.hairColor]);
-  if (look.wing) L.push(['wing_fg', 'hair', look.hairColor]);
+  for (const a of ACC_FG) if (acc.includes(a)) L.push([accFile(a), 'cloth', '']);
+  if (look.wing) L.push(['wing_fg', 'hair', wings]);
   if (look.fin) L.push(['tail_fg', 'body', look.skin]);
   return L;
 }

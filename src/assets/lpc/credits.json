@@ -417,6 +417,103 @@
   ]
  },
  {
+  "file": "acc_bandana",
+  "path": "hat/cloth/bandana/adult/run.png",
+  "authors": [
+   "Matthew Krohn (makrohn)",
+   "JaidynReiman",
+   "Marcel van de Steeg (MadMarcel)",
+   "JaidynReiman"
+  ],
+  "licenses": [
+   "OGA-BY 3.0",
+   "CC-BY-SA 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle",
+   "https://github.com/makrohn/Universal-LPC-spritesheet/commit/f50007cb47c235d8896cafae7a613f0b6a9a09a8?short_path=02b86d4#diff-02b86d45789a3e3e8e79519c7d17d15c9e6ecc9b4ddecb1bcd8dfbbaef430b75",
+   "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+  ]
+ },
+ {
+  "file": "acc_tiara",
+  "path": "hat/formal/tiara/adult/run.png",
+  "authors": [
+   "Luke Mehl"
+  ],
+  "licenses": [
+   "CC-BY-SA 3.0",
+   "GPL 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/female-mage-clothing-set",
+   "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+  ]
+ },
+ {
+  "file": "acc_hornsbg",
+  "path": "hat/accessory/horns_short/bg/adult/run.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "licenses": [
+   "OGA-BY 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/lpc-helmets",
+   "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+  ]
+ },
+ {
+  "file": "acc_hornsfg",
+  "path": "hat/accessory/horns_short/fg/adult/run.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "licenses": [
+   "OGA-BY 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/lpc-helmets",
+   "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+  ]
+ },
+ {
+  "file": "acc_shades",
+  "path": "facial/glasses/shades/adult/run.png",
+  "authors": [
+   "JaidynReiman",
+   "Thane Brimhall (pennomi)",
+   "laetissima"
+  ],
+  "licenses": [
+   "CC-BY-SA 3.0",
+   "GPL 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/lpc-base-character-expressions"
+  ]
+ },
+ {
+  "file": "acc_scarf",
+  "path": "neck/scarf/run.png",
+  "authors": [
+   "Nila122",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)",
+   "Stephen Challener (Redshrike)"
+  ],
+  "licenses": [
+   "OGA-SA 3.0",
+   "CC-BY-SA 3.0",
+   "GPL 2.0",
+   "GPL 3.0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/more-lpc-clothes-and-hair"
+  ]
+ },
+ {
   "file": "hair_buzzcut",
   "path": "hair/buzzcut/adult/run.png",
   "authors": [

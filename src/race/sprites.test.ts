@@ -37,3 +37,17 @@ test('유전자 외모 이름이 모두 그림·팔레트에 있음', () => {
   for (const c of ['blue', 'red', 'forest', 'teal', 'purple', 'yellow', 'gray', 'charcoal', 'white']) expect(meta.pal.cloth[c]).toBeDefined();
   for (const k of Object.keys(meta.src)) expect(meta.src[k]).toMatch(/^(body|hair|cloth):/);
 });
+
+test('고유 캐릭터 모습: 자기 옷 색과 장식, 뿔은 뒤 조각이 맨 앞', () => {
+  const s = look({ body: 'female', species: 'wing', wing: true, hairStyle: 'long_messy', hairColor: 'platinum', acc: ['tiara', 'scarf'],
+    outfit: { shirt: 'white', shorts: 'navy', shoes: 'sky', top: 'shirt', wings: 'white' } });
+  const L = layersFor(s);
+  expect(L.map((x) => x[0])).toEqual(['wing_bg', 'body_female', 'shoes_f', 'shorts_f', 'shirt_f', 'head_female', 'face_female', 'hair_long_messy', 'acc_tiara', 'acc_scarf', 'wing_fg']);
+  expect(L[0]).toEqual(['wing_bg', 'hair', 'white']);
+  expect(L[2][2]).toBe('sky');
+  expect(L[4][2]).toBe('white');
+  const h = files(look({ acc: ['horns', 'shades'], outfit: { shirt: 'red', shorts: 'black', shoes: 'black', top: 'tank' } }));
+  expect(h[0]).toBe('acc_hornsbg');
+  expect(h).toContain('tank_m');
+  expect(h.slice(-2)).toEqual(['acc_hornsfg', 'acc_shades']);
+});

@@ -2,6 +2,7 @@
 import { CHARACTERS, type CharacterDef } from '../data/characters';
 import { addDuplicate } from './breakthrough';
 import { express, inherit, type Genome, type Species } from './genome';
+import { LOCI } from '../data/loci';
 import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
 import { pick, type Rng } from './rng';
 import { inheritHints } from './skills';
@@ -16,9 +17,13 @@ export const BIRTH_PITY: readonly { at: number; grade: Grade }[] = [
 
 export interface BirthOutcome { grade: Grade; character?: string; dup?: 'break' | 'coins'; athlete?: Athlete; pityHit: boolean }
 
-// 대표 성격·특성을 두 유전자 모두 그 값으로: 하나만 바꾸면 목록 앞쪽 우성에 가려질 수 있음
+// 대표 성격·특성을 두 유전자 모두 그 값으로: 하나만 바꾸면 목록 앞쪽 우성에 가려질 수 있음. 종족 부위도 명단 모습대로
 export function applyCharacter(g: Genome, c: CharacterDef): Genome {
   const out = structuredClone(g);
+  for (const part of ['muscle', 'wing', 'fin'] as const) {
+    const a = LOCI.find((l) => l.id === part)!.pool.find((x) => x.dom === c.look.parts[part])!;
+    out[part] = [{ id: a.id, dom: a.dom }, { id: a.id, dom: a.dom }];
+  }
   out.personality = [{ id: c.personality, dom: true }, { id: c.personality, dom: true }];
   out[c.signatureTraitLocus] = [{ id: c.signatureTrait, dom: true }, { id: c.signatureTrait, dom: true }];
   return out;

@@ -24,6 +24,10 @@ SRC = {
     "tank_f": ("tank_f", "torso/clothes/sleeveless/sleeveless1/female/run.png"),
     "shorts_m": ("shorts_m", "legs/shorts/shorts/male/run.png"), "shorts_f": ("shorts_f", "legs/shorts/shorts/thin/run.png"),
     "shoes_m": ("shoes_m", "feet/shoes/basic/male/run.png"), "shoes_f": ("shoes_f", "feet/shoes/basic/thin/run.png"),
+    # 장식: 고유 캐릭터 모습 (계획 4). 원래 색 그대로 씀
+    "acc_bandana": ("acc_bandana", "hat/cloth/bandana/adult/run.png"), "acc_tiara": ("acc_tiara", "hat/formal/tiara/adult/run.png"),
+    "acc_hornsbg": ("acc_hornsbg", "hat/accessory/horns_short/bg/adult/run.png"), "acc_hornsfg": ("acc_hornsfg", "hat/accessory/horns_short/fg/adult/run.png"),
+    "acc_shades": ("acc_shades", "facial/glasses/shades/adult/run.png"), "acc_scarf": ("acc_scarf", "neck/scarf/run.png"),
     **{f"hair_{h}": ("hair_buzz" if h == "buzzcut" else f"hair_{h}", f"hair/{'buzzcut' if h == 'buzzcut' else h}/adult/run.png") for h in HAIRS},
 }
 
@@ -53,7 +57,7 @@ def main():
     for name, (got, path) in SRC.items():
         img = Image.open(ASSET / "lpc" / f"{got}.png").convert("RGBA").crop((0, 128, 512, 256))
         img.save(OUT / f"{name}.png", optimize=True)
-        src_pal[name] = source_palette(img)
+        src_pal[name] = "cloth:-" if name.startswith("acc_") else source_palette(img)  # 장식은 다시 칠하지 않음
         r = rows.get(path) or rows.get(re.sub(r"/run/[^/]+\.png$", "/run.png", path))
         if not r:
             missing.append(path)

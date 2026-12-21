@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { Look } from '../core/race';
 import { cardHtml, cardSpec } from './card';
@@ -27,4 +28,13 @@ test('cardHtml: 이름은 esc, 기원 등급 테두리는 그라데이션 바탕
   expect(h).toContain('linear-gradient');
   expect(h).toMatch(/--glow:#[0-9a-f]{6}/);
   expect(cardHtml({ grade: 2, look }, 'small')).toContain('data-look=');
+});
+
+test('LPC 카드는 64 그림을 정수 배로 (테두리 안 크기가 64 의 배수, 도트 줄이 빠지지 않게)', () => {
+  const css = readFileSync('src/style.css', 'utf-8');
+  const inner = (sel: string) => {
+    const rule = css.split('}').map((r) => r.trim()).find((r) => r.startsWith(`${sel} {`))!;
+    return Number(/width: (?:min\()?(\d+)px/.exec(rule)![1]) - 2 * Number(/padding: (\d+)px/.exec(rule)?.[1] ?? 3);
+  };
+  for (const sel of ['.gcard.small', '.gcard.large', '.rv-pic .gcard.small']) expect(inner(sel) % 64, sel).toBe(0);
 });

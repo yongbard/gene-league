@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { LOCI } from '../data/loci';
 import type { Look } from '../core/race';
-import { layersFor } from './sprites';
+import { layersFor, runnerSheet } from './sprites';
 
 const look = (o: Partial<Look> = {}): Look => ({ species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false, ...o });
 const files = (l: Look) => layersFor(l).map((x) => x[0]);
@@ -50,4 +50,19 @@ test('고유 캐릭터 모습: 자기 옷 색과 장식, 뿔은 뒤 조각이 �
   expect(h[0]).toBe('acc_hornsbg');
   expect(h).toContain('tank_m');
   expect(h.slice(-2)).toEqual(['acc_hornsfg', 'acc_shades']);
+});
+
+test('그림을 못 받은 실패를 기억하지 않음: 네트워크가 돌아오면 다시 받음', async () => {
+  let fail = true;
+  class FakeImage { onload?: () => void; onerror?: () => void; set src(_: string) { setTimeout(() => (fail ? this.onerror?.() : this.onload?.())); } }
+  const ctx = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData() {} };
+  vi.stubGlobal('Image', FakeImage);
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  const l = look({ hairStyle: 'afro' });
+  let failed = false;
+  await runnerSheet(l, 0).catch(() => (failed = true));
+  expect(failed).toBe(true);
+  fail = false;
+  await expect(runnerSheet(l, 0)).resolves.toBeDefined();
+  vi.unstubAllGlobals();
 });

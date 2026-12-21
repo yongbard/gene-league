@@ -72,7 +72,7 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rv-shot { position: absolute; left: 16px; top: calc(max(10px, env(safe-area-inset-top)) + 56px); font-size: 12px; font-weight: 600; background: rgba(16,21,31,.75); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
 .rv-cut { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: linear-gradient(90deg, rgba(16,21,31,.95), rgba(16,21,31,.6) 70%, transparent); transform: translateX(-100%); transition: transform .25s ease-out; pointer-events: none; }
 .rv-cut.on { transform: none; }
-.rv-pic { flex: 0 0 96px; } .rv-pic .gcard.small { width: 96px; padding: 3px; }
+.rv-pic { flex: 0 0 134px; } .rv-pic .gcard.small { width: 134px; padding: 3px; }
 .rv-cut strong { font-size: 24px; color: var(--grade, var(--accent)); display: block; }
 .rv-cut span { color: var(--dim); font-size: 13px; }
 /* 고유 기술: 화면 너비 띠 + 등급 색 빛줄기 */
@@ -95,10 +95,10 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rv-result tr.me td { color: var(--accent); font-weight: 700; }
 .rv-result .primary { width: 100%; margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .rv-cut { transition: none; } .rv-banner.win::after { animation: none; } }
-/* 카드 그림 (계획 4): 테두리는 바탕(--frame)이 비쳐 보이게 → 기원 그라데이션도 깨지지 않음. 빛은 --glow 한 색 */
+/* 카드 그림 (계획 4): 테두리 안이 64 의 배수(LPC 도트가 정수 배). 테두리는 바탕(--frame)이 비쳐 보이게 → 기원 그라데이션도 깨지지 않음. 빛은 --glow 한 색 */
 .gcard { position: relative; flex: 0 0 auto; aspect-ratio: 1; padding: 3px; border-radius: 12px; background: var(--frame); overflow: hidden; }
-.gcard.small { width: 56px; padding: 2px; border-radius: 8px; }
-.gcard.large { width: min(280px, 100%); margin: 10px auto; }
+.gcard.small { width: 68px; padding: 2px; border-radius: 8px; }
+.gcard.large { width: min(262px, 100%); margin: 10px auto; }
 .gcard > .art, .gcard > canvas { position: relative; display: block; width: 100%; height: 100%; border-radius: 10px; image-rendering: pixelated;
   background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--glow) 55%, var(--panel)) 0, var(--panel) 72%); }
 .gcard.small > .art, .gcard.small > canvas { border-radius: 6px; }

@@ -37,6 +37,7 @@ function image(file: string): Promise<HTMLImageElement> {
   if (!p) {
     p = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = URLS[`../assets/lpc/${file}.png`]; });
     images.set(file, p);
+    p.catch(() => images.delete(file)); // 실패는 기억하지 않음: 네트워크가 돌아오면 다시 받음
   }
   return p;
 }
@@ -79,6 +80,7 @@ export function runnerSheet(look: Look, row: 0 | 1): Promise<HTMLCanvasElement> 
       return c;
     })();
     sheets.set(key, p);
+    p.catch(() => sheets.delete(key));
   }
   return p;
 }

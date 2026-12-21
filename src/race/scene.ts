@@ -71,7 +71,7 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   grass.material = texMat(scene, 'grass', 128, 128, (x, w) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#4f8f45' : '#5a9b4f'; x.fillRect(i * w / 16, 0, w / 16, 128); } }, 80, 1);
 
   // 트랙: 길 양쪽 가장자리를 1 단위마다 이은 띠. 무늬는 10 단위마다 반복
-  const S0 = -40, S1 = F + 60;
+  const [S0, S1] = trackRange(path, F);
   const edge = (side: number) => {
     const pts: Vector3[] = [];
     for (let s = S0; s <= S1; s++) { const [x, z] = path.at(s, side); pts.push(new Vector3(x, 0, z)); }
@@ -114,6 +114,12 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
     for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(j * w / 2, i * h / 8, w / 2, h / 8); }
   });
   if (event === 'hurdle') buildHurdles(scene, hurdles, lanes, laneW, path);
+}
+
+// 트랙을 깔 범위: 보통은 출발 앞 40·결승 뒤 60 더. 한 바퀴 닫히는 길(원형)은 늘리면 제 위에 겹치므로 코스만
+export function trackRange(path: Path, F: number): [number, number] {
+  const a = path.pose(0), b = path.pose(F);
+  return Math.hypot(a.x - b.x, a.z - b.z) < 1 ? [0, F] : [-40, F + 60];
 }
 
 // 장애물: 막대·다리를 합친 원본 하나를 레인·장애물마다 복제(그리기 한 번, 폰에서 버벅이지 않게). 원점이 발이라 넘어뜨려도 땅에 붙음.

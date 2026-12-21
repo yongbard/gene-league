@@ -29,6 +29,6 @@ test('모든 모양: 커브 반지름 9 이상 (22명 레인 반폭 6.3 보다 �
 test('원형: 반원 하나를 돌면 방향이 반대(파이), 옆자리 +는 왼쪽(z 큰 쪽)', () => {
   const p = makePath(COURSE_SHAPES.swim, F, 0);
   expect(Math.abs(p.pose(F * 0.5).a)).toBeCloseTo(Math.PI);
-  const [x, z] = p.at(F * 0.1, 2);
-  expect([x, z]).toEqual([F * 0.1, 2]);
+  const [x, z] = p.at(F * 0.05, 2);
+  expect([x, z]).toEqual([F * 0.05, 2]);
 });

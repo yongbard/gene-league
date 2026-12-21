@@ -46,3 +46,11 @@ test('혼합 코스: 선두가 1/3·2/3 에 들어서면 구간 줄, 혼합이 �
   expect(at('원형 구간!')!).toBeLessThan(at('굽은 구간!')!);
   expect(commentary(rp, name, [false, false], skill).some((x) => x.text.includes('구간'))).toBe(false);
 });
+
+test('마지막 직선(계획 8 검토): 마지막 곧은 구간이 늦게 시작하면 그때, 원형은 0.925', () => {
+  const at = (ev?: 'swim' | 'run') => commentary(rp, name, [false, false], skill, ev).find((x) => x.text === '마지막 직선!')!.t;
+  expect(at('run')).toBe(at());
+  const t = at('swim'), k = t / rp.step;
+  expect(Math.max(...rp.x[k])).toBeGreaterThanOrEqual(92.5);
+  expect(Math.max(...rp.x[k - 1])).toBeLessThan(92.5);
+});

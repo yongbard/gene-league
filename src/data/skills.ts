@@ -18,7 +18,7 @@ export const SKILLS: readonly SkillDef[] = [
   g('cornerAccel', '코너 가속', 'wits', 150, '굽은 길에서 속도를 잃지 않는다'),
   g('findGap', '틈 찾기', 'wits', 140, '막혔을 때 빠져나갈 길을 찾는다'),
   g('positioning', '위치 선정', 'wits', 120, '작전에 맞는 자리를 빨리 잡는다'),
-  g('trackRun', '트랙 질주', 'run', 150, '달리기 경기에서 빨라진다'),
+  g('trackRun', '트랙 질주', 'run', 150, '직선 트랙에서 빨라진다'),
   g('hurdleJump', '장애물 넘기', 'hurdle', 140, '장애물에서 속도를 덜 잃는다'),
   g('waveCut', '곡선 유지', 'swim', 150, '원형 트랙 커브에서 덜 느려진다'),
   g('diveSwim', '인코스 파고들기', 'swim', 140, '원형 트랙 출발에서 안쪽을 파고든다'),

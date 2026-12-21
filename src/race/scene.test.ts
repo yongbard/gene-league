@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { TRACK_UNITS } from './playback';
 import { COURSE_SHAPES } from '../data/courses';
 import { makePath } from './path';
-import { buildCourse, buildHurdles } from './scene';
+import { buildCourse, buildHurdles, trackRange } from './scene';
 
 test('장애물 25개 x 15레인: 그리는 원본은 하나, 나머지는 복제, 이름으로 찾고 발이 땅(넘어뜨려도 뜨지 않음)', () => {
   const scene = new Scene(new NullEngine());
@@ -46,4 +46,10 @@ test('장애물은 길 방향으로 돌려 놓임', () => {
   const h = scene.getMeshByName('h0_0')!, [x, z] = path.at(60, -2.5);
   expect([h.position.x, h.position.z].map((v) => Math.round(v * 1000))).toEqual([x, z].map((v) => Math.round(v * 1000)));
   expect(h.rotation.y).toBeCloseTo(-path.pose(60).a);
+});
+
+test('트랙 길이(계획 8 검토): 한 바퀴 닫히는 원형은 출발 앞·결승 뒤로 늘리지 않음(겹침), 나머지는 늘림', () => {
+  const F = TRACK_UNITS;
+  expect(trackRange(makePath(COURSE_SHAPES.swim, F, 0), F)).toEqual([0, F]);
+  for (const ev of ['run', 'fly', 'hurdle', 'mixed'] as const) expect(trackRange(makePath(COURSE_SHAPES[ev], F, 0), F)).toEqual([-40, F + 60]);
 });

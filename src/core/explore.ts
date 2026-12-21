@@ -3,6 +3,7 @@ import { SKILLS } from '../data/skills';
 import { statCap } from './career';
 import { randomGenome } from './genome';
 import { rand, randInt } from './rng';
+import { addHint, MAX_HINT } from './skills';
 import { newId, STATS, type Athlete, type GameState, type Stat } from './state';
 import { breakLevelOf } from './training';
 
@@ -15,18 +16,21 @@ export interface ExploreResult {
   amount?: number; skillId?: string; stat?: Stat; sample?: string;
 }
 
-// 보상: 자금 35%, 재화 25%, 기술 힌트 20%, 능력 15%, 표본 유전자 5%
+// 보상: 자금 35%, 재화 25%, 기술 힌트 20%(배울 기술이 없으면 자금), 능력 15%, 표본 유전자 5%
 export function explore(s: GameState, a: Athlete): ExploreResult {
   const c = a.career;
   c.hp = Math.max(0, c.hp - EXPLORE_HP);
   const base = { athleteId: a.id, place: PLACES[randInt(s.rng, PLACES.length)] };
   const roll = rand(s.rng);
-  if (roll < 0.35) { const amount = 150 + 50 * randInt(s.rng, 5); s.funds += amount; return { ...base, kind: 'funds', amount }; }
-  if (roll < 0.6) { const amount = 20 + 10 * randInt(s.rng, 5); s.gems += amount; return { ...base, kind: 'gems', amount }; }
+  const funds = () => { const amount = 150 + 50 * randInt(s.rng, 5); s.funds += amount; return { ...base, kind: 'funds' as const, amount }; };
+  if (roll < 0.35) return funds();
+  // 재화는 적게 (검토: 낮은 리그에서 경기보다 낫지 않게)
+  if (roll < 0.6) { const amount = 10 + 5 * randInt(s.rng, 5); s.gems += amount; return { ...base, kind: 'gems', amount }; }
   if (roll < 0.8) {
-    const ks = SKILLS.filter((k) => k.kind === 'general');
+    const ks = SKILLS.filter((k) => k.kind === 'general' && !c.skills.includes(k.id) && (c.hints[k.id] ?? 0) < MAX_HINT);
+    if (!ks.length) return funds();
     const skillId = ks[randInt(s.rng, ks.length)].id;
-    c.hints[skillId] = (c.hints[skillId] ?? 0) + 1;
+    addHint(a, skillId);
     return { ...base, kind: 'hint', skillId };
   }
   if (roll < 0.95) {

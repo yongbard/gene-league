@@ -4,7 +4,7 @@ import { LEAGUE_COUNT, LEAGUE_NAMES, leagueRaces, type RaceDef } from '../data/r
 import { retire } from './birth';
 import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
-import { explore, type ExploreResult } from './explore';
+import { explore, EXPLORE_HP, type ExploreResult } from './explore';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
 import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
@@ -92,6 +92,7 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
     const act = actions[a.id];
     if (!act) return '행동을 고르지 않은 선수가 있음';
     if (!['train', 'rest', 'explore', 'race'].includes(act.kind)) return '없는 행동';
+    if (act.kind === 'explore' && a.career.hp < EXPLORE_HP) return '체력이 모자라 탐험 못 함';
     if (act.kind === 'train' && !STATS.includes(act.stat)) return '없는 훈련';
     if (act.kind === 'race' && !availableRaces(s, a).some((r) => r.id === act.raceId)) return '나갈 수 없는 경기';
     if (act.kind === 'race' && act.strategy !== undefined && !STRATEGIES.includes(act.strategy)) return '없는 작전';

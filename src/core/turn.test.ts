@@ -350,3 +350,10 @@ test('탐험 행동(계획 11): 턴 결과에 탐험 보상이 담기고, 훈련
   expect(r.value.trained).toHaveLength(0);
   expect(r.value.races).toHaveLength(0);
 });
+
+test('탐험은 체력 20 이상만 (검토: 체력 0 으로 끝없이 탐험하지 않게)', () => {
+  const s = setup(1);
+  const [a] = s.athletes;
+  a.career.hp = 10;
+  expect(endTurn(s, { [a.id]: { kind: 'explore' } })).toEqual({ ok: false, reason: '체력이 모자라 탐험 못 함' });
+});

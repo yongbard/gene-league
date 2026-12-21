@@ -1,5 +1,5 @@
 // 턴 화면: 선수마다 행동 고르기 → 턴 넘기기 → 결과, 선택지 사건 (계획 2 작업 10)
-import type { ExploreResult } from '../core/explore';
+import { EXPLORE_HP, type ExploreResult } from '../core/explore';
 import { EVENTS } from '../data/events';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import { TRAIT_RACE } from '../data/raceEffects';
@@ -160,7 +160,7 @@ register('turn', {
       return `<div class="panel">${head}<div class="seg">
         ${STATS.map((k) => { const p = trainPreview(s, a, k); return btn({ kind: 'train', stat: k }, STAT_NAMES[k], `+${p.gain}${p.fail ? ` · 실패 ${p.fail}%` : ''}`); }).join('')}
         ${btn({ kind: 'rest' }, '휴식', '체력 +50')}
-        ${btn({ kind: 'explore' }, '탐험', '체력 -20 · 보상 하나')}
+        ${btn({ kind: 'explore' }, '탐험', '체력 -20 · 보상 하나', c.hp < EXPLORE_HP)}
         ${races.map((r) => btn({ kind: 'race', raceId: r.id, strategy: strategyOf(a, r) }, esc(r.name), `${r.kind === 'cup' ? '컵' : '정규'} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`, false, true)).join('')}
       </div>${raceView(s, a)}</div>`;
     }).join('') || '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}

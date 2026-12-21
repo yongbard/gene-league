@@ -32,7 +32,17 @@ test('탐험: 체력 -20(0 아래로 안 감), 보상이 실제로 들어감', (
 test('탐험 보상 비율(2000번): 자금 35%, 재화 25%, 힌트 20%, 능력 15%, 표본 5% 근처', () => {
   const { s, a } = setup();
   const n: Record<string, number> = {};
-  for (let k = 0; k < 2000; k++) { a.career.hp = 100; const r = explore(s, a); n[r.kind] = (n[r.kind] ?? 0) + 1; }
+  for (let k = 0; k < 2000; k++) { a.career.hp = 100; a.career.hints = {}; const r = explore(s, a); n[r.kind] = (n[r.kind] ?? 0) + 1; }
   const want = { funds: 0.35, gems: 0.25, hint: 0.2, stat: 0.15, sample: 0.05 };
   for (const [k, p] of Object.entries(want)) expect(Math.abs((n[k] ?? 0) / 2000 - p), k).toBeLessThan(0.03);
+});
+
+test('탐험 힌트(검토): 힌트 상한 3 을 넘지 않고, 이미 배운 기술·힌트가 찬 기술은 고르지 않음', () => {
+  const { s, a } = setup();
+  for (let k = 0; k < 600; k++) { a.career.hp = 100; explore(s, a); }
+  expect(Math.max(...Object.values(a.career.hints))).toBeLessThanOrEqual(3);
+  a.career.skills.push('lastSpurt');
+  a.career.hints = {};
+  for (let k = 0; k < 300; k++) { a.career.hp = 100; explore(s, a); }
+  expect(a.career.hints.lastSpurt ?? 0).toBe(0);
 });

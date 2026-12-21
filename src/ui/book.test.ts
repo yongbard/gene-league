@@ -36,3 +36,16 @@ test('도감 상세: 가진 캐릭터는 기술과 설명, 못 가진 것은 등
   expect(bookHtml(s, 'coach', 'c02')).toContain('원형');
   expect(bookHtml(s, 'coach', 'c02')).toContain('파워형'); // 체형 (12-21 사용자: 종족 이름 대신)
 });
+
+test('도감 기술 탭(12-21 사용자: 기술 설명을 볼 곳): 일반 기술은 갈래별로 이름·설명, 고유 기술은 가진 캐릭터만', () => {
+  const s = newGame(1);
+  s.charBreak.serin = 0;
+  const h = bookHtml(s, 'skill');
+  expect(h).toContain('곡선 유지');
+  expect(h).toContain('원형 레이스 커브에서 덜 느려진다');
+  for (const head of ['속도', '원형', '코너', '허들', '공통', '고유 기술']) expect(h).toContain(`<h2>${head}</h2>`);
+  expect(h).toContain('상승 기류'); // 세린 고유 기술
+  expect(h).toContain('기류를 타고 뒤에서 솟아오른다');
+  expect(h).not.toContain('최초의 빛'); // 못 가진 제네시스
+  expect(h).toContain('href="#book/skill"');
+});

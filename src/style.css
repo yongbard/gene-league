@@ -147,6 +147,8 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .book a { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .book b { font-size: 12px; margin-top: 4px; }
 .book small { color: var(--dim); font-size: 11px; }
+.skills h2 { font-size: 15px; margin: 14px 0 4px; }
+.skills p { margin: 4px 0; font-size: 14px; }
 .locked .gcard img, .locked .gcard canvas { filter: brightness(0) opacity(.45); }
 .locked .gcard .spark { display: none; }
 /* 가계도 (계획 5): 위 조부모 4칸, 아래 부모 2칸 */

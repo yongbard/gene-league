@@ -340,3 +340,10 @@
 - 시험이 명단 수를 직접 세지 않고 묶음 수로 계산하게 바꿈(이름·기술 이름 겹침도 확인)
 - 첫 묶음 카드: 후보 비교표 results/cards/sheet_4.png ~ sheet_7.png, 고른 번호 모두 1(u58 만 3, 바지 색이 참고와 같게). 깜빡임·날개 확인 results/cards/plan15_b1_check.png. 고유 캐릭터 80명, 새 카드 44장 합 약 2.2MB(전체 카드 폴더 u37 ~ u80 포함 2.9MB). 시험 283개
 - 12-21 사용자: "일단 생성만해줘 네트워크 곧 끊길예정" → 남은 묶음 2 ~ 6 을 src/tools/run_batches.ps1 로 사람 없이 차례로(명단 → 참고 그림 → 후보 4장 → 후보 1 자동 → 마무리 → 로컬 커밋, push 안 함). 로그 logs/run_batches.log, 묶음마다 logs/gen_cards-b{n}.log 등. 네트워크가 돌아오면: 비교표 results/cards/sheet_*.png 를 보고 바꿀 번호만 picks.json 에서 고쳐 finish_cards.py 다시 → 시험 → 검토 → push
+
+## 2026-12-22 08:30 계획 15 묶음 2 ~ 6 자동 생성 끝
+- 한 일: src/tools/run_batches.ps1 이 묶음 2 ~ 6 (u81 ~ u300) 을 차례로 만듦. 12-21 17:35 묶음 2 끝, 20:34 묶음 6 끝 (all done).
+- 데이터: src/data/characters_gen.ts 264명 (u37 ~ u300), 카드 그림 src/assets/cards/u{번호}.webp 와 _s, _blink, 날개 조각.
+- 설정: FLUX.2-klein-4B 후보 4장 중 1번 자동 선택 (사람 확인 전). 후보 묶음 그림 results/cards/sheet_*.png.
+- 확인: 전체 테스트 283 통과, 3 건너뜀 (logs/test-plan15-final.log). 로그 logs/run_batches.log.
+- 커밋: 6f6693f, d196eb8, b7ed537, 4d88773, bf6e07a (브랜치 plan15-roster88, push 안 함).

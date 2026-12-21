@@ -59,14 +59,14 @@ export function setTargets(s: GameState): void {
   for (const a of s.athletes) a.career.target = targetFor(s, a);
 }
 
-// 정규전 연구소 점수: 연구소마다 가장 잘한 2명만
+// 정규전 연구소 점수: 연구소마다 가장 잘한 1명만 (라이벌은 1명씩 나옴, 계획 9)
 function addPoints(s: GameState, order: string[]): void {
   const ownerOf = new Map<string, string>(s.athletes.map((a) => [a.id, 'me']));
   for (const lab of s.rivals) for (const a of [...lab.athletes, lab.ace]) ownerOf.set(a.id, lab.id);
   const counted: Record<string, number> = {};
   order.forEach((id, i) => {
     const o = ownerOf.get(id);
-    if (!o || (counted[o] = (counted[o] ?? 0) + 1) > 2) return;
+    if (!o || (counted[o] = (counted[o] ?? 0) + 1) > 1) return;
     s.standings[o] = (s.standings[o] ?? 0) + (LEAGUE_POINTS[i] ?? 0);
   });
 }

@@ -15,7 +15,7 @@ export const SKILLS: readonly SkillDef[] = [
   g('hillClimb', '오르막 강자', 'power', 140, '오르막·역풍 구간에서 덜 느려진다'),
   g('lastSpurt', '막판 스퍼트', 'guts', 180, '마지막 구간에서 크게 가속한다'),
   g('tenacity', '끈기', 'guts', 130, '추월당할 때 버틴다'),
-  g('cornerAccel', '코너 가속', 'wits', 150, '굽은 길에서 속도를 잃지 않는다'),
+  g('cornerAccel', '코너 가속', 'wits', 150, '코너에서 속도를 잃지 않는다'),
   g('findGap', '틈 찾기', 'wits', 140, '막혔을 때 빠져나갈 길을 찾는다'),
   g('positioning', '위치 선정', 'wits', 120, '작전에 맞는 자리를 빨리 잡는다'),
   g('trackRun', '트랙 질주', 'run', 150, '스프린트에서 빨라진다'),

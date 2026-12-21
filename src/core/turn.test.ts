@@ -167,7 +167,7 @@ test('사건이 남은 연구소 선수를 돌파 재료로 써도 사건이 지
 
 const POINTS = [10, 7, 5, 4, 3, 2, 1];
 
-test('정규전: 연구소 점수는 순위 점수, 연구소마다 가장 잘한 2명만', () => {
+test('정규전: 연구소 점수는 순위 점수, 연구소마다 가장 잘한 1명만 (계획 9 검토: 라이벌도 1명만 나옴)', () => {
   const s = setup(3);
   s.turn = 3;
   const acts = Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'race', raceId: 'L0-3' } as Action]));
@@ -178,7 +178,7 @@ test('정규전: 연구소 점수는 순위 점수, 연구소마다 가장 잘�
   const owner = (id: string) => (s.athletes.some((a) => a.id === id) ? 'me' : s.rivals.find((l) => [...l.athletes, l.ace].some((a) => a.id === id))!.id);
   const want: Record<string, number> = {};
   const count: Record<string, number> = {};
-  order.forEach((id, i) => { const o = owner(id); count[o] = (count[o] ?? 0) + 1; if (count[o] <= 2) want[o] = (want[o] ?? 0) + (POINTS[i] ?? 0); });
+  order.forEach((id, i) => { const o = owner(id); count[o] = (count[o] ?? 0) + 1; if (count[o] <= 1) want[o] = (want[o] ?? 0) + (POINTS[i] ?? 0); });
   for (const [o, v] of Object.entries(want)) expect(s.standings[o]).toBe(v);
 });
 

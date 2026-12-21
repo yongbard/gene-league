@@ -73,12 +73,13 @@ test('rivalTurn: 범위 위 아래면 턴마다 범위의 1% 오르고, 위를 �
   for (const x of s.rivals.flatMap((l) => l.athletes)) expect(total(x.career.stats)).toBeLessThanOrEqual(hi + 1e-6);
 });
 
-test('cupGuests: 가까운 다른 리그 2곳에서 1명씩, 각 리그 범위 안', () => {
+test('cupGuests: 가장 가까운 다른 리그와 가장 높은 리그(검토: 낮은 리그 컵도 강한 손님)에서 1명씩, 각 리그 범위 안', () => {
   const s = newGame(13);
   const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
   const g = cupGuests(s, cup);
-  expect(g.map((e) => e.owner)).toEqual(['guest1', 'guest2']);
-  for (let l = 1; l < 3; l++) {
+  expect(g.map((e) => e.owner)).toEqual(['guest1', 'guest4']);
+  expect(cupGuests({ ...s, league: 4 }, cup).map((e) => e.owner)).toEqual(['guest3', 'guest2']);
+  for (const l of [1, 4]) {
     const mine = g.filter((e) => e.owner === `guest${l}`);
     expect(mine.length).toBe(1);
     for (const e of mine) {

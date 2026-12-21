@@ -100,15 +100,17 @@ export function rivalTurn(s: GameState): void {
   }
 }
 
-// 컵 대회 손님: 다른 리그마다 2명을 그 리그 범위로 (저장 안 함). 미리보기와 실제가 같게 시즌·경기 id 로 정한 씨앗을 쓰고,
+// 컵 대회 손님: 다른 리그 2곳에서 1명씩 그 리그 범위로 (저장 안 함). 미리보기와 실제가 같게 시즌·경기 id 로 정한 씨앗을 쓰고,
 // s 는 바꾸지 않음(얕은 복사본의 rng·nextId 만 씀)
 export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
   let seed = 0;
   for (const ch of `${s.season}:${race.id}`) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
   const g: GameState = { ...s, rng: makeRng(seed), nextId: 0 };
   const out: Entrant[] = [];
-  // 가까운 다른 리그 2곳에서 1명씩 (경기 인원을 줄임)
-  const near = Array.from({ length: LEAGUE_COUNT }, (_, l) => l).filter((l) => l !== s.league).sort((a, b) => Math.abs(a - s.league) - Math.abs(b - s.league) || a - b).slice(0, 2);
+  // 손님 2명 (경기 인원을 줄임): 가장 가까운 다른 리그 1명 + 가장 높은 리그 1명(없거나 겹치면 다음으로 가까운 리그)
+  const others = Array.from({ length: LEAGUE_COUNT }, (_, l) => l).filter((l) => l !== s.league).sort((a, b) => Math.abs(a - s.league) - Math.abs(b - s.league) || a - b);
+  const top = LEAGUE_COUNT - 1;
+  const near = [others[0], top !== s.league && top !== others[0] ? top : others[1]];
   for (const l of near) {
     const a = rivalAthlete(g, l, 0.4 + 0.6 * rand(g.rng));
     a.id = `g${s.season}-${race.id}-${out.length}`;

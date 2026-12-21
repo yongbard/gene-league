@@ -14,7 +14,7 @@ register('league', {
       <table><tr><th style="width:3em">순위</th><th>연구소</th><th style="width:4em">점수</th></tr>
       ${rows.map(([k, v], i) => `<tr style="${k === 'me' ? 'color:var(--accent);font-weight:700' : ''}"><td>${i + 1}${i === 0 && s.league < LEAGUE_NAMES.length - 1 ? ' ▲' : i === last - 1 && s.league > 0 ? ' ▼' : ''}</td><td>${esc(name(k))}</td><td>${esc(v)}</td></tr>`).join('')}
       </table>
-      <p class="sub">정규전 1 ~ 7등에 10, 7, 5, 4, 3, 2, 1점. 연구소마다 가장 잘한 2명만 셉니다. 컵 대회는 점수 없음.</p>
+      <p class="sub">정규전 1 ~ 7등에 10, 7, 5, 4, 3, 2, 1점. 연구소마다 가장 잘한 1명만 셉니다. 컵 대회는 점수 없음.</p>
       <h2>라이벌 에이스</h2>
       ${s.rivals.map((l) => `<div class="line"><span>${esc(l.ace.aceName)}<small>${esc(l.name)}</small></span></div>`).join('')}`;
   },

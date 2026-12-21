@@ -32,6 +32,13 @@ function grant(s: GameState, kind: 'char' | 'coach', d: Def): { result: 'new' | 
   return { result, athleteId: a.id };
 }
 
+// 오늘의 픽업 (12-21 사용자: 하루에 한 번 바뀜): 뽑기에 나오는 유니크 ~ 신화를 명단 순서로 돌아가며. 기기 현지 0시 기준
+export const dayNumber = (d: Date): number => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
+export function dailyPickup(kind: Banner['kind'], day: number): string {
+  const c = (kind === 'athlete' ? CHARACTERS : COACHES).filter((d: Def) => d.grade >= UNIQUE_MIN && d.grade <= GACHA_MAX);
+  return c[((day % c.length) + c.length) % c.length].id;
+}
+
 export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]> {
   const pool: readonly Def[] = b.kind === 'athlete' ? CHARACTERS : COACHES;
   const pickup = pool.find((d) => d.id === b.pickupId);

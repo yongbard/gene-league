@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
-import { buy, pull, type Banner } from './gacha';
+import { buy, dailyPickup, dayNumber, pull, type Banner } from './gacha';
 import { express, randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame } from './state';
@@ -117,4 +117,31 @@ test('10연차 도중 천장: 게이지 190 이면 10번째, 195 면 5번째가 
   r = pull(s, ATH, 10);
   expect(r.ok && r.value.findIndex((x) => x.pity)).toBe(4);
   expect(s.pity.athlete).toBe(5);
+});
+
+test('오늘의 픽업: 하루에 한 번 바뀌고, 후보를 다 돌면 처음으로, 모두 유니크 ~ 신화', () => {
+  const day = dayNumber(new Date(2026, 11, 21, 12));
+  expect(dailyPickup('athlete', day)).toBe(dailyPickup('athlete', day));
+  expect(dailyPickup('athlete', day + 1)).not.toBe(dailyPickup('athlete', day));
+  expect(dailyPickup('athlete', day + 21)).toBe(dailyPickup('athlete', day));
+  expect(dailyPickup('coach', day + 5)).toBe(dailyPickup('coach', day));
+  for (let d = 0; d < 30; d++) {
+    for (const [kind, pool] of [['athlete', CHARACTERS], ['coach', COACHES]] as const) {
+      const g = pool.find((x) => x.id === dailyPickup(kind, day + d))!.grade;
+      expect(g >= 4 && g <= 6).toBe(true);
+    }
+  }
+});
+
+test('날 번호: 그 기기의 0시에 바뀜', () => {
+  expect(dayNumber(new Date(2026, 11, 21, 23, 59))).not.toBe(dayNumber(new Date(2026, 11, 22, 0, 1)));
+  expect(dayNumber(new Date(2026, 11, 21, 1))).toBe(dayNumber(new Date(2026, 11, 21, 23)));
+});
+
+test('오늘 픽업 배너로 뽑기가 됨', () => {
+  const s = newGame(3);
+  s.gems = 1100;
+  const day = dayNumber(new Date());
+  expect(pull(s, { kind: 'athlete', pickupId: dailyPickup('athlete', day) }, 10).ok).toBe(true);
+  expect(pull(s, { kind: 'coach', pickupId: dailyPickup('coach', day) }, 1).ok).toBe(true);
 });

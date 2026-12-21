@@ -12,6 +12,7 @@ import '@babylonjs/core/Meshes/instancedMesh'; // createInstance
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
+import { legOf, MIXED_LEGS } from '../core/sim';
 import type { RaceDef } from '../data/races';
 import type { Shot } from './director';
 import { TRACK_UNITS } from './playback';
@@ -54,10 +55,51 @@ export function makeScene(engine: Engine, event: Event): { scene: Scene; cam: Un
   return { scene, cam };
 }
 
-// 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문. 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
+// 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문 / 혼합(계획 7) 트랙 → 물 → 고리 문. 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
 // hurdles: 장애물 자리(3D 단위)
 export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: number, hurdles: number[] = []): (t: number) => void {
   const trackW = lanes * laneW + 1, cz = (lanes - 1) * laneW / 2, F = TRACK_UNITS;
+  const rings = (from: number) => {
+    const ringMat = colorMat(scene, 'ringm', new Color3(0.98, 0.72, 0.2));
+    for (let x = 20; x <= F; x += 20) {
+      if (x <= from) continue;
+      const ring = MeshBuilder.CreateTorus('ring' + x, { diameter: trackW + 1.5, thickness: 0.25, tessellation: 32 }, scene);
+      ring.rotation.z = Math.PI / 2; // 고리 면이 진행 방향을 봄
+      ring.position.set(x, 1.6, cz);
+      ring.material = x === F ? colorMat(scene, 'ringf', new Color3(0.95, 0.95, 0.95)) : ringMat;
+    }
+  };
+  // 트랙·물은 x0 ~ x1 구간에 (혼합은 1/3 씩). 무늬 반복은 길이에 비례
+  const track = (x0: number, x1: number) => {
+    const m = MeshBuilder.CreateGround('track', { width: x1 - x0, height: trackW }, scene);
+    m.position.set((x0 + x1) / 2, 0, cz);
+    m.material = texMat(scene, 'track', 256, 256, (x, w, h) => {
+      x.fillStyle = '#b8503b'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { x.fillStyle = hash01(i) < 0.5 ? '#a9462f' : '#c45a44'; x.fillRect(hash01(i + 7) * w, hash01(i + 13) * h, 2, 2); }
+      x.fillStyle = '#f2efe8';
+      for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
+    }, 40 * (x1 - x0) / 400, 1);
+  };
+  // box: 혼합 코스의 물은 바닥부터 물 높이까지 상자 (옆에서 물판이 떠 보이지 않게)
+  const water = (x0: number, x1: number, box: boolean) => {
+    const w = x1 - x0;
+    const m = box ? MeshBuilder.CreateBox('water', { width: w, height: WATER_Y, depth: trackW }, scene) : MeshBuilder.CreateGround('water', { width: w, height: trackW }, scene);
+    m.position.set((x0 + x1) / 2, box ? WATER_Y / 2 : WATER_Y, cz);
+    const wm = texMat(scene, 'waterm', 128, 128, (x, w, h) => {
+      x.fillStyle = '#2f7fc4'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#5aa6e0'; for (let i = 0; i < 8; i++) x.fillRect(i * w / 8, 0, 4, h);
+      x.fillStyle = '#86c3ee'; for (let i = 0; i < 60; i++) x.fillRect(hash01(i) * w, hash01(i + 99) * h, 6, 2);
+    }, 60 * w / 400, 2);
+    m.material = wm;
+    const ropeMat = texMat(scene, 'rope', 32, 4, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4f4f4' : '#e5484d'; x.fillRect(i * w / 8, 0, w / 8, h); } }, 100 * w / 400, 1);
+    for (let l = 0; l <= lanes; l++) {
+      const rope = MeshBuilder.CreateBox('rope' + l, { width: w, height: 0.08, depth: 0.08 }, scene);
+      rope.position.set((x0 + x1) / 2, WATER_Y + 0.04, (l - 0.5) * laneW);
+      rope.material = ropeMat;
+    }
+    const tex = wm.diffuseTexture as DynamicTexture;
+    return (t: number) => { tex.uOffset = -t * 0.05; };
+  };
   const finishStrip = (y: number) => {
     const fin = MeshBuilder.CreateGround('fin', { width: 0.6, height: trackW }, scene);
     fin.position.set(F, y, cz);
@@ -84,13 +126,7 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
       c.material = cm; c.billboardMode = Mesh.BILLBOARDMODE_ALL;
       c.position.set(-20 + hash01(i) * 220, -6 + hash01(i + 50) * 18, cz + (hash01(i + 90) < 0.5 ? -14 - hash01(i + 7) * 10 : 14 + hash01(i + 7) * 14));
     }
-    const ringMat = colorMat(scene, 'ringm', new Color3(0.98, 0.72, 0.2));
-    for (let x = 20; x <= F; x += 20) {
-      const ring = MeshBuilder.CreateTorus('ring' + x, { diameter: trackW + 1.5, thickness: 0.25, tessellation: 32 }, scene);
-      ring.rotation.z = Math.PI / 2; // 고리 면이 진행 방향을 봄
-      ring.position.set(x, 1.6, cz);
-      ring.material = x === F ? colorMat(scene, 'ringf', new Color3(0.95, 0.95, 0.95)) : ringMat;
-    }
+    rings(0);
     return () => {};
   }
 
@@ -113,33 +149,19 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   }
 
   if (event === 'swim') {
-    const water = MeshBuilder.CreateGround('water', { width: 400, height: trackW }, scene);
-    water.position.set(F / 2, WATER_Y, cz);
-    const wm = texMat(scene, 'waterm', 128, 128, (x, w, h) => {
-      x.fillStyle = '#2f7fc4'; x.fillRect(0, 0, w, h);
-      x.fillStyle = '#5aa6e0'; for (let i = 0; i < 8; i++) x.fillRect(i * w / 8, 0, 4, h);
-      x.fillStyle = '#86c3ee'; for (let i = 0; i < 60; i++) x.fillRect(hash01(i) * w, hash01(i + 99) * h, 6, 2);
-    }, 60, 2);
-    water.material = wm;
-    const ropeMat = texMat(scene, 'rope', 32, 4, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4f4f4' : '#e5484d'; x.fillRect(i * w / 8, 0, w / 8, h); } }, 100, 1);
-    for (let l = 0; l <= lanes; l++) {
-      const rope = MeshBuilder.CreateBox('rope' + l, { width: 400, height: 0.08, depth: 0.08 }, scene);
-      rope.position.set(F / 2, WATER_Y + 0.04, (l - 0.5) * laneW);
-      rope.material = ropeMat;
-    }
+    const flow = water(F / 2 - 200, F / 2 + 200, false);
     finishStrip(WATER_Y + 0.01);
-    const tex = wm.diffuseTexture as DynamicTexture;
-    return (t) => { tex.uOffset = -t * 0.05; };
+    return flow;
+  }
+  if (event === 'mixed') {
+    track(F / 2 - 200, F / 3);
+    const flow = water(F / 3, F * 2 / 3, true);
+    rings(F * 2 / 3);
+    finishStrip(0.01);
+    return flow;
   }
 
-  const track = MeshBuilder.CreateGround('track', { width: 400, height: trackW }, scene);
-  track.position.set(F / 2, 0, cz);
-  track.material = texMat(scene, 'track', 256, 256, (x, w, h) => {
-    x.fillStyle = '#b8503b'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { x.fillStyle = hash01(i) < 0.5 ? '#a9462f' : '#c45a44'; x.fillRect(hash01(i + 7) * w, hash01(i + 13) * h, 2, 2); }
-    x.fillStyle = '#f2efe8';
-    for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
-  }, 40, 1);
+  track(F / 2 - 200, F / 2 + 200);
   finishStrip(0.01);
   if (event === 'hurdle') buildHurdles(scene, hurdles, lanes, laneW);
   return () => {};
@@ -171,7 +193,17 @@ export function buildHurdles(scene: Scene, hurdles: number[], lanes: number, lan
 
 const WATER_Y = 0.6;
 // 선수 판 가운데 높이: 수영은 물판이 허리까지 가리게 낮춤, 비행은 띄움
-const BASE_Y: Record<Event, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle: 1.15, mixed: 1.15 };
+const BASE_Y: Record<Exclude<Event, 'mixed'>, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle: 1.15 };
+// 3D x 자리의 종목 (혼합은 구간 종목)
+const legAt = (event: Event, x: number) => (event === 'mixed' ? MIXED_LEGS[legOf(Math.max(0, x) / TRACK_UNITS)] : event);
+// 선수 판 높이. 혼합은 구간 경계 앞뒤 1 단위에서 직선으로 이어 줌
+export function baseY(event: Event, x: number): number {
+  if (event !== 'mixed') return BASE_Y[event];
+  for (const b of [TRACK_UNITS / 3, TRACK_UNITS * 2 / 3]) {
+    if (Math.abs(x - b) < 1) { const y0 = BASE_Y[legAt(event, b - 1)], y1 = BASE_Y[legAt(event, b + 1)]; return y0 + (y1 - y0) * (x - b + 1) / 2; }
+  }
+  return BASE_Y[legAt(event, x)];
+}
 
 export interface RunnerMesh { setPos(x: number, z: number, t: number, frame: number): void; setBillboard(mode: number): void }
 
@@ -197,15 +229,17 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number
     const mark = MeshBuilder.CreatePlane('mk' + opts.seed, { size: 0.4 }, scene);
     mark.material = mm; mark.parent = plane; mark.position.y = 1.0;
   }
-  const amp = event === 'fly' ? (opts.wing ? 0.3 : 0.12) : event === 'swim' ? 0.05 : 0;
   return {
     setPos(x, z, t, frame) {
+      const ev = legAt(event, x);
+      const amp = ev === 'fly' ? (opts.wing ? 0.3 : 0.12) : ev === 'swim' ? 0.05 : 0;
       const bob = amp * Math.sin(t * 3 + opts.seed);
       // 장애물 앞뒤 1.2 단위 안에서 포물선으로 뜀
       const d = opts.hurdles?.length ? Math.min(...opts.hurdles.map((h) => Math.abs(x - h))) : Infinity;
       const hop = d < 1.2 ? 0.8 * (1 - (d / 1.2) ** 2) : 0;
-      plane.position.set(x, BASE_Y[event] + bob + hop, z);
-      blob.position.set(x, event === 'swim' ? WATER_Y + 0.01 : event === 'fly' ? -0.5 : 0.02, z);
+      plane.position.set(x, baseY(event, x) + bob + hop, z);
+      // 비행 경기는 땅이 멀어 그림자를 아래로, 혼합의 비행 구간은 잔디 위
+      blob.position.set(x, ev === 'swim' ? WATER_Y + 0.01 : event === 'fly' ? -0.5 : 0.02, z);
       dt.uOffset = frame / 8;
     },
     setBillboard(mode) { plane.billboardMode = mode; },

@@ -83,10 +83,11 @@ export async function play(races: TurnReport['races']): Promise<void> {
 // 같은 경기를 다시 눌러도 고른 작전은 그대로
 export const pickChoice = (prev: Action | undefined, next: Action): Action => (sameRace(prev, next) ? prev! : next);
 
-// ?demo=1#watch: 데모 상태로 달리기·수영·비행·장애물 정규전을 한 번씩 돌려 바로 봄 (저장 안 함)
+// ?demo=1#watch: 데모 상태로 달리기·수영·비행·장애물 정규전과 혼합(제네시스 컵)을 한 번씩 돌려 바로 봄 (저장 안 함)
 export function demoWatch(s: GameState): void {
   const races: TurnReport['races'] = [];
-  for (const r of leagueRaces(s.league).slice(0, 4)) { // 달리기·수영·비행·장애물
+  const all = leagueRaces(s.league);
+  for (const r of [...all.slice(0, 4), all.find((x) => x.event === 'mixed')!]) { // 달리기·수영·비행·장애물·혼합
     s.turn = r.turn;
     s.pending = [];
     for (const a of s.athletes) { a.career.hp = 100; a.career.injured = 0; }

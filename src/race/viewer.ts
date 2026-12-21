@@ -78,7 +78,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   hud.innerHTML = rp.ids.map((_, i) => `<i style="background:${gradeColor(runnerOf(i).grade)}" class="${mine[i] ? 'me' : ''}"></i>`).join('');
   const dots = [...hud.children] as HTMLElement[];
 
-  const lines = commentary(rp, (i) => label(rp.ids[i]), mine, skillName);
+  const lines = commentary(rp, (i) => label(rp.ids[i]), mine, skillName, show.event);
   const rate = playRate(rp, show.distance);
   const winner = rp.finish.indexOf(Math.min(...rp.finish)), winT = rp.finish[winner];
   const endT = Math.max(...rp.finish) + 1;

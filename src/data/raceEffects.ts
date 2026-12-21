@@ -15,6 +15,7 @@ export interface SkillRace {
   drain?: number; // 수동: 닳는 양 배수
   noise?: number; // 수동: form 흔들림 배수
   hurdle?: number; // 수동: 장애물에서 잃는 속도·걸림 확률 배수
+  curve?: number; // 수동: 커브에서 잃는 속도 배수 (계획 8)
 }
 
 export interface RaceMod {
@@ -38,9 +39,9 @@ export const SKILL_RACE: Record<string, SkillRace> = {
   positioning: { when: 'start', accel: 1.5, dur: 4 },
   trackRun: { when: 'passive', event: 'run', top: 1.015 },
   hurdleJump: { when: 'passive', event: 'hurdle', hurdle: 0.5 },
-  waveCut: { when: 'passive', event: 'swim', top: 1.015 },
+  waveCut: { when: 'passive', event: 'swim', curve: 0.6 }, // 곡선 유지 (원형)
   diveSwim: { when: 'start', event: 'swim', accel: 2, dur: 3 },
-  thermalRide: { when: 'passive', event: 'fly', top: 1.015 },
+  thermalRide: { when: 'passive', event: 'fly', curve: 0.6 }, // 급커브 꺾기 (굽은)
   glide: { when: 'passive', event: 'fly', drain: 0.85 },
   concentration: { when: 'passive', noise: 0.7 },
   clutch: { when: 'close', from: 0.9, speed: 1.0, dur: 3 },

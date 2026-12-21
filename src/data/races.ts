@@ -3,7 +3,8 @@ export interface RaceDef {
   id: string;
   name: string;
   turn: number;
-  event: 'run' | 'swim' | 'fly' | 'hurdle' | 'mixed'; // mixed: 달리기 → 수영 → 비행 (계획 7)
+  // 계획 8: 모두 트랙. run = 직선, swim = 원형, fly = 굽은 트랙 (저장 호환으로 id 는 그대로). mixed: 직선 → 원형 → 굽은
+  event: 'run' | 'swim' | 'fly' | 'hurdle' | 'mixed';
   distance: 'short' | 'mile' | 'middle' | 'long';
   kind: 'league' | 'cup';
   league: number; // 0 루키 ~ 4 챔피언스
@@ -13,10 +14,10 @@ export interface RaceDef {
 export const LEAGUE_NAMES = ['루키 리그', '3부 리그', '2부 리그', '1부 리그', '챔피언스 리그'] as const;
 export const LEAGUE_COUNT = LEAGUE_NAMES.length;
 
-const EVENTS: RaceDef['event'][] = ['run', 'swim', 'fly', 'hurdle']; // 계획 6: 정규전 달리기 3, 수영 3, 비행 2, 장애물 2
+const EVENTS: RaceDef['event'][] = ['run', 'swim', 'fly', 'hurdle']; // 정규전 직선 3, 원형 3, 굽은 2, 장애물 2
 const DISTANCES: RaceDef['distance'][] = ['short', 'mile', 'middle', 'long'];
 const PLACES = ['새벽', '항구', '구름', '계곡', '산호초', '먼지 길', '능선', '조류', '폭풍', '궤도'];
-const KIND_WORD = { run: '질주전', swim: '수영전', fly: '비행전', hurdle: '장애물전', mixed: '혼합전' } as const;
+const KIND_WORD = { run: '직선전', swim: '원형전', fly: '굽은전', hurdle: '장애물전', mixed: '혼합전' } as const;
 const LEAGUE_TURNS = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21];
 
 export function leagueRaces(league: number): RaceDef[] {

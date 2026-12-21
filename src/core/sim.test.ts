@@ -3,7 +3,8 @@ import type { RaceDef } from '../data/races';
 import type { AptLetter } from './genome';
 import type { Entrant } from './race';
 import { makeRng } from './rng';
-import { simulateRace, type Replay } from './sim';
+import { COURSE_SHAPES } from '../data/courses';
+import { curveAt, simulateRace, type Replay } from './sim';
 
 const RACE: RaceDef = { id: 't', name: '시험', turn: 3, event: 'run', distance: 'mile', kind: 'league', league: 0 };
 const allB = Object.fromEntries(['run', 'swim', 'fly', 'hurdle', 'short', 'mile', 'middle', 'long', 'front', 'stalker', 'mid', 'closer'].map((k) => [k, 'B' as AptLetter]));
@@ -260,4 +261,44 @@ test('혼합(계획 7 검토): 비행 수동 기술 활공(체력 x0.85)은 비�
   const inMixed = hp(LONG, ['glide']) - hp(LONG, []), inFly = hp(FLY, ['glide']) - hp(FLY, []);
   expect(inMixed).toBeGreaterThan(0);
   expect(inMixed).toBeLessThan(inFly * 0.5);
+});
+
+// ---------- 경기장 모양 (계획 8): 원형(swim)·굽은(fly) 트랙에 커브 ----------
+const OVAL: RaceDef = { ...RACE, event: 'swim' }, TWISTY: RaceDef = { ...RACE, event: 'fly' };
+
+test('경기장 모양: 구간 길이 비율 합 1, 직선·장애물은 커브 없음', () => {
+  for (const sh of Object.values(COURSE_SHAPES)) expect(sh.reduce((x, [len]) => x + len, 0)).toBeCloseTo(1, 6);
+  expect(COURSE_SHAPES.run).toEqual([[1, 0]]);
+  expect(COURSE_SHAPES.hurdle).toEqual([[1, 0]]);
+  expect(curveAt('swim', 0.3)).toBeGreaterThan(0);
+  expect(curveAt('run', 0.3)).toBe(0);
+});
+
+test('보정(원형): 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () => {
+  const w = wins(109, 400, OVAL, six({ stats: STAT(330) }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.3);
+  expect(w).toBeLessThanOrEqual(0.45);
+});
+
+test('보정(굽은): 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () => {
+  const w = wins(110, 400, TWISTY, six({ stats: STAT(330) }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.3);
+  expect(w).toBeLessThanOrEqual(0.45);
+});
+
+test('원형 적성 S 가 C 를 70% 이상 이김', () => {
+  const w = wins(111, 400, OVAL, () => [ent('S', { aptitude: { ...allB, swim: 'S' } }), ent('C', { aptitude: { ...allB, swim: 'C' } })], (id) => id === 'S');
+  expect(w).toBeGreaterThanOrEqual(0.7);
+});
+
+test('곡선 유지(waveCut)·급커브 꺾기(thermalRide)는 그 경기장 커브에서 빨라짐', () => {
+  for (const [race, skill] of [[OVAL, 'waveCut'], [TWISTY, 'thermalRide']] as const) {
+    const r = makeRng(14);
+    let gain = 0;
+    for (let k = 0; k < 100; k++) {
+      const f = simulateRace(r, race, [ent('a', { skills: [skill] }), ent('b')]).replay.finish;
+      gain += f[1] - f[0];
+    }
+    expect(gain / 100).toBeGreaterThan(0.2);
+  }
 });

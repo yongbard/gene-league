@@ -135,3 +135,10 @@ test('일정: 제네시스 컵은 혼합 장거리', () => {
   const c = leagueRaces(2).find((r) => r.id === 'C2-24')!;
   expect([c.name, c.event, c.distance]).toEqual(['제네시스 컵', 'mixed', 'long']);
 });
+
+test('경기장 이름(계획 8): 수영 자리 경기는 "원형전", 비행 자리는 "굽은전", 달리기 자리는 "직선전"', () => {
+  const names = leagueRaces(0).map((r) => r.name);
+  expect(names).toContain('항구 원형전');
+  expect(names).toContain('구름 굽은전');
+  expect(names).toContain('새벽 직선전');
+});

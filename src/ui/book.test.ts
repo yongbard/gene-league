@@ -33,5 +33,5 @@ test('도감 상세: 가진 캐릭터는 기술과 설명, 못 가진 것은 등
   expect(u24).not.toContain('제네시스');
   expect(u24).toContain('합성만');
   expect(bookHtml(s, 'char', 'u04')).toContain('뽑기·상점·합성');
-  expect(bookHtml(s, 'coach', 'c02')).toContain('수영');
+  expect(bookHtml(s, 'coach', 'c02')).toContain('원형');
 });

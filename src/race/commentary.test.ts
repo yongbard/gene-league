@@ -41,8 +41,8 @@ test('장애물: 내 선수가 걸리면 실황, 경기마다 2번까지, 남의
 test('혼합 코스: 선두가 1/3·2/3 에 들어서면 구간 줄, 혼합이 아니면 없음', () => {
   const c = commentary(rp, name, [false, false], skill, 'mixed');
   const at = (s: string) => c.find((x) => x.text === s)?.t;
-  expect(at('수영 구간!')).toBe(3); // 선두가 33.3m 를 넘는 첫 프레임 (b 38m)
-  expect(at('비행 구간!')).toBe(5.5); // 66.7m (b 73m)
-  expect(at('수영 구간!')!).toBeLessThan(at('비행 구간!')!);
+  expect(at('원형 구간!')).toBe(3); // 선두가 33.3m 를 넘는 첫 프레임 (b 38m)
+  expect(at('굽은 구간!')).toBe(5.5); // 66.7m (b 73m)
+  expect(at('원형 구간!')!).toBeLessThan(at('굽은 구간!')!);
   expect(commentary(rp, name, [false, false], skill).some((x) => x.text.includes('구간'))).toBe(false);
 });

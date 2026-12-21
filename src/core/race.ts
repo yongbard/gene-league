@@ -42,7 +42,7 @@ const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   long: { speed: 0.2, power: 0.1, wits: 0.2, stamina: 0.35, guts: 0.15 },
 };
 export const APT_MULT: Record<AptLetter, number> = { S: 1.1, A: 1.05, B: 1.0, C: 0.9, D: 0.8, E: 0.7, F: 0.6, G: 0.5 };
-// 종목 적성 배수. 혼합(계획 7)은 달리기·수영·비행 평균
+// 종목(경기장) 적성 배수. 혼합(계획 7)은 직선·원형·굽은 평균
 export const eventFit = (apt: Record<string, AptLetter>, event: RaceDef['event']): number =>
   event === 'mixed' ? (APT_MULT[apt.run] + APT_MULT[apt.swim] + APT_MULT[apt.fly]) / 3 : APT_MULT[apt[event]];
 export const STRATEGIES: readonly Strategy[] = ['front', 'stalker', 'mid', 'closer'];

@@ -1,6 +1,7 @@
 // 경기 시뮬레이션 (계획 3): 0.1초마다 선수마다 위치·속도·체력. 순위와 재생 기록을 돌려줌
 // 능력은 출전 선수 평균에 대한 비율(rel)로 써서 리그가 달라도 같은 차이는 같은 만큼 유리 (12-17 사용자 결정: 능력 차 줄이고 맞춤이 이기게)
 import { PERSONALITY_RACE, SKILL_RACE, TRAIT_RACE, UNIQUE_RACE, type RaceMod, type Strategy } from '../data/raceEffects';
+import { COURSE_SHAPES } from '../data/courses';
 import type { RaceDef } from '../data/races';
 import { APT_MULT, fitScore, gauss, type Entrant } from './race';
 import { rand, type Rng } from './rng';
@@ -28,11 +29,17 @@ export const STRATEGY_PACE: Record<Strategy, [number, number, number]> = {
 };
 // 보정값 (작업 3 보정 시험으로 맞춤). 막판 스퍼트는 남은 체력 비율만큼 (아껴 둔 작전이 막판에 빠름)
 export const BALANCE = { speedExp: 0.07, formSd: 0.012, fitStep: 0.004, spurt: 0.2, gutsLate: 0.03, paceWar: 1.4, block: 0.18,
-  hurdleDip: 0.04, hurdleKnock: 0.05, hurdleHit: 0.3 }; // 장애물(계획 6): 넘을 때 속도 감소, 걸림 확률(/판단), 걸리면 감소
+  hurdleDip: 0.04, hurdleKnock: 0.05, hurdleHit: 0.3, curve: 0.0025 }; // curve(계획 8): 곡률 1 마다 커브에서 잃는 속도 // 장애물(계획 6): 넘을 때 속도 감소, 걸림 확률(/판단), 걸리면 감소
 // 장애물은 100m 마다, 결승선 위는 없음
 // 혼합 코스(계획 7): 3등분 구간 종목
 export const MIXED_LEGS = ['run', 'swim', 'fly'] as const;
 export const legOf = (p: number): number => Math.min(2, Math.floor(p * 3));
+// 위치 p(0 ~ 1)의 곡률 = 도는 각 / 길이 비율 (곧은 구간 0)
+export function curveAt(event: RaceDef['event'], p: number): number {
+  let at = 0;
+  for (const [len, turn] of COURSE_SHAPES[event]) { if (p < at + len) return Math.abs(turn) / len; at += len; }
+  return 0;
+}
 export const hurdleXs = (L: number): number[] => Array.from({ length: Math.ceil(L / 100) - 1 }, (_, k) => (k + 1) * 100);
 // 평균 선수(rel 1, 선행형)가 끝날 때 남기는 체력
 const LEFT: Record<RaceDef['distance'], number> = { short: 0.45, mile: 0.3, middle: 0.15, long: 0 };
@@ -67,7 +74,7 @@ function mergeMods(list: (RaceMod | undefined)[]): Required<Omit<RaceMod, 'event
 interface Boost { speed: number; accel: number; until: number }
 interface Runner {
   e: Entrant; rel: Record<Stat, number>; mods: ReturnType<typeof mergeMods>;
-  top: number; tops?: number[]; drains?: number[]; acc: number; hpMax: number; hp: number; drain: number; skillChance: number;
+  top: number; tops?: number[]; drains?: number[]; bends: number[]; acc: number; hpMax: number; hp: number; drain: number; skillChance: number;
   x: number; v: number; done: boolean; finish: number; tired: boolean; wound: boolean;
   blockedUntil: number; blockRolled: [boolean, boolean];
   active: { id: string; when: string; from: number; used: boolean }[];
@@ -105,6 +112,9 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     };
     const tops = race.event === 'mixed' ? MIXED_LEGS.map(topOf) : undefined;
     // 종목 수동 기술의 체력 배수도 혼합은 그 구간에서만
+    // 커브 손실 배수: 적성이 좋을수록 덜 (2 - 적성 배수) x 커브 수동 기술. 혼합은 구간마다
+    const bendOf = (ev: Exclude<RaceDef['event'], 'mixed'>) => (2 - APT_MULT[e.aptitude[ev]]) * passive.filter((k) => !k.event || k.event === ev).reduce((x, k) => x * (k.curve ?? 1), 1);
+    const bends = race.event === 'mixed' ? MIXED_LEGS.map(bendOf) : [bendOf(race.event)];
     const drains = tops && MIXED_LEGS.map((ev) => mods.drain * passive.filter((k) => !k.event || k.event === ev).reduce((x, k) => x * (k.drain ?? 1), 1));
     const top = tops ? tops[0] : topOf(race.event as Exclude<RaceDef['event'], 'mixed'>);
     const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax;
@@ -117,7 +127,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     });
     const uniqueAt = e.skills.some((k) => k.startsWith('u:')) ? UNIQUE_RACE.from + (UNIQUE_RACE.to - UNIQUE_RACE.from) * rand(r) : Infinity;
     return {
-      e, rel, mods, top, tops, drains, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
+      e, rel, mods, top, tops, drains, bends, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
       skillChance: Math.min(0.9, 0.45 * Math.sqrt(rel.wits) + mods.skill),
       x: 0, v: 0, done: false, finish: Infinity, tired: false, wound: false,
       blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [], hurdle: mods.hurdle * pHurdle, nextH: 100,
@@ -182,6 +192,8 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       if (ru.e.personality === 'timid' && phase >= 1 && near(i, 3) >= (crowd ? 2 : 3)) target *= 0.98;
       if (ru.hp <= 0) target *= 0.92 + 0.04 * Math.min(1.5, ru.rel.guts);
       if (t < ru.blockedUntil) target *= ru.mods.blockSoft ? 0.95 : 0.9;
+      const bend = curveAt(race.event, p);
+      if (bend) target *= 1 - BALANCE.curve * bend * ru.bends[ru.tops ? legOf(p) : 0];
       ru.boosts = ru.boosts.filter((b) => b.until > t);
       target += ru.boosts.reduce((x, b) => x + b.speed, 0);
       const acc = ru.acc * (phase === 0 ? 1.5 * ru.mods.startAccel : 1) * (late ? ru.mods.lateAccel : 1)

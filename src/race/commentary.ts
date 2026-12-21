@@ -14,7 +14,7 @@ export function commentary(rp: Replay, name: (i: number) => string, mine: boolea
     // 1초 넘게 선두를 지키면, 3초에 한 번까지
     if (cur !== said && t - since >= 1 && t - lastSaid >= 3) { out.push({ t, text: `${name(cur)} 선두로!` }); said = cur; lastSaid = t; }
     // 혼합 코스(계획 7): 선두가 다음 구간에 들어설 때
-    if (event === 'mixed' && leg < 2 && Math.max(...xs) >= (leg + 1) / 3 * rp.length) out.push({ t, text: ['수영 구간!', '비행 구간!'][leg++] });
+    if (event === 'mixed' && leg < 2 && Math.max(...xs) >= (leg + 1) / 3 * rp.length) out.push({ t, text: ['원형 구간!', '굽은 구간!'][leg++] });
     if (!straight && Math.max(...xs) >= 0.85 * rp.length) { out.push({ t, text: '마지막 직선!' }); straight = true; }
   }
   for (const k of rp.skills) out.push({ t: k.t, text: `${name(k.i)}, 「${skillName(k.skillId)}」!` });

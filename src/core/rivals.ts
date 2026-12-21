@@ -107,13 +107,12 @@ export function cupGuests(s: GameState, race: RaceDef): Entrant[] {
   for (const ch of `${s.season}:${race.id}`) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
   const g: GameState = { ...s, rng: makeRng(seed), nextId: 0 };
   const out: Entrant[] = [];
-  for (let l = 0; l < LEAGUE_COUNT; l++) {
-    if (l === s.league) continue;
-    for (let i = 0; i < 2; i++) {
-      const a = rivalAthlete(g, l, 0.4 + 0.6 * rand(g.rng));
-      a.id = `g${s.season}-${race.id}-${out.length}`;
-      out.push(entrantOf(g, a, race, `guest${l}`, rivalStrategy(a, race, STYLE_IDS[out.length % STYLE_IDS.length]))); // 손님은 성향을 돌아가며
-    }
+  // 가까운 다른 리그 2곳에서 1명씩 (경기 인원을 줄임)
+  const near = Array.from({ length: LEAGUE_COUNT }, (_, l) => l).filter((l) => l !== s.league).sort((a, b) => Math.abs(a - s.league) - Math.abs(b - s.league) || a - b).slice(0, 2);
+  for (const l of near) {
+    const a = rivalAthlete(g, l, 0.4 + 0.6 * rand(g.rng));
+    a.id = `g${s.season}-${race.id}-${out.length}`;
+    out.push(entrantOf(g, a, race, `guest${l}`, rivalStrategy(a, race, STYLE_IDS[(out.length + Math.abs(seed)) % STYLE_IDS.length]))); // 손님은 성향을 돌아가며 (경기마다 시작이 다름)
   }
   return out;
 }
@@ -123,8 +122,9 @@ export function rivalEntrants(s: GameState, race: RaceDef): Entrant[] {
     const ok = (a: Athlete) => a.career.hp >= 30 && a.career.injured === 0;
     const ent = (a: Athlete) => entrantOf(s, a, race, lab.id, rivalStrategy(a, race, lab.id));
     const best = lab.athletes.filter(ok).map(ent).sort((x, y) => score(y, race) - score(x, race));
-    if (race.rivalChallenge && ok(lab.ace)) return [ent(lab.ace), ...best.slice(0, 1)];
-    return best.slice(0, 2);
+    // 곳마다 1명 (12-21 사용자: 경기는 6명 정도로). 도전전에는 에이스
+    if (race.rivalChallenge && ok(lab.ace)) return [ent(lab.ace)];
+    return best.slice(0, 1);
   });
   return race.kind === 'cup' ? [...own, ...cupGuests(s, race)] : own;
 }

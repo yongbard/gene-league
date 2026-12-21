@@ -19,14 +19,13 @@ test('newGame 에 라이벌 5곳, 곳마다 4명 + 에이스, 고유 캐릭터 �
   expect(s.rivals.map((l) => l.ace.grade)).toEqual([2, 3, 3, 4, 5]);
 });
 
-test('rivalEntrants: 곳마다 최대 2명, 도전전에는 에이스', () => {
+test('rivalEntrants: 곳마다 1명 (12-21 사용자: 6명 정도로), 도전전에는 에이스', () => {
   const s = newGame(3);
   const races = leagueRaces(0);
   const es = rivalEntrants(s, races[0]);
-  for (const l of s.rivals) expect(es.filter((e) => e.owner === l.id).length).toBeLessThanOrEqual(2);
+  for (const l of s.rivals) expect(es.filter((e) => e.owner === l.id).length).toBe(1);
   const ch = races.find((r) => r.rivalChallenge)!;
-  const ids = rivalEntrants(s, ch).map((e) => e.id);
-  for (const l of s.rivals) expect(ids).toContain(l.ace.id);
+  expect(rivalEntrants(s, ch).map((e) => e.id).sort()).toEqual(s.rivals.map((l) => l.ace.id).sort());
 });
 
 test('rivalSeasonEnd: 커리어 끝난 선수가 새 선수로, 나머지는 시즌 +1', () => {
@@ -74,14 +73,14 @@ test('rivalTurn: 범위 위 아래면 턴마다 범위의 1% 오르고, 위를 �
   for (const x of s.rivals.flatMap((l) => l.athletes)) expect(total(x.career.stats)).toBeLessThanOrEqual(hi + 1e-6);
 });
 
-test('cupGuests: 다른 리그 4개에서 2명씩, 각 리그 범위 안', () => {
+test('cupGuests: 가까운 다른 리그 2곳에서 1명씩, 각 리그 범위 안', () => {
   const s = newGame(13);
   const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
   const g = cupGuests(s, cup);
-  expect(g.length).toBe(8);
-  for (let l = 1; l < 5; l++) {
+  expect(g.map((e) => e.owner)).toEqual(['guest1', 'guest2']);
+  for (let l = 1; l < 3; l++) {
     const mine = g.filter((e) => e.owner === `guest${l}`);
-    expect(mine.length).toBe(2);
+    expect(mine.length).toBe(1);
     for (const e of mine) {
       expect(total(e.stats)).toBeGreaterThanOrEqual(LEAGUE_BANDS[l][0] - 1);
       expect(total(e.stats)).toBeLessThanOrEqual(LEAGUE_BANDS[l][1] + 1);
@@ -89,10 +88,10 @@ test('cupGuests: 다른 리그 4개에서 2명씩, 각 리그 범위 안', () =>
   }
 });
 
-test('rivalEntrants: 컵 대회에는 손님 8명도 나옴', () => {
+test('rivalEntrants: 컵 대회에는 손님 2명도 나옴', () => {
   const s = newGame(14);
   const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
-  expect(rivalEntrants(s, cup).filter((e) => e.owner.startsWith('guest')).length).toBe(8);
+  expect(rivalEntrants(s, cup).filter((e) => e.owner.startsWith('guest')).length).toBe(2);
 });
 
 test('에이스 이름은 리그 안에서 겹치지 않음 (시드 20개)', () => {
@@ -121,7 +120,7 @@ test('컵 손님은 시즌·경기마다 정해짐, 부르기만 해서는 상�
   const a = cupGuests(s, cup), b = cupGuests(s, cup);
   expect(JSON.stringify(s)).toBe(before);
   expect(b).toEqual(a);
-  expect(a.length).toBe(8);
+  expect(a.length).toBe(2);
   expect(a[0].id).toBe(`g1-${cup.id}-0`);
   s.season = 2;
   expect(cupGuests(s, cup)[0].stats).not.toEqual(a[0].stats);
@@ -150,7 +149,8 @@ test('연구소 성향: 단거리에서도 작전이 한쪽으로 몰리지 않�
 });
 
 test('컵 손님도 성향이 섞임 (단거리 컵이 아니어도 한 작전에 몰리지 않음)', () => {
-  const s = newGame(9);
   const cup = leagueRaces(0).find((r) => r.kind === 'cup')!;
-  expect(new Set(cupGuests(s, cup).map((e) => e.strategy)).size).toBeGreaterThanOrEqual(3);
+  const s = newGame(9);
+  const sts = Array.from({ length: 20 }, (_, k) => cupGuests({ ...s, season: k + 1 }, cup).map((e) => e.strategy)).flat(); // 손님 2명이라 시즌 20개로 봄
+  expect(new Set(sts).size).toBeGreaterThanOrEqual(3);
 });

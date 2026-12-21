@@ -326,3 +326,11 @@ test('그립화는 코너 레이스에서, 쿠션화는 원형에서, 허들화�
   expect(gearGain(HURDLE, 'hurdler', 1900)).toBeGreaterThan(0.2);
   for (const race of [RACE, OVAL, TWISTY]) expect(gearGain(race, 'trainer', 2000)).toBeGreaterThan(0.1);
 });
+
+test('보정(신발, 계획 10 검토): 6명 중 신발 신은 1명은 제 트랙에서 22 ~ 40% 우승 (능력 x1.1 보다 세지 않게)', () => {
+  for (const [race, gear, seed] of [[RACE, 'spikes', 121], [OVAL, 'cushion', 122], [TWISTY, 'grip', 123], [HURDLE, 'hurdler', 124], [RACE, 'trainer', 125], [OVAL, 'trainer', 126]] as const) {
+    const w = wins(seed, 400, race, six({ gear }), (id) => id === 'star');
+    expect(w, `${gear} ${race.event}`).toBeGreaterThanOrEqual(0.22);
+    expect(w, `${gear} ${race.event}`).toBeLessThanOrEqual(0.4);
+  }
+}, 30000);

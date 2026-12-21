@@ -110,7 +110,7 @@ export function score(e: Entrant, race: RaceDef): number {
   const strat = Math.max(...STRATEGIES.map((k) => APT_MULT[e.aptitude[k]]));
   return base * eventFit(e.aptitude, race.event) * APT_MULT[e.aptitude[race.distance]] * strat
     * CONDITION_MULT[e.condition] * e.raceMult * e.extraMult
-    * (1 + e.skills.reduce((x, k) => x + (k.startsWith('u:') ? 0.03 : 0.01), 0));
+    * (1 + e.skills.reduce((x, k) => x + (k.startsWith('u:') ? 0.03 : 0.01), 0)) * (e.gear ? 1.01 : 1); // 신발은 기술 하나만큼 (미리보기·목표)
 }
 
 // 표준정규 (Box-Muller)

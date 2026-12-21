@@ -89,7 +89,7 @@ register('athlete', {
     ${inLab ? gearHtml(s, a) : ''}
     <div class="actions">
       ${inLab ? '<button data-act="toWaiting">대기 명단으로</button>' : '<button data-act="toLab">연구소로</button>'}
-      ${inLab ? `<button class="danger" data-act="retire">${confirmRetire === a.id ? '정말 은퇴할까요? 한 번 더' : '은퇴'}</button>` : ''}
+      ${inLab ? `<button class="danger" data-act="retire">${confirmRetire === a.id ? '정말 은퇴할까요? 신발도 사라져요. 한 번 더' : '은퇴'}</button>` : ''}
     </div>
     <p class="sub">${STATS.map((k) => `${STAT_NAMES[k]} ${Math.round(c.stats[k])}`).join(' · ')}</p>`;
   },

@@ -42,6 +42,9 @@ const WEIGHTS: Record<RaceDef['distance'], Record<Stat, number>> = {
   long: { speed: 0.2, power: 0.1, wits: 0.2, stamina: 0.35, guts: 0.15 },
 };
 export const APT_MULT: Record<AptLetter, number> = { S: 1.1, A: 1.05, B: 1.0, C: 0.9, D: 0.8, E: 0.7, F: 0.6, G: 0.5 };
+// 종목 적성 배수. 혼합(계획 7)은 달리기·수영·비행 평균
+export const eventFit = (apt: Record<string, AptLetter>, event: RaceDef['event']): number =>
+  event === 'mixed' ? (APT_MULT[apt.run] + APT_MULT[apt.swim] + APT_MULT[apt.fly]) / 3 : APT_MULT[apt[event]];
 export const STRATEGIES: readonly Strategy[] = ['front', 'stalker', 'mid', 'closer'];
 const PRIZE_FUNDS = [300, 150, 100, 60, 30];
 
@@ -103,7 +106,7 @@ export function score(e: Entrant, race: RaceDef): number {
   const w = WEIGHTS[race.distance];
   const base = (Object.keys(w) as Stat[]).reduce((sum, k) => sum + e.stats[k] * w[k], 0);
   const strat = Math.max(...STRATEGIES.map((k) => APT_MULT[e.aptitude[k]]));
-  return base * APT_MULT[e.aptitude[race.event]] * APT_MULT[e.aptitude[race.distance]] * strat
+  return base * eventFit(e.aptitude, race.event) * APT_MULT[e.aptitude[race.distance]] * strat
     * CONDITION_MULT[e.condition] * e.raceMult * e.extraMult
     * (1 + e.skills.reduce((x, k) => x + (k.startsWith('u:') ? 0.03 : 0.01), 0));
 }

@@ -14,7 +14,7 @@ import { breakLevelOf, failChance, SUB_STAT, TRAIN_MAIN, TRAIN_SUB, trainMult } 
 export const STAT_NAMES: Record<Stat, string> = { speed: '속도', stamina: '지구력', power: '힘', guts: '근성', wits: '판단' };
 export const SPECIES_NAMES = { heavy: '고중력', wing: '저중력', ocean: '해양', mix: '혼혈', plain: '기본' } as const;
 export const APT_NAMES: Record<string, string> = {
-  run: '달리기', swim: '수영', fly: '비행', hurdle: '장애물', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
+  run: '달리기', swim: '수영', fly: '비행', hurdle: '장애물', mixed: '혼합', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
   front: '선두형', stalker: '선행형', mid: '중단형', closer: '추입형',
 };
 const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e', '#e5484d', '#f4f4f5', '#b8962e',

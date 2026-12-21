@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { leagueRaces, LEAGUE_NAMES, type RaceDef } from '../data/races';
-import { entrantOf, fitMark, fitScore, lookOf, prize, sampleChance, score, strategyOf, type Entrant } from './race';
+import { entrantOf, eventFit, fitMark, fitScore, lookOf, prize, sampleChance, score, strategyOf, type Entrant } from './race';
 import { SKILL_RACE, TRAIT_RACE } from '../data/raceEffects';
 import { SKILLS } from '../data/skills';
 import { TRAIT_NAMES } from '../data/loci';
@@ -120,7 +120,18 @@ test('리그 5개, 리그마다 12경기(정규 10 + 컵 2), 턴, 라이벌 도�
     expect(rs.filter((r) => r.kind === 'cup').map((r) => r.turn)).toEqual([12, 24]);
     expect(rs.filter((r) => r.rivalChallenge).map((r) => r.turn)).toEqual([9, 19]);
     expect(rs.every((r) => r.league === l)).toBe(true);
-    expect(new Set(rs.map((r) => r.event)).size).toBe(4); // 계획 6: 장애물 더함
+    expect(new Set(rs.map((r) => r.event)).size).toBe(5); // 계획 7: 혼합(제네시스 컵). 계획 6: 장애물 더함
     for (const r of rs) { expect(ids.has(r.id)).toBe(false); ids.add(r.id); }
   }
+});
+
+test('eventFit: 혼합은 달리기·수영·비행 배수의 평균, 아니면 그 종목 배수', () => {
+  const apt = { run: 'S', swim: 'B', fly: 'D', hurdle: 'A' } as Record<string, AptLetter>;
+  expect(eventFit(apt, 'mixed')).toBeCloseTo((1.1 + 1.0 + 0.8) / 3);
+  expect(eventFit(apt, 'hurdle')).toBe(1.05);
+});
+
+test('일정: 제네시스 컵은 혼합 장거리', () => {
+  const c = leagueRaces(2).find((r) => r.id === 'C2-24')!;
+  expect([c.name, c.event, c.distance]).toEqual(['제네시스 컵', 'mixed', 'long']);
 });

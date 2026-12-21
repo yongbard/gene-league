@@ -6,7 +6,7 @@ import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
-import { APT_MULT, entrantOf, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
+import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
 import { simulateRace, type Replay } from './sim';
 import { rand, randInt } from './rng';
 import { newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
@@ -46,7 +46,7 @@ export const LEAGUE_POINTS = [10, 7, 5, 4, 3, 2, 1];
 // 목표: 남은 경기(3턴 뒤부터) 중 종목·거리 적성이 가장 맞는 경기, 순위는 지금 세기로 본 예상 순위에서 6턴마다 한 칸 올림
 function targetFor(s: GameState, a: Athlete): Target | null {
   const apt = express(a.genome).aptitude;
-  const fit = (r: RaceDef) => APT_MULT[apt[r.event]] * APT_MULT[apt[r.distance]];
+  const fit = (r: RaceDef) => eventFit(apt, r.event) * APT_MULT[apt[r.distance]];
   const race = leagueRaces(s.league).filter((r) => r.turn >= s.turn + 3)
     .sort((x, y) => fit(y) - fit(x) || y.turn - x.turn)[0];
   if (!race) return null;

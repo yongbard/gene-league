@@ -171,7 +171,7 @@ export function buildHurdles(scene: Scene, hurdles: number[], lanes: number, lan
 
 const WATER_Y = 0.6;
 // 선수 판 가운데 높이: 수영은 물판이 허리까지 가리게 낮춤, 비행은 띄움
-const BASE_Y: Record<Event, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle: 1.15 };
+const BASE_Y: Record<Event, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle: 1.15, mixed: 1.15 };
 
 export interface RunnerMesh { setPos(x: number, z: number, t: number, frame: number): void; setBillboard(mode: number): void }
 

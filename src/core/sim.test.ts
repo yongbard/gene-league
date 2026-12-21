@@ -228,3 +228,28 @@ test('보정(장애물): 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () =
 test('장애물 적성 A 는 B 들 사이에서 평균(1/6)보다 자주 이김', () => {
   expect(wins(105, 400, HURDLE, six({ aptitude: { ...allB, hurdle: 'A' } }), (id) => id === 'star')).toBeGreaterThan(0.25);
 });
+
+// ---------- 혼합 코스 (계획 7): 달리기 → 수영 → 비행 ----------
+const MIXED: RaceDef = { ...RACE, event: 'mixed' };
+
+test('보정(혼합): 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () => {
+  const w = wins(106, 400, MIXED, six({ stats: STAT(330) }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.3);
+  expect(w).toBeLessThanOrEqual(0.45);
+});
+
+test('혼합: 세 종목 A 가 달리기만 S(수영·비행 C)를 60% 이상 이김', () => {
+  const w = wins(107, 400, MIXED, () => [ent('all', { aptitude: { ...allB, run: 'A', swim: 'A', fly: 'A' } }), ent('one', { aptitude: { ...allB, run: 'S', swim: 'C', fly: 'C' } })], (id) => id === 'all');
+  expect(w).toBeGreaterThanOrEqual(0.6);
+});
+
+test('혼합: 수영 S 선수는 수영 구간(1/3 ~ 2/3)에서 앞서 나감', () => {
+  const r = makeRng(13);
+  let gain = 0;
+  for (let k = 0; k < 100; k++) {
+    const rp = simulateRace(r, MIXED, [ent('s', { aptitude: { ...allB, swim: 'S' } }), ent('b')]).replay;
+    const at = (frac: number) => { const f = rp.x.findIndex((xs) => Math.max(...xs) >= frac * rp.length); return rp.x[f][0] - rp.x[f][1]; };
+    gain += at(0.66) - at(0.34);
+  }
+  expect(gain / 100).toBeGreaterThan(2);
+});

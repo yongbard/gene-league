@@ -45,7 +45,7 @@ function raceView(s: GameState, a: Athlete): string {
   const me = score(entrantOf(s, a, race), race);
   const row = (name: string, grade: number, st: Strategy, personality: string, apt: Record<string, string>, traits: string[], skills: number, word: string) =>
     `<p class="sub"><span class="grade" style="--grade:${gradeColor(grade as never)}">${gradeName(grade as never)}</span> <b>${esc(name)}</b>
-      · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
+      · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${race.event === 'mixed' ? apt.run + apt.swim + apt.fly : apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
       ${traits.filter((k) => TRAIT_RACE[k]).map((k) => `· ${TRAIT_NAMES[k]}`).join(' ')} · 기술 ${skills}${word ? ` · <b>${word}</b>` : ''}</p>`;
   const open = openPreview.has(a.id);
   const note = fieldNote(counts);

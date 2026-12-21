@@ -339,3 +339,14 @@ test('일정: 정규전에 허들 2경기 ("허들 레이스")', () => {
   expect(hs).toHaveLength(2);
   expect(hs.every((r) => r.rivalChallenge || r.name.includes('허들 레이스'))).toBe(true); // 도전전은 도전전 이름
 });
+
+test('탐험 행동(계획 11): 턴 결과에 탐험 보상이 담기고, 훈련·경기는 안 함', () => {
+  const s = setup(2);
+  const [a, b] = s.athletes;
+  const r = endTurn(s, { [a.id]: { kind: 'explore' }, [b.id]: { kind: 'rest' } });
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(r.value.explores.map((x) => x.athleteId)).toEqual([a.id]);
+  expect(r.value.trained).toHaveLength(0);
+  expect(r.value.races).toHaveLength(0);
+});

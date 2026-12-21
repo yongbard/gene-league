@@ -4,6 +4,7 @@ import { LEAGUE_COUNT, LEAGUE_NAMES, leagueRaces, type RaceDef } from '../data/r
 import { retire } from './birth';
 import { statCap } from './career';
 import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
+import { explore, type ExploreResult } from './explore';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
 import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
@@ -15,7 +16,7 @@ import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './
 
 export const SEASON_TURNS = 24;
 export const TURN_FUNDS = 100; // 12-17 사용자 조정: 40 → 100 (한 시즌 합성 12번쯤)
-export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'race'; raceId: string; strategy?: Strategy };
+export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'explore' } | { kind: 'race'; raceId: string; strategy?: Strategy };
 
 // 경기 화면용 (저장 안 함, 계획 3)
 export interface RaceShow {
@@ -33,6 +34,7 @@ export interface TurnReport {
   races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
+  explores: ExploreResult[]; // 탐험 (계획 11)
   seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
 }
 
@@ -89,6 +91,7 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
     if (a.career.injured > 0) continue;
     const act = actions[a.id];
     if (!act) return '행동을 고르지 않은 선수가 있음';
+    if (!['train', 'rest', 'explore', 'race'].includes(act.kind)) return '없는 행동';
     if (act.kind === 'train' && !STATS.includes(act.stat)) return '없는 훈련';
     if (act.kind === 'race' && !availableRaces(s, a).some((r) => r.id === act.raceId)) return '나갈 수 없는 경기';
     if (act.kind === 'race' && act.strategy !== undefined && !STRATEGIES.includes(act.strategy)) return '없는 작전';
@@ -176,7 +179,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   const bad = validate(s, actions);
   if (bad) return { ok: false, reason: bad };
 
-  const report: TurnReport = { trained: [], races: [], hints: [], events: [] };
+  const report: TurnReport = { trained: [], races: [], hints: [], events: [], explores: [] };
   for (const a of s.athletes) if (!a.career.target) a.career.target = targetFor(s, a);
   const wasInjured = new Set(s.athletes.filter((a) => a.career.injured > 0).map((a) => a.id));
   const racers = new Map<string, Athlete[]>();
@@ -184,6 +187,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   for (const a of s.athletes) {
     const act: Action = wasInjured.has(a.id) ? { kind: 'rest' } : actions[a.id];
     if (act.kind === 'rest') rest(s, a, recoveryBonus(s, a));
+    else if (act.kind === 'explore') report.explores.push(explore(s, a));
     else if (act.kind === 'train') {
       const outcome = train(s, a, act.stat, trainingBonus(s, a, act.stat));
       report.trained.push({ athleteId: a.id, outcome });

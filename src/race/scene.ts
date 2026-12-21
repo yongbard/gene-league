@@ -54,7 +54,8 @@ export function makeScene(engine: Engine, event: Event): { scene: Scene; cam: Un
 }
 
 // 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문. 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
-export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: number): (t: number) => void {
+// hurdles: 장애물 자리(3D 단위). 장애물 막대 이름은 'h{장애물}_{레인}' (걸리면 viewer 가 넘어뜨림)
+export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: number, hurdles: number[] = []): (t: number) => void {
   const trackW = lanes * laneW + 1, cz = (lanes - 1) * laneW / 2, F = TRACK_UNITS;
   const finishStrip = (y: number) => {
     const fin = MeshBuilder.CreateGround('fin', { width: 0.6, height: trackW }, scene);
@@ -139,6 +140,21 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
     for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
   }, 40, 1);
   finishStrip(0.01);
+  if (event === 'hurdle') {
+    const bar = colorMat(scene, 'hbar', new Color3(0.97, 0.97, 0.97)), leg = colorMat(scene, 'hleg', new Color3(0.2, 0.22, 0.26));
+    hurdles.forEach((hx, k) => {
+      for (let l = 0; l < lanes; l++) {
+        // 막대 아래 끝을 축으로 넘어지게: 부모(빈 상자) 위치 = 장애물 발
+        const h = MeshBuilder.CreateBox(`h${k}_${l}`, { width: 0.06, height: 0.06, depth: laneW * 0.8 }, scene);
+        h.material = bar;
+        h.position.set(hx, 0.55, l * laneW);
+        for (const s of [-1, 1]) {
+          const lg = MeshBuilder.CreateBox(`hl${k}_${l}_${s}`, { width: 0.05, height: 0.55, depth: 0.05 }, scene);
+          lg.material = leg; lg.parent = h; lg.position.set(0, -0.275, s * laneW * 0.38);
+        }
+      }
+    });
+  }
   return () => {};
 }
 
@@ -148,7 +164,7 @@ const BASE_Y: Record<Event, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle:
 
 export interface RunnerMesh { setPos(x: number, z: number, t: number, frame: number): void; setBillboard(mode: number): void }
 
-export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number, event: Event, opts: { mine: boolean; wing: boolean; seed: number }): RunnerMesh {
+export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number, event: Event, opts: { mine: boolean; wing: boolean; seed: number; hurdles?: number[] }): RunnerMesh {
   const dt = new DynamicTexture('dt' + opts.seed, { width: 512, height: 64 }, scene, false, Texture.NEAREST_SAMPLINGMODE);
   (dt.getContext() as unknown as CanvasRenderingContext2D).drawImage(sheet, 0, 0);
   dt.update(); dt.uScale = 1 / 8; dt.hasAlpha = true;
@@ -174,7 +190,10 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number
   return {
     setPos(x, z, t, frame) {
       const bob = amp * Math.sin(t * 3 + opts.seed);
-      plane.position.set(x, BASE_Y[event] + bob, z);
+      // 장애물 앞뒤 1.2 단위 안에서 포물선으로 뜀
+      const d = opts.hurdles?.length ? Math.min(...opts.hurdles.map((h) => Math.abs(x - h))) : Infinity;
+      const hop = d < 1.2 ? 0.8 * (1 - (d / 1.2) ** 2) : 0;
+      plane.position.set(x, BASE_Y[event] + bob + hop, z);
       blob.position.set(x, event === 'swim' ? WATER_Y + 0.01 : event === 'fly' ? -0.5 : 0.02, z);
       dt.uOffset = frame / 8;
     },

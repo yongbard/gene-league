@@ -15,6 +15,8 @@ export function commentary(rp: Replay, name: (i: number) => string, mine: boolea
     if (!straight && Math.max(...xs) >= 0.85 * rp.length) { out.push({ t, text: '마지막 직선!' }); straight = true; }
   }
   for (const k of rp.skills) out.push({ t: k.t, text: `${name(k.i)}, 「${skillName(k.skillId)}」!` });
+  // 장애물 걸림: 내 선수만, 경기마다 2번까지 (자막이 넘치지 않게)
+  for (const h of (rp.hits ?? []).filter((h) => mine[h.i]).slice(0, 2)) out.push({ t: h.t, text: `${name(h.i)} 장애물에 걸림!` });
   if (rp.photo) out.push({ t: wt, text: '사진 판정!' });
   out.push({ t: wt, text: `${mine[w] ? '우리 연구소 ' : ''}${name(w)} 우승!` });
   return out.sort((a, b) => a.t - b.t);

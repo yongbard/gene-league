@@ -31,3 +31,9 @@ test('선두가 1초 안에 다시 바뀌면 말하지 않음, 3초에 한 번�
   const lead = commentary(flip, name, [false, false], skill).filter((x) => x.text.endsWith('선두로!'));
   expect(lead.map((x) => x.text)).toEqual(['가 선두로!']);
 });
+
+test('장애물: 내 선수가 걸리면 실황, 경기마다 2번까지, 남의 선수는 안 함', () => {
+  const hits = [{ t: 1, i: 1 }, { t: 2, i: 0 }, { t: 3, i: 1 }, { t: 4, i: 1 }];
+  const c = commentary({ ...rp, hits }, name, [false, true], skill).filter((x) => x.text.includes('장애물'));
+  expect(c).toEqual([{ t: 1, text: '나 장애물에 걸림!' }, { t: 3, text: '나 장애물에 걸림!' }]);
+});

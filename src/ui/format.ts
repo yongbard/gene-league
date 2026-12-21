@@ -12,9 +12,10 @@ import { trainingBonus } from '../core/coaching';
 import { breakLevelOf, failChance, SUB_STAT, TRAIN_MAIN, TRAIN_SUB, trainMult } from '../core/training';
 
 export const STAT_NAMES: Record<Stat, string> = { speed: '속도', stamina: '지구력', power: '힘', guts: '근성', wits: '판단' };
-export const SPECIES_NAMES = { heavy: '고중력', wing: '저중력', ocean: '해양', mix: '혼혈', plain: '기본' } as const;
+// 체형 (12-21 사용자: 종족 이름 대신 강한 트랙에 맞춘 이름). 파워 = 허들, 기교 = 코너, 지구력 = 원형, 스피드 = 스프린트
+export const SPECIES_NAMES = { heavy: '파워형', wing: '기교형', ocean: '지구력형', mix: '만능형', plain: '스피드형' } as const;
 export const APT_NAMES: Record<string, string> = {
-  run: '직선', swim: '원형', fly: '굽은', hurdle: '장애물', mixed: '혼합', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
+  run: '스프린트', swim: '원형', fly: '코너', hurdle: '허들', mixed: '복합', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
   front: '선두형', stalker: '선행형', mid: '중단형', closer: '추입형',
 };
 const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e', '#e5484d', '#f4f4f5', '#b8962e',

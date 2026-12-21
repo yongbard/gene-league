@@ -22,7 +22,7 @@ test('geneRows: 28줄, 보인자 특성 자리는 드러난 것이 "없음", 지
 test('aptRow: 종목·거리·작전 세 줄, 한국어 이름', () => {
   const rows = aptRow(express(baseGenome()));
   expect(rows.map((r) => r.group)).toEqual(['종목', '거리', '작전']);
-  expect(rows[0].items.map(([n]) => n)).toEqual(['직선', '원형', '굽은', '장애물']);
+  expect(rows[0].items.map(([n]) => n)).toEqual(['스프린트', '원형', '코너', '허들']);
   expect(rows[2].items.map(([n]) => n)).toEqual(['선두형', '선행형', '중단형', '추입형']);
 });
 

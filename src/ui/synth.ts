@@ -31,7 +31,7 @@ function predictionView(s: GameState): string {
   const traits = Object.entries(p.traits).sort((a, b) => b[1].shown - a[1].shown || b[1].carried - a[1].carried)
     .map(([k, v]) => `<tr><td>${TRAIT_NAMES[k]}</td><td>${pct(v.shown)}</td><td>${pct(v.carried)}</td></tr>`).join('');
   return `<div class="panel"><b>예상</b>
-    <p class="sub">종족: ${species}</p><p class="sub">성격: ${pers}</p>
+    <p class="sub">체형: ${species}</p><p class="sub">성격: ${pers}</p>
     ${traits ? `<table><tr><th>특성</th><th>드러남</th><th>지니기만</th></tr>${traits}</table>` : ''}
     <p class="sub">돌연변이는 따로(유전자 하나마다 0.5%). ${pityText(s).birth}</p></div>`;
 }

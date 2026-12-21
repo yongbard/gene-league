@@ -18,12 +18,12 @@ export function commentary(rp: Replay, name: (i: number) => string, mine: boolea
     // 1초 넘게 선두를 지키면, 3초에 한 번까지
     if (cur !== said && t - since >= 1 && t - lastSaid >= 3) { out.push({ t, text: `${name(cur)} 선두로!` }); said = cur; lastSaid = t; }
     // 혼합 코스(계획 7): 선두가 다음 구간에 들어설 때
-    if (event === 'mixed' && leg < 2 && Math.max(...xs) >= (leg + 1) / 3 * rp.length) out.push({ t, text: ['원형 구간!', '굽은 구간!'][leg++] });
+    if (event === 'mixed' && leg < 2 && Math.max(...xs) >= (leg + 1) / 3 * rp.length) out.push({ t, text: ['원형 구간!', '코너 구간!'][leg++] });
     if (!straight && Math.max(...xs) >= straightAt * rp.length) { out.push({ t, text: '마지막 직선!' }); straight = true; }
   }
   for (const k of rp.skills) out.push({ t: k.t, text: `${name(k.i)}, 「${skillName(k.skillId)}」!` });
   // 장애물 걸림: 내 선수만, 경기마다 2번까지 (자막이 넘치지 않게)
-  for (const h of (rp.hits ?? []).filter((h) => mine[h.i]).slice(0, 2)) out.push({ t: h.t, text: `${name(h.i)} 장애물에 걸림!` });
+  for (const h of (rp.hits ?? []).filter((h) => mine[h.i]).slice(0, 2)) out.push({ t: h.t, text: `${name(h.i)} 허들에 걸림!` });
   if (rp.photo) out.push({ t: wt, text: '사진 판정!' });
   out.push({ t: wt, text: `${mine[w] ? '우리 연구소 ' : ''}${name(w)} 우승!` });
   return out.sort((a, b) => a.t - b.t);

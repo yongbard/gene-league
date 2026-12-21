@@ -136,9 +136,10 @@ test('일정: 제네시스 컵은 혼합 장거리', () => {
   expect([c.name, c.event, c.distance]).toEqual(['제네시스 컵', 'mixed', 'long']);
 });
 
-test('경기장 이름(계획 8): 수영 자리 경기는 "원형전", 비행 자리는 "굽은전", 달리기 자리는 "직선전"', () => {
+test('경기 이름(12-21 사용자): "{경기장} 스프린트 / 원형 레이스 / 코너 레이스", 지명 대신 경기장 이름', () => {
   const names = leagueRaces(0).map((r) => r.name);
-  expect(names).toContain('항구 원형전');
-  expect(names).toContain('구름 굽은전');
-  expect(names).toContain('새벽 직선전');
+  expect(names).toContain('리버사이드 원형 레이스');
+  expect(names).toContain('노스필드 코너 레이스');
+  expect(names).toContain('센트럴 스프린트');
+  expect(names).toContain('선라이즈 라이벌 도전전');
 });

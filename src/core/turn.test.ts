@@ -334,8 +334,8 @@ test('경기 화면 정보에 고유 캐릭터 id 와 자기 옷 (컷인 카드 
   expect(runner.look.outfit?.shirt).toBe('white');
 });
 
-test('일정: 정규전에 장애물 2경기 ("장애물전")', () => {
+test('일정: 정규전에 허들 2경기 ("허들 레이스")', () => {
   const hs = leagueRaces(0).filter((r) => r.event === 'hurdle');
   expect(hs).toHaveLength(2);
-  expect(hs.every((r) => r.rivalChallenge || r.name.includes('장애물'))).toBe(true); // 도전전은 도전전 이름
+  expect(hs.every((r) => r.rivalChallenge || r.name.includes('허들 레이스'))).toBe(true); // 도전전은 도전전 이름
 });

@@ -34,16 +34,16 @@ test('선두가 1초 안에 다시 바뀌면 말하지 않음, 3초에 한 번�
 
 test('장애물: 내 선수가 걸리면 실황, 경기마다 2번까지, 남의 선수는 안 함', () => {
   const hits = [{ t: 1, i: 1 }, { t: 2, i: 0 }, { t: 3, i: 1 }, { t: 4, i: 1 }];
-  const c = commentary({ ...rp, hits }, name, [false, true], skill).filter((x) => x.text.includes('장애물'));
-  expect(c).toEqual([{ t: 1, text: '나 장애물에 걸림!' }, { t: 3, text: '나 장애물에 걸림!' }]);
+  const c = commentary({ ...rp, hits }, name, [false, true], skill).filter((x) => x.text.includes('허들'));
+  expect(c).toEqual([{ t: 1, text: '나 허들에 걸림!' }, { t: 3, text: '나 허들에 걸림!' }]);
 });
 
 test('혼합 코스: 선두가 1/3·2/3 에 들어서면 구간 줄, 혼합이 아니면 없음', () => {
   const c = commentary(rp, name, [false, false], skill, 'mixed');
   const at = (s: string) => c.find((x) => x.text === s)?.t;
   expect(at('원형 구간!')).toBe(3); // 선두가 33.3m 를 넘는 첫 프레임 (b 38m)
-  expect(at('굽은 구간!')).toBe(5.5); // 66.7m (b 73m)
-  expect(at('원형 구간!')!).toBeLessThan(at('굽은 구간!')!);
+  expect(at('코너 구간!')).toBe(5.5); // 66.7m (b 73m)
+  expect(at('원형 구간!')!).toBeLessThan(at('코너 구간!')!);
   expect(commentary(rp, name, [false, false], skill).some((x) => x.text.includes('구간'))).toBe(false);
 });
 

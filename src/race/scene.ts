@@ -8,6 +8,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Meshes/instancedMesh'; // createInstance
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
@@ -54,7 +55,7 @@ export function makeScene(engine: Engine, event: Event): { scene: Scene; cam: Un
 }
 
 // 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문. 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
-// hurdles: 장애물 자리(3D 단위). 장애물 막대 이름은 'h{장애물}_{레인}' (걸리면 viewer 가 넘어뜨림)
+// hurdles: 장애물 자리(3D 단위)
 export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: number, hurdles: number[] = []): (t: number) => void {
   const trackW = lanes * laneW + 1, cz = (lanes - 1) * laneW / 2, F = TRACK_UNITS;
   const finishStrip = (y: number) => {
@@ -140,22 +141,32 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
     for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
   }, 40, 1);
   finishStrip(0.01);
-  if (event === 'hurdle') {
-    const bar = colorMat(scene, 'hbar', new Color3(0.97, 0.97, 0.97)), leg = colorMat(scene, 'hleg', new Color3(0.2, 0.22, 0.26));
-    hurdles.forEach((hx, k) => {
-      for (let l = 0; l < lanes; l++) {
-        // 막대 아래 끝을 축으로 넘어지게: 부모(빈 상자) 위치 = 장애물 발
-        const h = MeshBuilder.CreateBox(`h${k}_${l}`, { width: 0.06, height: 0.06, depth: laneW * 0.8 }, scene);
-        h.material = bar;
-        h.position.set(hx, 0.55, l * laneW);
-        for (const s of [-1, 1]) {
-          const lg = MeshBuilder.CreateBox(`hl${k}_${l}_${s}`, { width: 0.05, height: 0.55, depth: 0.05 }, scene);
-          lg.material = leg; lg.parent = h; lg.position.set(0, -0.275, s * laneW * 0.38);
-        }
-      }
-    });
-  }
+  if (event === 'hurdle') buildHurdles(scene, hurdles, lanes, laneW);
   return () => {};
+}
+
+// 장애물: 막대·다리를 합친 원본 하나를 레인·장애물마다 복제(그리기 한 번, 폰에서 버벅이지 않게). 원점이 발이라 넘어뜨려도 땅에 붙음.
+// 이름 'h{장애물}_{레인}' (걸리면 viewer 가 넘어뜨림). 원본은 화면 밖
+export function buildHurdles(scene: Scene, hurdles: number[], lanes: number, laneW: number): void {
+  const bar = MeshBuilder.CreateBox('hb', { width: 0.06, height: 0.06, depth: laneW * 0.8 }, scene);
+  bar.position.y = 0.55;
+  bar.material = colorMat(scene, 'hbar', new Color3(0.97, 0.97, 0.97));
+  const legs = [-1, 1].map((s) => {
+    const lg = MeshBuilder.CreateBox('hl' + s, { width: 0.05, height: 0.55, depth: 0.05 }, scene);
+    lg.position.set(0, 0.275, s * laneW * 0.38);
+    lg.material = colorMat(scene, 'hleg' + s, new Color3(0.2, 0.22, 0.26));
+    return lg;
+  });
+  const src = Mesh.MergeMeshes([bar, ...legs], true, true, undefined, false, true)!;
+  src.name = 'hurdle';
+  src.position.y = -100;
+  hurdles.forEach((hx, k) => {
+    for (let l = 0; l < lanes; l++) {
+      const h = src.createInstance(`h${k}_${l}`);
+      h.position.set(hx, 0, l * laneW);
+      h.freezeWorldMatrix();
+    }
+  });
 }
 
 const WATER_Y = 0.6;

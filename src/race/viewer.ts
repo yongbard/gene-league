@@ -153,7 +153,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
         const h = rp.hits![nextHit++], hx = positionsAt(rp, h.t)[h.i] * W;
         const k = hurdles.reduce((b, x, j) => (Math.abs(x - hx) < Math.abs(hurdles[b] - hx) ? j : b), 0);
         const bar = scene.getMeshByName(`h${k}_${h.i}`);
-        if (bar) { bar.rotation.z = -1.3; bar.position.y = 0.35; }
+        if (bar) { bar.unfreezeWorldMatrix(); bar.rotation.z = -1.3; } // 발을 축으로 앞으로 넘어짐
       }
       xs.forEach((x, i) => meshes[i].setPos(x, i * laneW, realT, Math.floor(x * 2.2) % 8));
       xs.forEach((x, i) => { dots[i].style.left = `${Math.min(100, (x / TRACK_UNITS) * 100)}%`; });

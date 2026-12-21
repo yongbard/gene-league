@@ -3,10 +3,11 @@ import { CHARACTERS, type CharacterDef } from '../data/characters';
 import { addDuplicate } from './breakthrough';
 import { express, inherit, type Genome, type Species } from './genome';
 import { LOCI } from '../data/loci';
+import { lookOf } from './race';
 import { rollBirthGrade, UNIQUE_MIN, type Grade } from './grades';
 import { pick, type Rng } from './rng';
 import { inheritHints } from './skills';
-import { freeSeats, makeAthlete, newId, placeAthlete, STATS, type Athlete, type GameState, type GeneRecord, type Result } from './state';
+import { freeSeats, makeAthlete, newId, placeAthlete, STATS, type Athlete, type GameState, type GeneRecord, type Kin, type Result } from './state';
 
 export const BIRTH_COST = 600; // 12-17 사용자 조정: 200 → 600 (상금이 들어오면 한 시즌 합성이 너무 많았음)
 export const RETIRED_USES = 3;
@@ -28,6 +29,20 @@ export function applyCharacter(g: Genome, c: CharacterDef): Genome {
   out[c.signatureTraitLocus] = [{ id: c.signatureTrait, dom: true }, { id: c.signatureTrait, dom: true }];
   return out;
 }
+
+// 가계도 (계획 5): 노드는 자기와 부모까지만 → 아이에게는 부모·조부모
+const strip = ({ parents: _, ...k }: Kin): Kin => k;
+export function kinOf(a: Athlete): Kin {
+  return {
+    id: a.id, grade: a.grade, ...(a.characterId && { characterId: a.characterId }), look: lookOf(a, 'me'),
+    ...(a.kin && { parents: [strip(a.kin[0]), strip(a.kin[1])] as [Kin, Kin] }),
+  };
+}
+// 표본·옛 저장의 유전자는 노드가 없어 유전체로 만듦
+const geneKin = (g: GeneRecord): Kin => g.kin ?? {
+  id: g.id, grade: g.grade, ...(g.characterId && { characterId: g.characterId }), ...(g.source === 'sample' && { sample: true as const }),
+  look: lookOf({ id: g.id, genome: g.genome, characterId: g.characterId } as Athlete, 'me'),
+};
 
 export function pickCharacter(r: Rng, grade: Grade, species: Species): CharacterDef {
   return pick(r, CHARACTERS.filter((c) => c.grade === grade).map((c) => [c, c.species === species ? 3 : 1] as const));
@@ -65,13 +80,14 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
     genome = applyCharacter(genome, c);
   }
   out.athlete = makeAthlete(s, { grade, genome, characterId: out.character, origin: 'birth', parents: [mom.id, dad.id] });
+  out.athlete.kin = [geneKin(mom), geneKin(dad)];
   inheritHints(s.rng, out.athlete, [mom, dad]);
   placeAthlete(s, out.athlete);
   return { ok: true, value: out };
 }
 
 function storeGene(s: GameState, a: Athlete): GeneRecord {
-  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId, skills: a.career.skills };
+  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId, skills: a.career.skills, kin: kinOf(a) };
   s.genes.push(g);
   return g;
 }

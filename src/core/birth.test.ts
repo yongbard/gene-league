@@ -147,3 +147,39 @@ test('applyCharacter: 종족 자리도 캐릭터에 맞춤', () => {
     expect(express(applyCharacter(randomGenome(r), of('niel'))).race).toEqual({ muscle: false, wing: true, fin: true });
   }
 });
+
+// 가계도: 은퇴 선수 둘 → 아이, 그 아이가 은퇴해 또 합성하면 손자에게 조부모까지
+function retiredGene(s: GameState, grade: Grade = 0): { gene: GeneRecord; athleteId: string } {
+  const a = makeAthlete(s, { grade, genome: randomGenome(makeRng(s.nextId)), origin: 'gacha' });
+  s.athletes.push(a);
+  const r = retire(s, a.id);
+  return { gene: r.ok ? r.value : null!, athleteId: a.id };
+}
+
+test('가계도: 아이는 부모, 손자는 조부모까지(증조부모는 남기지 않음)', () => {
+  const s = newGame(7);
+  s.funds = 1e6;
+  const [m, d, x] = [retiredGene(s), retiredGene(s), retiredGene(s)];
+  const child = breed(s, m.gene.id, d.gene.id);
+  const kid = child.ok ? child.value.athlete! : null!;
+  expect(kid.kin!.map((k) => k.id)).toEqual([m.athleteId, d.athleteId]);
+  s.athletes = s.athletes.filter((a) => a !== kid); s.waiting = s.waiting.filter((a) => a !== kid);
+  s.athletes.push(kid);
+  const kidGene = retire(s, kid.id);
+  const g2 = breed(s, kidGene.ok ? kidGene.value.id : '', x.gene.id);
+  const grandkid = g2.ok ? g2.value.athlete! : null!;
+  expect(grandkid.kin![0].id).toBe(kid.id);
+  expect(grandkid.kin![0].parents!.map((k) => k.id)).toEqual([m.athleteId, d.athleteId]);
+  expect(grandkid.kin![0].parents![0].parents).toBeUndefined();
+  expect(grandkid.kin![1].parents).toBeUndefined(); // 뽑기 선수는 부모 없음
+});
+
+test('가계도: 표본으로 합성하면 그 칸은 표본', () => {
+  const s = newGame(8);
+  s.funds = 1e6;
+  const m = retiredGene(s);
+  s.genes.push({ id: 'g900', grade: 1, genome: randomGenome(makeRng(9)), usesLeft: 1, source: 'sample', skills: [] });
+  const r = breed(s, m.gene.id, 'g900');
+  const kid = r.ok ? r.value.athlete! : null!;
+  expect(kid.kin![1]).toMatchObject({ sample: true, grade: 1 });
+});

@@ -30,9 +30,21 @@ const CHAR_IDS = new Set(CHARACTERS.map((c) => c.id));
 const validEntries = (xs: unknown, needGenome: boolean, needCareer = false) => Array.isArray(xs)
   && xs.every((e) => isObj(e) && isStr(e.id) && isInt(e.grade, 0, 9) && (!needGenome || validGenome(e.genome))
     && (e.characterId === undefined || CHAR_IDS.has(e.characterId as string))
-    && (!needCareer || (validCareer(e.career) && isInt(e.lowBreak ?? 0, 0, 4))));
+    && (!needCareer || (validCareer(e.career) && isInt(e.lowBreak ?? 0, 0, 4) && (e.kin === undefined || validPair(e.kin, 0)))));
+// 가계도: 화면 글·그림 파일 이름으로 쓰이므로 글자 모양까지, 깊이는 2대까지
+const word = (x: unknown) => typeof x === 'string' && /^[a-z0-9_]{0,24}$/.test(x);
+const validLook = (l: unknown) => isObj(l) && ['heavy', 'wing', 'ocean', 'mix', 'plain'].includes(l.species as string)
+  && ['hairStyle', 'hairColor', 'skin', 'uniform'].every((k) => word(l[k])) && ['male', 'female', 'muscular'].includes(l.body as string)
+  && typeof l.wing === 'boolean' && typeof l.fin === 'boolean' && (l.acc === undefined || (Array.isArray(l.acc) && l.acc.every(word)))
+  && (l.outfit === undefined || (isObj(l.outfit) && ['shirt', 'shorts', 'shoes'].every((k) => word((l.outfit as Record<string, unknown>)[k]))
+    && ['shirt', 'tank'].includes((l.outfit as Record<string, unknown>).top as string)
+    && ((l.outfit as Record<string, unknown>).wings === undefined || word((l.outfit as Record<string, unknown>).wings))));
+const validKin = (k: unknown, depth: number): boolean => isObj(k) && typeof k.id === 'string' && /^[a-z0-9-]{1,40}$/.test(k.id)
+  && isInt(k.grade, 0, 9) && (k.characterId === undefined || CHAR_IDS.has(k.characterId as string)) && (k.sample === undefined || k.sample === true)
+  && validLook(k.look) && (k.parents === undefined || (depth < 1 && validPair(k.parents, depth + 1)));
+const validPair = (p: unknown, depth: number) => Array.isArray(p) && p.length === 2 && p.every((k) => validKin(k, depth));
 const validGene = (g: Record<string, unknown>) => isNum(g.usesLeft) && ['retired', 'sample'].includes(g.source as string)
-  && Array.isArray(g.skills) && g.skills.every(isStr);
+  && Array.isArray(g.skills) && g.skills.every(isStr) && (g.kin === undefined || validKin(g.kin, 0));
 
 function valid(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false;

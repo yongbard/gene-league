@@ -8,10 +8,11 @@ import { phase, statCap } from '../core/career';
 import { coachInfo } from '../core/coaching';
 import { express } from '../core/genome';
 import { learnSkill, skillCost } from '../core/skills';
-import { moveToLab, moveToWaiting, STATS, type GameState } from '../core/state';
+import { moveToLab, moveToWaiting, STATS, type Athlete, type GameState, type Kin } from '../core/state';
+import { CHARACTERS } from '../data/characters';
 import { breakLevelOf } from '../core/training';
 import { esc, register } from './app';
-import { athleteCard } from './card';
+import { athleteCard, cardHtml } from './card';
 import { APT_NAMES, aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
 
 let confirmRetire = '';
@@ -23,6 +24,16 @@ function fitText(personality: string): string {
   const f = PERSONALITY_FIT[personality];
   if (!f || (!f.good.length && !f.bad.length)) return ' · 작전 가리지 않음';
   return (f.good.length ? ` · ${f.good.map((k) => APT_NAMES[k]).join('·')}과 잘 맞음` : '') + (f.bad.length ? ` · ${f.bad.map((k) => APT_NAMES[k]).join('·')}과 안 맞음` : '');
+}
+
+// 가계도 (계획 5): 위 줄 조부모 4칸, 아래 줄 부모 2칸. 옛 저장·뽑기 선수는 '기록 없음'
+const kinName = (k: Kin) => (k.characterId ? CHARACTERS.find((c) => c.id === k.characterId)?.name ?? '' : k.sample ? '표본' : k.id.startsWith('a') ? `선수 ${k.id}` : '은퇴 선수');
+const kinCell = (k: Kin | undefined) => (k
+  ? `<div class="kin">${cardHtml({ grade: k.grade, characterId: k.characterId, look: k.look, name: kinName(k) }, 'small')}<b>${esc(kinName(k))}</b><small>${gradeName(k.grade)}</small></div>`
+  : '<div class="kin none">기록 없음</div>');
+export function treeHtml(a: Athlete): string {
+  const p = a.kin, g = [p?.[0].parents?.[0], p?.[0].parents?.[1], p?.[1].parents?.[0], p?.[1].parents?.[1]];
+  return `<div class="tree"><div class="tree-row">${g.map(kinCell).join('')}</div><div class="tree-row two">${kinCell(p?.[0])}${kinCell(p?.[1])}</div></div>`;
 }
 
 register('athlete', {
@@ -53,6 +64,8 @@ register('athlete', {
     <p>성격 <b>${PERSONALITY_NAMES[p.personality]}</b>${fitText(p.personality)}</p>
     <p>드러난 특성: ${p.traits.map((t) => `<span class="chip">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
     <p>지니기만 한 특성: ${p.carried.map((t) => `<span class="chip dim">${TRAIT_NAMES[t]}</span>`).join('') || '없음'}</p>
+    <h2>가계도</h2>
+    ${treeHtml(a)}
     <h2>유전자</h2>
     <table class="genes"><tr><th>자리</th><th>엄마</th><th>아빠</th><th>드러남</th></tr>
       ${geneRows(a.genome).map((r) => `<tr><td>${esc(r.locus)}</td><td class="${r.domA ? 'dom' : ''}">${esc(r.a)}</td><td class="${r.domB ? 'dom' : ''}">${esc(r.b)}</td><td>${esc(r.shown)}</td></tr>`).join('')}

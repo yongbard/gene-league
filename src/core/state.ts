@@ -4,6 +4,7 @@ import type { Genome } from './genome';
 import type { Grade } from './grades';
 import { makeRng, type Rng } from './rng';
 import { newRivals, type RivalLab } from './rivals';
+import type { Look } from './race';
 
 export type Stat = 'speed' | 'stamina' | 'power' | 'guts' | 'wits';
 export const STATS: readonly Stat[] = ['speed', 'stamina', 'power', 'guts', 'wits'];
@@ -36,10 +37,14 @@ export interface Athlete {
   lowBreak: number; // 일반 ~ 영웅 돌파
   origin: 'gacha' | 'birth';
   parents?: [string, string];
+  kin?: [Kin, Kin]; // 가계도: 엄마·아빠 (그 부모까지)
   career: Career;
 }
 
-export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[] }
+// 가계도 한 칸 (계획 5). 부모 유전자가 다 쓰여 지워져도 남게 모습까지 적어 둠. 2대까지만
+export interface Kin { id: string; grade: Grade; characterId?: string; sample?: true; look: Look; parents?: [Kin, Kin] }
+
+export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[]; kin?: Kin }
 export interface RetiredCoach { id: string; grade: Grade; athleteId: string; characterId?: string; focus: Stat } // 은퇴 때 가장 높던 능력을 맡는 훈련형
 
 export interface GameState {

@@ -133,3 +133,26 @@ test('옛 목표 모양(tier), 리그 범위 밖, 점수표 없음 → null', ()
   ];
   for (const f of bad) { const x = structuredClone(s); f(x); expect(importSave(exportSave(x))).toBeNull(); }
 });
+
+test('가계도(kin): 옛 저장(없음)은 열리고, 이상한 가계도는 거절', () => {
+  const s = newGame(1);
+  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  expect(importSave(exportSave(s))).not.toBeNull();
+  const node = (o: object = {}) => ({ id: 'a1', grade: 0, look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false }, ...o });
+  const ok = structuredClone(s);
+  ok.athletes[0].kin = [node({ parents: [node(), node({ sample: true })] }), node({ characterId: 'serin' })] as never;
+  expect(importSave(exportSave(ok))).not.toBeNull();
+  const bad: ((x: any) => void)[] = [
+    (x) => { x.athletes[0].kin = [node({ look: { ...node().look, hairStyle: '<img src=x>' } }), node()]; },
+    (x) => { x.athletes[0].kin = [node({ characterId: 'nobody' }), node()]; },
+    (x) => { x.athletes[0].kin = [node({ parents: [node({ parents: [node(), node()] }), node()] }), node()]; },
+    (x) => { x.athletes[0].kin = [node()]; },
+    (x) => { x.athletes[0].kin = [node({ id: '<b>' }), node()]; },
+  ];
+  for (const f of bad) {
+    const x = structuredClone(s);
+    f(x);
+    expect(importSave(exportSave(x))).toBeNull();
+  }
+});
+

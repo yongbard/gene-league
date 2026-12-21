@@ -112,6 +112,12 @@ function eventsView(s: GameState): string {
   }).join('');
 }
 
+// 이번 턴에 얻은 표본: 경기 우승·라이벌 도전전과 탐험 (계획 13)
+export const reportSamples = (r: TurnReport): string[] => [
+  ...r.races.flatMap((x) => x.mine.flatMap((m) => (m.sample ? [m.sample] : []))),
+  ...r.explores.flatMap((e) => (e.sample ? [e.sample] : [])),
+];
+
 export function exploreText(e: ExploreResult): string {
   if (e.kind === 'funds') return `자금 +${e.amount}`;
   if (e.kind === 'gems') return `재화 +${e.amount}`;
@@ -184,7 +190,7 @@ register('turn', {
       openPreview.clear();
       window.scrollTo(0, 0);
       // 경기를 다 본 뒤 표본 상자
-      const boxes = last.races.flatMap((x) => x.mine.flatMap((m) => (m.sample ? [sampleReveal(s, m.sample)] : []))).filter((x) => x !== null);
+      const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);
       void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
     }
   },

@@ -76,7 +76,8 @@ export function express(g: Genome): Phenotype {
       const sum = valueOf(l, pair[0].id) + valueOf(l, pair[1].id);
       if (l.group === 'potential') { potential += sum; continue; }
       const key = l.id.slice(4); // apt_run → run
-      const bonus = Object.entries(RACE_EVENT).some(([rc, ev]) => ev === key && race[rc as keyof typeof race]) ? 2 : 0;
+      // 체형 적성 +2. 부위 없는 스피드형(plain)은 스프린트 (계획 13: 이름과 맞춤)
+      const bonus = Object.entries(RACE_EVENT).some(([rc, ev]) => ev === key && race[rc as keyof typeof race]) || (n === 0 && key === 'run') ? 2 : 0;
       aptitude[key] = aptLetter(Math.min(8, sum + bonus));
     }
   }

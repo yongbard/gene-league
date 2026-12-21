@@ -334,3 +334,15 @@ test('보정(신발, 계획 10 검토): 6명 중 신발 신은 1명은 제 트�
     expect(w, `${gear} ${race.event}`).toBeLessThanOrEqual(0.4);
   }
 }, 30000);
+
+test('혼합(계획 13): 원형 출발 기술(인코스 파고들기)은 원형 구간이 시작될 때 씀', () => {
+  let fired = 0;
+  for (let k = 0; k < 40; k++) {
+    const rp = simulateRace(makeRng(300 + k), MIXED, [ent('a', { skills: ['diveSwim'], stats: STAT(600) }), ent('b')]).replay;
+    for (const sk of rp.skills.filter((x) => x.skillId === 'diveSwim')) {
+      fired++;
+      expect(posAt(rp, 0, sk.t)).toBeGreaterThanOrEqual(rp.length / 3 - 30);
+    }
+  }
+  expect(fired).toBeGreaterThan(10);
+});

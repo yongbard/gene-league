@@ -36,3 +36,9 @@ test('탐험 결과 글(계획 11): 보상마다 한 줄', async () => {
   expect(exploreText({ ...base, kind: 'stat', stat: 'speed', amount: 6 })).toBe('속도 +6');
   expect(exploreText({ ...base, kind: 'sample', sample: 'g9' })).toBe('표본 유전자 발견!');
 });
+
+test('표본 상자(계획 13): 경기 표본과 탐험 표본을 모두', async () => {
+  const { reportSamples } = await import('./turn');
+  const r = { trained: [], hints: [], events: [], races: [{ mine: [{ athleteId: 'a1', place: 1, funds: 0, gems: 0, sample: 'g1' }, { athleteId: 'a2', place: 2, funds: 0, gems: 0 }] }], explores: [{ athleteId: 'a3', place: '숲속 트랙', kind: 'sample', sample: 'g2' }, { athleteId: 'a4', place: '숲속 트랙', kind: 'funds', amount: 200 }] } as never;
+  expect(reportSamples(r)).toEqual(['g1', 'g2']);
+});

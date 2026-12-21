@@ -124,7 +124,9 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       const k = SKILL_RACE[id];
       if (!k || k.when === 'passive' || (k.event && !evs.includes(k.event))) return [];
       // 중반 기술은 중반 안 무작위 지점에서 (한꺼번에 터지지 않게)
-      const from = k.from ?? (k.when === 'middle' ? 0.15 + 0.45 * rand(r) : k.when === 'start' ? 0 : PHASE_END[1]);
+      // 혼합에서 종목 출발 기술은 그 구간이 시작될 때 (계획 13)
+      const legStart = race.event === 'mixed' && k.event && k.when === 'start' ? MIXED_LEGS.indexOf(k.event as typeof MIXED_LEGS[number]) / 3 : -1;
+      const from = legStart > 0 ? legStart : k.from ?? (k.when === 'middle' ? 0.15 + 0.45 * rand(r) : k.when === 'start' ? 0 : PHASE_END[1]);
       return [{ id, when: k.when, from, used: false }];
     });
     const uniqueAt = e.skills.some((k) => k.startsWith('u:')) ? UNIQUE_RACE.from + (UNIQUE_RACE.to - UNIQUE_RACE.from) * rand(r) : Infinity;

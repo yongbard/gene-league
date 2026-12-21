@@ -91,3 +91,12 @@ test('randomGenome 종족: 늘 1 ~ 2개, 혼혈은 약 10%', () => {
   }
   expect(Math.abs(mix / 20000 - 0.1)).toBeLessThan(0.015);
 });
+
+test('적성(계획 13): 부위 없는 스피드형은 스프린트(run) +2, 부위가 있으면 없음', () => {
+  const g = baseGenome();
+  g.apt_run = [{ id: 'v3', dom: false }, { id: 'v2', dom: false }];
+  expect(express(g).species).toBe('plain');
+  expect(express(g).aptitude.run).toBe('A');
+  g.wing = [{ id: 'wing', dom: true }, { id: 'wing', dom: true }];
+  expect(express(g).aptitude.run).toBe('C');
+});

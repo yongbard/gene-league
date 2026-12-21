@@ -347,3 +347,13 @@
 - 설정: FLUX.2-klein-4B 후보 4장 중 1번 자동 선택 (사람 확인 전). 후보 묶음 그림 results/cards/sheet_*.png.
 - 확인: 전체 테스트 283 통과, 3 건너뜀 (logs/test-plan15-final.log). 로그 logs/run_batches.log.
 - 커밋: 6f6693f, d196eb8, b7ed537, 4d88773, bf6e07a (브랜치 plan15-roster88, push 안 함).
+
+## 2026-12-22 08:50 계획 15 마무리: 그림 다시 고르기, 검토 반영, main 합침
+- 그림: 비교표 results/cards/sheet_7 ~ 25.png (u73 ~ u300) 를 눈으로 보고 14장 다시 고름 (u87 2, u99 4, u105 4, u122 2, u123 2, u138 3, u152 2, u197 2, u217 3, u243 2, u256 3, u268 3, u276 3, u284 3). 날개가 듬성듬성하거나 머리가 두 개로 겹친 후보 1을 바꿈. finish_cards.py 다시 돌림 (logs/finish_cards-repick.log), 확인 그림 results/cards/plan15_repick_check.png.
+- 남은 점: 분홍 날개는 자홍 바탕 지우기에 같이 깎여 여전히 듬성듬성함 (u87, u138, u197, u217, u243, u256).
+- 검토(새 검토자 1명) 반영:
+  - 상점 300장이 한꺼번에 움직이던 것: src/style.css 의 .gcard.small 에 content-visibility auto (화면 밖 카드는 안 그림).
+  - 이름 12개: 낱말로 읽히거나 어색한 것. 서로 → 한결, 다이 → 이든, 미아 → 미루, 지이 → 지호, 수우 → 수호, 서린 → 서하, 우이 → 우진, 자아 → 자민, 호오 → 호연, 해이 → 해람, 파리 → 파랑, 다아 → 다윤.
+  - 기술 설명: '차갑게 침착하게' → '차갑고 침착하게'. 강철 페이스, 전격 페이스, 무한 스타트, 무한 피니시, 그림자 스타트의 설명을 고침. 고친 곳은 src/tools/gen_roster.py 의 NAME_FIX, DESC_FIX (만든 뒤 덮어써서 난수 순서는 그대로).
+- 미룸: 뽑기 확률 퍼짐(같은 등급에서 똑같이 고르므로 유니크 162명이면 한 명이 1/162), run_batches.ps1 이 실패해도 커밋하는 것, 남자 캐릭터 티아라 약 30%.
+- 확인: 시험 283 통과, 3 건너뜀 (logs/test-plan15-merge.log), 빌드 통과.

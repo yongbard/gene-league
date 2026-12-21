@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { CHARACTERS } from './characters';
+import { GEN_CHARACTERS } from './characters_gen';
 import { COACHES } from './coaches';
 import { lookOf } from '../core/race';
 import { randomGenome } from '../core/genome';
@@ -9,9 +10,12 @@ import { makeAthlete, newGame } from '../core/state';
 
 const count = (gs: number[]) => gs.reduce<Record<number, number>>((m, g) => ({ ...m, [g]: (m[g] ?? 0) + 1 }), {});
 
-test('고유 캐릭터 36명 (계획 14: +12): 등급 수, id 겹침 없음, 이름·기술 다 정함', () => {
-  expect(count(CHARACTERS.map((c) => c.grade))).toEqual({ 4: 18, 5: 10, 6: 5, 7: 1, 8: 1, 9: 1 });
-  expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(36);
+// 1단계 24 + 계획 14 12 + 계획 15 자동 명단 44명 묶음(유니크 24 · 전설 13 · 신화 7)
+const BATCHES = GEN_CHARACTERS.length / 44;
+test('고유 캐릭터: 등급 수(36명 + 44명 묶음), id·이름·기술 이름 겹침 없음, 이름·기술 다 정함', () => {
+  expect(Number.isInteger(BATCHES)).toBe(true);
+  expect(count(CHARACTERS.map((c) => c.grade))).toEqual({ 4: 18 + 24 * BATCHES, 5: 10 + 13 * BATCHES, 6: 5 + 7 * BATCHES, 7: 1, 8: 1, 9: 1 });
+  for (const k of ['id', 'name', 'skill'] as const) expect(new Set(CHARACTERS.map((c) => c[k])).size, k).toBe(CHARACTERS.length);
   for (const c of CHARACTERS) {
     expect(c.name).not.toMatch(/미정/);
     expect(c.skill).not.toMatch(/미정/);

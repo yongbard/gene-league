@@ -20,9 +20,9 @@ test('describe: 코치는 중년, 근육, 옛 코치 표정과 한 마디', () =
   for (const w of ['middle-aged man', 'muscular build', 'sleeveless top', 'veteran coach, warm but strict expression, gruff']) expect(d).toContain(w);
 });
 
-test('roster: 66명, 부품 목록이 비지 않음', () => {
+test('roster: 고유 캐릭터 + 코치 30명, 부품 목록이 비지 않음', () => {
   const r = roster();
-  expect(r).toHaveLength(66);
+  expect(r).toHaveLength(CHARACTERS.length + 30);
   for (const e of r) expect(e.layers.length).toBeGreaterThan(5);
   expect(r.find((e) => e.id === 'niel')!.layers.map((l) => l[0])).toEqual(expect.arrayContaining(['acc_hornsbg', 'acc_hornsfg', 'acc_shades', 'wing_bg', 'fin']));
 });

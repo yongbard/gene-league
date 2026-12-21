@@ -2,6 +2,7 @@
 // 명단: docs/2026-12-17-roster.md (계획 4). 모습은 LPC 부품·공식 팔레트 이름, 카드 그림과 경기에서 같은 모습
 import type { Grade } from '../core/grades';
 import type { Species } from '../core/genome';
+import { GEN_CHARACTERS } from './characters_gen';
 import { LOCI } from './loci';
 
 export type Acc = 'bandana' | 'tiara' | 'horns' | 'shades' | 'scarf';
@@ -91,4 +92,6 @@ export const CHARACTERS: readonly CharacterDef[] = [
   ch('u34', '미르', 5, 'social', 'stalker', 'longPrime', '한 바퀴 더', '다들 지칠 때 한 바퀴 더 뛸 힘이 남아 있다', 'f f pale_green pixie blue shirt teal sky white - scarf', 'cheerful gentle smile'),
   ch('u35', '아론', 6, 'competitive', 'front', 'lightning', '번개 질주', '트랙 위에 번개 자국을 남긴다', 'm mw bronze long_messy white tank black yellow white gold horns', 'fierce electric glare'),
   ch('u36', '이브', 6, 'calm', 'closer', 'coolBlood', '완벽한 레이스', '처음부터 끝까지 한 치의 낭비도 없다', 'f wf lavender long white shirt purple white lavender violet tiara', 'serene perfect smile'),
+  // 계획 15: 300명까지 자동 명단(src/tools/gen_roster.py), 44명씩 묶음으로 더함
+  ...GEN_CHARACTERS.map(([id, name, grade, ...rest]) => ch(id, name, grade as Grade, ...(rest as [string, CharacterDef['strategy'], string, string, string, string, string]))),
 ];

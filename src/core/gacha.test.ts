@@ -123,7 +123,8 @@ test('오늘의 픽업: 하루에 한 번 바뀌고, 후보를 다 돌면 처음
   const day = dayNumber(new Date(2026, 11, 21, 12));
   expect(dailyPickup('athlete', day)).toBe(dailyPickup('athlete', day));
   expect(dailyPickup('athlete', day + 1)).not.toBe(dailyPickup('athlete', day));
-  expect(dailyPickup('athlete', day + 33)).toBe(dailyPickup('athlete', day));
+  const n = CHARACTERS.filter((c) => c.grade >= 4 && c.grade <= 6).length;
+  expect(dailyPickup('athlete', day + n)).toBe(dailyPickup('athlete', day));
   expect(dailyPickup('coach', day + 5)).toBe(dailyPickup('coach', day));
   for (let d = 0; d < 30; d++) {
     for (const [kind, pool] of [['athlete', CHARACTERS], ['coach', COACHES]] as const) {

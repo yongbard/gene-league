@@ -8,7 +8,7 @@ import type { Athlete, GameState } from '../core/state';
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
 import { esc } from './app';
-import { athleteCard, cardHtml, defCard, mountCards } from './card';
+import { athleteCard, cardHtml, defCard, glowOf, mountCards } from './card';
 import { athleteName, gradeColor, gradeName } from './format';
 
 // name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
@@ -90,6 +90,7 @@ export function reveal(items: RevealItem[]): Promise<void> {
     const color = (slot: HTMLElement, g: Grade, up: boolean) => {
       const cap = slot.querySelector<HTMLElement>('.rvl-cap')!;
       cap.style.setProperty('--c', gradeColor(g));
+      cap.style.setProperty('--g', glowOf(g)); // 기원은 --c 가 그라데이션이라 빛·글 색은 한 색으로
       if (up) { cap.classList.remove('up'); void cap.offsetWidth; cap.classList.add('up'); } // 승급 번쩍임 다시 시작
     };
     const end = () => {
@@ -102,7 +103,7 @@ export function reveal(items: RevealItem[]): Promise<void> {
       if (++bigAt >= bigs.length) return end();
       phase = 'big';
       const it = bigs[bigAt], box = el.querySelector<HTMLElement>('.rvl-big')!;
-      box.style.setProperty('--grade', gradeColor(it.grade));
+      box.style.setProperty('--g', glowOf(it.grade));
       box.innerHTML = `${it.big}<strong>${esc(it.name)}</strong><span>${gradeName(it.grade)} · ${esc(it.note)}</span>${it.skill ? `<em>${esc(it.skill)}</em>` : ''}`;
       box.hidden = false;
       mountCards(box);

@@ -36,7 +36,7 @@ export function cardSpec(s: CardSubject, size: 'small' | 'large' = 'large'): Car
 
 const pct = (n: number) => `${(n / 5.12).toFixed(2)}%`; // 512 그림 기준 → 카드 안 %
 // 기원은 테두리가 그라데이션이라 빛은 그중 한 색
-const glowOf = (g: Grade) => (g === 9 ? '#a78bfa' : gradeColor(g));
+export const glowOf = (g: Grade) => (g === 9 ? '#a78bfa' : gradeColor(g));
 
 export function cardHtml(s: CardSubject, size: 'small' | 'large'): string {
   const c = cardSpec(s, size), alt = esc(s.name ?? '');

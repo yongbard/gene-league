@@ -119,12 +119,12 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 @keyframes card-twinkle { 50% { opacity: .9; } }
 @media (prefers-reduced-motion: reduce) { .art.live, .art.live img, .gcard .spark { animation: none; } }
 /* 뽑기·탄생·표본 연출 (계획 5): 캡슐 빛(--c, 기원은 그라데이션이라 background 로) → 열리면 카드 */
-.rvl { position: fixed; inset: 0; z-index: 50; background: rgba(8,10,16,.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px 8px; overflow-y: auto; }
+.rvl { position: fixed; inset: 0; z-index: 50; background: rgba(8,10,16,.94); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 16px 4px; overflow-y: auto; }
 .rvl-skip { position: absolute; top: 12px; right: 16px; background: none; border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; color: var(--dim); }
 .rvl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 390px; }
 .rvl-slot { position: relative; width: 120px; display: grid; place-items: center; }
-.rvl-row.many { gap: 4px; } .rvl-row.many .rvl-slot { width: 68px; }
-.rvl-cap { width: 72px; height: 96px; border-radius: 36px; background: var(--c, #555); box-shadow: 0 0 24px 4px color-mix(in srgb, var(--c, #555) 60%, transparent); transition: transform .3s, opacity .3s; }
+.rvl-row.many { gap: 2px; } .rvl-row.many .rvl-slot { width: 68px; }
+.rvl-cap { width: 72px; height: 96px; border-radius: 36px; background: var(--c, #555); box-shadow: 0 0 24px 4px color-mix(in srgb, var(--g, #555) 60%, transparent); transition: transform .3s, opacity .3s; }
 .rvl-row.many .rvl-cap { width: 44px; height: 60px; border-radius: 22px; }
 .rvl-cap.box { border-radius: 8px; height: 64px; width: 84px; }
 .rvl-cap.up { animation: rvl-up .5s ease-out; }
@@ -137,7 +137,7 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rvl-slot.open .rvl-res { display: block; animation: rvl-pop .3s ease-out; }
 @keyframes rvl-pop { from { transform: scale(.6); opacity: 0; } }
 .rvl-big { width: min(262px, 100%); text-align: center; animation: rvl-pop .35s ease-out; }
-.rvl-big strong { display: block; font-size: 26px; color: var(--grade); }
+.rvl-big strong { display: block; font-size: 26px; color: var(--g); }
 .rvl-big span { color: var(--dim); }
 .rvl-big em { display: block; font-style: normal; margin-top: 6px; color: var(--accent); }
 .rvl-ok { min-width: 160px; }

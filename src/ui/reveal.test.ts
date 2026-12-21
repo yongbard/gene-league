@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { applyCharacter } from '../core/birth';
 import { randomGenome } from '../core/genome';
 import { makeRng } from '../core/rng';
@@ -40,4 +41,14 @@ test('sampleReveal: 상자 모양, 없는 유전자는 null', () => {
   s.genes.push({ id: 'g9', grade: 2, genome: randomGenome(makeRng(4)), usesLeft: 1, source: 'sample', skills: [] });
   expect(sampleReveal(s, 'g9')).toMatchObject({ shape: 'box', grade: 2, name: '표본', note: '희귀 표본' });
   expect(sampleReveal(s, 'nope')).toBeNull();
+});
+
+test('연출 덮개 CSS: 짧은 폰에서 위가 잘리지 않고, 360 폭에서 10연차 5칸, 기원도 빛·글 색', () => {
+  const css = readFileSync('src/style.css', 'utf-8');
+  const rule = (sel: string) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.trim()).find((r) => r.startsWith(`${sel} {`)) ?? '';
+  expect(rule('.rvl')).toContain('justify-content: safe center');
+  const pad = Number(/padding: \d+px (\d+)px/.exec(rule('.rvl'))![1]), gap = Number(/gap: (\d+)px/.exec(rule('.rvl-row.many'))![1]);
+  expect(5 * 68 + 4 * gap + 2 * pad).toBeLessThanOrEqual(360);
+  expect(rule('.rvl-cap')).toContain('var(--g');
+  expect(rule('.rvl-big strong')).toContain('var(--g');
 });

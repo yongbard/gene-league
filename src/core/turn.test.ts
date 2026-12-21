@@ -321,3 +321,14 @@ test('미리보기(rivalEntrants)는 상태를 안 바꾸고, 실제 경기 출�
     expect(r.ok && r.value.races[0].show.strategies[preview[0].id]).toBe(preview[0].strategy);
   }
 });
+
+test('경기 화면 정보에 고유 캐릭터 id 와 자기 옷 (컷인 카드 그림)', () => {
+  const s = setup(2);
+  s.turn = 3;
+  const [a] = s.athletes;
+  a.characterId = 'serin';
+  const r = endTurn(s, { ...allRest(s), [a.id]: { kind: 'race', raceId: 'L0-3' } });
+  const runner = r.ok ? r.value.races[0].show.runners.find((x) => x.id === a.id)! : null!;
+  expect(runner.characterId).toBe('serin');
+  expect(runner.look.outfit?.shirt).toBe('white');
+});

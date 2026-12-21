@@ -43,7 +43,9 @@ export function cardHtml(s: CardSubject, size: 'small' | 'large'): string {
   if (c.kind === 'art') {
     const wing = (k: 'L' | 'R') => c.wings ? `<img class="wing ${k}" src="${c.wings[k].src}" alt="" loading="lazy" style="transform-origin:${pct(c.wings[k].pivot[0])} ${pct(c.wings[k].pivot[1])}">` : '';
     const blink = c.blink ? `<img class="blink" src="${c.blink.src}" alt="" loading="lazy" style="left:${pct(c.blink.box[0])};top:${pct(c.blink.box[1])};width:${pct(c.blink.box[2])};height:${pct(c.blink.box[3])}">` : '';
-    inner = `<div class="art${s.grade >= 4 ? ' live' : ''}"><img class="body" src="${c.src}" alt="${alt}" loading="lazy">${wing('L')}${wing('R')}${blink}</div>`;
+    // 여러 장이 한꺼번에 깜빡이지 않게 id 로 시작을 어긋나게
+    const delay = -([...c.id].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 45) / 10;
+    inner = `<div class="art${s.grade >= 4 ? ' live' : ''}" style="--delay:${delay}s"><img class="body" src="${c.src}" alt="${alt}" loading="lazy">${wing('L')}${wing('R')}${blink}</div>`;
   } else inner = `<canvas width="64" height="64" aria-label="${alt}"></canvas>`;
   return `<div class="gcard ${size}" style="--frame:${gradeColor(s.grade)};--glow:${glowOf(s.grade)}" data-look="${esc(JSON.stringify(s.look))}">${inner}${sparks}</div>`;
 }
@@ -80,7 +82,7 @@ export function mountCards(root: HTMLElement): void {
       card.querySelector('.art')!.replaceWith(c);
       drawLpc(c, look);
     };
-    if (body.complete && !body.naturalWidth) fallback();
-    else body.addEventListener('error', fallback, { once: true });
+    // complete 는 보기 전 lazy 그림도 true 라 못 씀. error 는 다음 작업에서 오므로 여기서 걸어도 안 놓침
+    body.addEventListener('error', fallback, { once: true });
   }
 }

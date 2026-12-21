@@ -2,6 +2,7 @@
 # 유니크 이상: 감은 눈(FLUX.2-klein 고쳐 그리기) → {id}_blink.webp, 날개가 있으면 SAM 2.1 로 {id}_wingL·R.webp 와 축 → meta.json.
 # 한 장 확인 그림 results/cards/finish_sheet.png (감은 눈 상자 빨강, 날개 축 초록 점).
 # 실행: HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/finish_cards.py
+#       작은 카드 그림만(GPU 안 씀): ... finish_cards.py --thumbs → {id}_s.webp 136 (계획 5)
 import io, json, pathlib
 import numpy as np, torch
 from PIL import Image, ImageDraw
@@ -156,7 +157,17 @@ def main():
         d.text((x + 4, y + C), pid, fill="white")
     sheet.save(CARDS / "finish_sheet.png")
     print(len(checks), "cards ->", OUT)
+    thumbs()
+
+
+def thumbs():
+    for p in sorted(OUT.glob("*.webp")):
+        if "_" in p.stem:  # 조각·작은 그림은 건너뜀 (id 에는 밑줄이 없음)
+            continue
+        save_webp(np.asarray(Image.open(p).convert("RGBA").resize((136, 136), Image.LANCZOS)), OUT / f"{p.stem}_s.webp")
+    print("thumbs ->", OUT)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    thumbs() if "--thumbs" in sys.argv else main()

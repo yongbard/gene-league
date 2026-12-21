@@ -21,9 +21,11 @@ export type CardSpec =
   | { kind: 'art'; id: string; src: string; blink?: { src: string; box: [number, number, number, number] }; wings?: { L: Wing; R: Wing } }
   | { kind: 'lpc'; look: Look };
 
-export function cardSpec(s: CardSubject): CardSpec {
+// 작은 카드는 작은 그림(136)만 받음: 상점·도감에서 54장을 다 받아도 가볍게. 깜빡임·날개 조각은 큰 카드만
+export function cardSpec(s: CardSubject, size: 'small' | 'large' = 'large'): CardSpec {
   const id = s.characterId ?? s.coachId, src = id && url(id);
   if (!id || !src) return { kind: 'lpc', look: s.look };
+  if (size === 'small') return { kind: 'art', id, src: url(`${id}_s`) ?? src };
   const m = META[id] ?? {}, b = url(`${id}_blink`), wl = url(`${id}_wingL`), wr = url(`${id}_wingR`);
   return {
     kind: 'art', id, src,
@@ -37,17 +39,17 @@ const pct = (n: number) => `${(n / 5.12).toFixed(2)}%`; // 512 그림 기준 →
 const glowOf = (g: Grade) => (g === 9 ? '#a78bfa' : gradeColor(g));
 
 export function cardHtml(s: CardSubject, size: 'small' | 'large'): string {
-  const c = cardSpec(s), alt = esc(s.name ?? '');
+  const c = cardSpec(s, size), alt = esc(s.name ?? '');
   const sparks = s.grade >= 4 ? '<i class="spark"></i>'.repeat(6) : '';
   let inner: string;
   if (c.kind === 'art') {
     const wing = (k: 'L' | 'R') => c.wings ? `<img class="wing ${k}" src="${c.wings[k].src}" alt="" loading="lazy" style="transform-origin:${pct(c.wings[k].pivot[0])} ${pct(c.wings[k].pivot[1])}">` : '';
     const blink = c.blink ? `<img class="blink" src="${c.blink.src}" alt="" loading="lazy" style="left:${pct(c.blink.box[0])};top:${pct(c.blink.box[1])};width:${pct(c.blink.box[2])};height:${pct(c.blink.box[3])}">` : '';
-    // 여러 장이 한꺼번에 깜빡이지 않게 id 로 시작을 어긋나게
-    const delay = -([...c.id].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 45) / 10;
-    inner = `<div class="art${s.grade >= 4 ? ' live' : ''}" style="--delay:${delay}s"><img class="body" src="${c.src}" alt="${alt}" loading="lazy">${wing('L')}${wing('R')}${blink}</div>`;
+    inner = `<div class="art${s.grade >= 4 ? ' live' : ''}"><img class="body" src="${c.src}" alt="${alt}" loading="lazy">${wing('L')}${wing('R')}${blink}</div>`;
   } else inner = `<canvas width="64" height="64" aria-label="${alt}"></canvas>`;
-  return `<div class="gcard ${size}" style="--frame:${gradeColor(s.grade)};--glow:${glowOf(s.grade)}" data-look="${esc(JSON.stringify(s.look))}">${inner}${sparks}</div>`;
+  // 여러 장이 한꺼번에 깜빡·반짝이지 않게 id 로 시작을 어긋나게
+  const delay = -([...(s.characterId ?? s.coachId ?? '')].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 45) / 10;
+  return `<div class="gcard ${size}" style="--frame:${gradeColor(s.grade)};--glow:${glowOf(s.grade)};--delay:${delay}s" data-look="${esc(JSON.stringify(s.look))}">${inner}${sparks}</div>`;
 }
 
 export const athleteCard = (a: Athlete, size: 'small' | 'large') =>

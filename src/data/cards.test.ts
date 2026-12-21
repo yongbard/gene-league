@@ -11,7 +11,7 @@ const animated = all.filter((c) => c.grade >= 4);
 test('고른 번호가 명단 54명과 같고, 모두 카드 그림이 있음', () => {
   const picks = JSON.parse(readFileSync(`${DIR}/picks.json`, 'utf-8'));
   expect(Object.keys(picks).sort()).toEqual(all.map((c) => c.id).sort());
-  for (const c of all) expect(existsSync(`${DIR}/${c.id}.webp`), c.id).toBe(true);
+  for (const c of all) for (const f of [c.id, `${c.id}_s`]) expect(existsSync(`${DIR}/${f}.webp`), f).toBe(true);
 });
 
 test('유니크 이상은 감은 눈 상자, 날개가 있으면 날개 조각과 축', () => {

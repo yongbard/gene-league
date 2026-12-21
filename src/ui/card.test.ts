@@ -38,3 +38,19 @@ test('LPC 카드는 64 그림을 정수 배로 (테두리 안 크기가 64 의 �
   };
   for (const sel of ['.gcard.small', '.gcard.large', '.rv-pic .gcard.small']) expect(inner(sel) % 64, sel).toBe(0);
 });
+
+test('작은 카드는 작은 그림(_s)만: 깜빡임·날개 조각을 받지 않음', () => {
+  const s = cardSpec({ grade: 4, characterId: 'serin', look }, 'small');
+  expect(s.kind === 'art' && s.src).toMatch(/serin_s/);
+  expect(s.kind === 'art' && !s.blink && !s.wings).toBe(true);
+  const l = cardSpec({ grade: 4, characterId: 'serin', look }, 'large');
+  expect(l.kind === 'art' && l.blink && l.wings).toBeTruthy();
+  expect(cardHtml({ grade: 4, characterId: 'serin', look }, 'small')).not.toContain('blink');
+});
+
+test('반짝이·깜빡임 시작이 카드마다 다름', () => {
+  // 카드 루트에 있어야 반짝이도 씀
+  const d = (id: string) => /class="gcard [^"]*" style="[^"]*--delay:(-?[\d.]+)s/.exec(cardHtml({ grade: 5, characterId: id, look }, 'small'))?.[1];
+  expect(d('serin')).toBeDefined();
+  expect(d('serin')).not.toBe(d('niel'));
+});

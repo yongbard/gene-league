@@ -113,8 +113,8 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 @keyframes card-flap-l { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
 @keyframes card-flap-r { from { transform: rotate(6deg); } to { transform: rotate(-6deg); } }
 .gcard .spark { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px var(--glow); opacity: 0; animation: card-twinkle 2.6s ease-in-out infinite; pointer-events: none; }
-.spark:nth-of-type(1) { left: 12%; top: 16%; } .spark:nth-of-type(2) { left: 84%; top: 22%; animation-delay: .4s; }
-.spark:nth-of-type(3) { left: 20%; top: 70%; animation-delay: .9s; } .spark:nth-of-type(4) { left: 78%; top: 64%; animation-delay: 1.3s; }
-.spark:nth-of-type(5) { left: 50%; top: 8%; animation-delay: 1.8s; } .spark:nth-of-type(6) { left: 90%; top: 86%; animation-delay: 2.2s; }
+.spark:nth-of-type(1) { left: 12%; top: 16%; animation-delay: var(--delay, 0s); } .spark:nth-of-type(2) { left: 84%; top: 22%; animation-delay: calc(var(--delay, 0s) + .4s); }
+.spark:nth-of-type(3) { left: 20%; top: 70%; animation-delay: calc(var(--delay, 0s) + .9s); } .spark:nth-of-type(4) { left: 78%; top: 64%; animation-delay: calc(var(--delay, 0s) + 1.3s); }
+.spark:nth-of-type(5) { left: 50%; top: 8%; animation-delay: calc(var(--delay, 0s) + 1.8s); } .spark:nth-of-type(6) { left: 90%; top: 86%; animation-delay: calc(var(--delay, 0s) + 2.2s); }
 @keyframes card-twinkle { 50% { opacity: .9; } }
 @media (prefers-reduced-motion: reduce) { .art.live, .art.live img, .gcard .spark { animation: none; } }

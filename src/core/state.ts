@@ -38,6 +38,7 @@ export interface Athlete {
   origin: 'gacha' | 'birth';
   parents?: [string, string];
   kin?: [Kin, Kin]; // 가계도: 엄마·아빠 (그 부모까지)
+  gear?: string; // 신발 id (계획 10, src/data/gear.ts)
   career: Career;
 }
 

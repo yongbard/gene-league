@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { pull } from './gacha';
 import { rand } from './rng';
 import { BROKEN_KEY, SAVE_KEY, exportSave, importSave, load, save, type Store } from './save';
-import { newGame } from './state';
+import { makeAthlete, newGame } from './state';
+import { baseGenome } from './testGenomes';
 
 function memStore(): Store & { data: Record<string, string> } {
   const data: Record<string, string> = {};
@@ -156,3 +157,13 @@ test('가계도(kin): 옛 저장(없음)은 열리고, 이상한 가계도는 �
   }
 });
 
+
+test('신발(계획 10): 아는 신발이면 열리고, 모르는 신발 이름이면 null', () => {
+  const s = newGame(1);
+  const a = makeAthlete(s, { grade: 0, genome: baseGenome(), origin: 'gacha' });
+  s.athletes.push(a);
+  a.gear = 'spikes';
+  expect(importSave(exportSave(s))).toEqual(s);
+  (a as { gear: string }).gear = '<img src=x>';
+  expect(importSave(exportSave(s))).toBeNull();
+});

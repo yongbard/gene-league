@@ -1,7 +1,8 @@
 // 경기 시뮬레이션 (계획 3): 0.1초마다 선수마다 위치·속도·체력. 순위와 재생 기록을 돌려줌
 // 능력은 출전 선수 평균에 대한 비율(rel)로 써서 리그가 달라도 같은 차이는 같은 만큼 유리 (12-17 사용자 결정: 능력 차 줄이고 맞춤이 이기게)
-import { PERSONALITY_RACE, SKILL_RACE, TRAIT_RACE, UNIQUE_RACE, type RaceMod, type Strategy } from '../data/raceEffects';
+import { PERSONALITY_RACE, SKILL_RACE, TRAIT_RACE, UNIQUE_RACE, type RaceMod, type SkillRace, type Strategy } from '../data/raceEffects';
 import { COURSE_SHAPES } from '../data/courses';
+import { GEAR } from '../data/gear';
 import type { RaceDef } from '../data/races';
 import { APT_MULT, fitScore, gauss, type Entrant } from './race';
 import { rand, type Rng } from './rng';
@@ -96,7 +97,8 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     const rel = Object.fromEntries(STATS.map((k) => [k, eff[i][k] / mean[k]])) as Record<Stat, number>;
     const mods = mergeMods([...e.traits.map((t) => TRAIT_RACE[t]), PERSONALITY_RACE[e.personality]]);
     const evs: string[] = race.event === 'mixed' ? [...MIXED_LEGS] : [race.event];
-    const passive = e.skills.map((k) => SKILL_RACE[k]).filter((k) => k?.when === 'passive' && (!k.event || evs.includes(k.event)));
+    // 신발은 수동 기술처럼 (계획 10)
+    const passive = [...e.skills.map((k) => SKILL_RACE[k]), GEAR.find((g) => g.id === e.gear)?.race].filter((k): k is SkillRace => k?.when === 'passive' && (!k.event || evs.includes(k.event)));
     const pDrain = passive.reduce((x, k) => x * (k.drain ?? 1), 1);
     const pNoise = passive.reduce((x, k) => x * (k.noise ?? 1), 1);
     const pHurdle = passive.reduce((x, k) => x * (k.hurdle ?? 1), 1);

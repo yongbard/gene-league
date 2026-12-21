@@ -302,3 +302,27 @@ test('곡선 유지(waveCut)·급커브 꺾기(thermalRide)는 그 경기장 커
     expect(gain / 100).toBeGreaterThan(0.2);
   }
 });
+
+// ---------- 신발 (계획 10) ----------
+// 같은 씨앗으로 신발 있을 때와 없을 때 a 의 결승 시각 차 평균 (+ 면 빨라짐)
+function gearGain(race: RaceDef, gear: string, seed: number): number {
+  let gain = 0;
+  for (let k = 0; k < 100; k++) {
+    const w = simulateRace(makeRng(seed + k), race, [ent('a', { gear }), ent('b')]).replay.finish[0];
+    const wo = simulateRace(makeRng(seed + k), race, [ent('a'), ent('b')]).replay.finish[0];
+    gain += wo - w;
+  }
+  return gain / 100;
+}
+
+test('스파이크는 스프린트에서 빠르고, 다른 경기 결과는 신발 없을 때와 같음', () => {
+  expect(gearGain(RACE, 'spikes', 1500)).toBeGreaterThan(0.5);
+  expect(gearGain(OVAL, 'spikes', 1600)).toBe(0);
+});
+
+test('그립화는 코너 레이스에서, 쿠션화는 원형에서, 허들화는 허들에서, 올라운드화는 어디서나 빨라짐', () => {
+  expect(gearGain(TWISTY, 'grip', 1700)).toBeGreaterThan(0.2);
+  expect(gearGain(OVAL, 'cushion', 1800)).toBeGreaterThan(0.1);
+  expect(gearGain(HURDLE, 'hurdler', 1900)).toBeGreaterThan(0.2);
+  for (const race of [RACE, OVAL, TWISTY]) expect(gearGain(race, 'trainer', 2000)).toBeGreaterThan(0.1);
+});

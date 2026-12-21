@@ -1,4 +1,6 @@
 // 선수 상세: 능력, 적성, 성격·특성, 유전자 표, 기술, 코치 칸, 은퇴 (계획 2 작업 9)
+import { buyGear } from '../core/gear';
+import { GEAR } from '../data/gear';
 import { SKILLS } from '../data/skills';
 import { leagueRaces } from '../data/races';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
@@ -34,6 +36,14 @@ const kinCell = (k: Kin | undefined) => (k
 export function treeHtml(a: Athlete): string {
   const p = a.kin, g = [p?.[0].parents?.[0], p?.[0].parents?.[1], p?.[1].parents?.[0], p?.[1].parents?.[1]];
   return `<div class="tree"><div class="tree-row">${g.map(kinCell).join('')}</div><div class="tree-row two">${kinCell(p?.[0])}${kinCell(p?.[1])}</div></div>`;
+}
+
+// 신발 칸 (계획 10): 연구소 자금으로 사서 바로 신김
+export function gearHtml(s: GameState, a: Athlete): string {
+  const now = GEAR.find((g) => g.id === a.gear);
+  return `<h2>신발</h2><p class="sub">${now ? `지금: ${now.name} · ${now.text}` : '신발 없음'} · 자금 ${s.funds}</p>
+    ${GEAR.map((g) => `<button class="line" data-act="gear" data-gear="${g.id}" ${a.gear === g.id || s.funds < g.price ? 'disabled' : ''}>
+      <span>${g.name}<small>${g.text}</small></span><b>${g.price}</b></button>`).join('')}`;
 }
 
 register('athlete', {
@@ -76,6 +86,7 @@ register('athlete', {
     ${inLab ? learnable.slice(0, 8).map((k) => `<button class="line" data-act="learn" data-skill="${k.id}" ${c.skillPoints < skillCost(a, k.id) ? 'disabled' : ''}>
       <span>${esc(k.name)}${c.hints[k.id] ? ` <i class="hint">힌트 ${c.hints[k.id]}</i>` : ''}<small>${esc(k.text)}</small></span><b>${skillCost(a, k.id)}</b></button>`).join('') : ''}
     ${inLab ? `<h2>코치</h2>${c.coaches.map((id, i) => { const ci = id ? coachInfo(s, id) : null; return `<a class="line" href="#coaches/${esc(a.id)}">칸 ${i + 1}: ${ci ? `${gradeName(ci.grade)} ${esc(focusName(ci.focus))} · 친밀도 ${Math.round(c.friendship[ci.id] ?? 0)}` : '비어 있음'}</a>`; }).join('')}` : ''}
+    ${inLab ? gearHtml(s, a) : ''}
     <div class="actions">
       ${inLab ? '<button data-act="toWaiting">대기 명단으로</button>' : '<button data-act="toLab">연구소로</button>'}
       ${inLab ? `<button class="danger" data-act="retire">${confirmRetire === a.id ? '정말 은퇴할까요? 한 번 더' : '은퇴'}</button>` : ''}
@@ -84,6 +95,7 @@ register('athlete', {
   },
   act(s, act, data, id) {
     if (act !== 'retire') confirmRetire = '';
+    if (act === 'gear') { const r = buyGear(s, id, data.gear!); return r.ok ? '신발을 신겼어요' : r.reason; }
     if (act === 'learn') { const r = learnSkill(s, id, data.skill!); return r.ok ? '기술을 배웠어요' : r.reason; }
     if (act === 'toWaiting') { const r = moveToWaiting(s, id); return r.ok ? '대기 명단으로 옮겼어요' : r.reason; }
     if (act === 'toLab') { const r = moveToLab(s, id); return r.ok ? '연구소로 옮겼어요' : r.reason; }

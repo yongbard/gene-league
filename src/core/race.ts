@@ -17,6 +17,7 @@ export interface Entrant {
   aptitude: Record<string, AptLetter>;
   condition: number;
   raceMult: number;
+  gear?: string; // 신발 (계획 10)
   extraMult: number; // 종목형 코치
   grade: Grade;
   strategy: Strategy;
@@ -99,7 +100,7 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
     id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
     raceMult: raceMult(a), extraMult: owner !== 'me' ? 1 : race.event === 'mixed' // 혼합은 세 구간 종목 코치의 평균
       ? (['run', 'swim', 'fly'] as const).reduce((m, ev) => m + eventCoachMult(s, a, ev), 0) / 3 : eventCoachMult(s, a, race.event),
-    grade: a.grade, characterId: a.characterId, strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
+    grade: a.grade, characterId: a.characterId, ...(a.gear && { gear: a.gear }), strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
   };
 }
 

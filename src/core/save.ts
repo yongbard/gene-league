@@ -1,5 +1,6 @@
 // 저장·불러오기·내보내기 (설계 13: 기기 안 저장 + 백업)
 import { CHARACTERS } from '../data/characters';
+import { GEAR } from '../data/gear';
 import { EVENTS } from '../data/events';
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
@@ -27,10 +28,11 @@ const validCareer = (c: unknown) => isObj(c) && isObj(c.stats) && STATS.every((k
   && c.coaches.every((x) => x === null || isStr(x)) && allValues(c.hints, isNum) && allValues(c.friendship, isNum)
   && typeof c.slump === 'boolean' && validTarget(c.target);
 const CHAR_IDS = new Set(CHARACTERS.map((c) => c.id));
+const GEAR_IDS = new Set(GEAR.map((g) => g.id));
 const validEntries = (xs: unknown, needGenome: boolean, needCareer = false) => Array.isArray(xs)
   && xs.every((e) => isObj(e) && isStr(e.id) && isInt(e.grade, 0, 9) && (!needGenome || validGenome(e.genome))
     && (e.characterId === undefined || CHAR_IDS.has(e.characterId as string))
-    && (!needCareer || (validCareer(e.career) && isInt(e.lowBreak ?? 0, 0, 4) && (e.kin === undefined || validPair(e.kin, 0)))));
+    && (!needCareer || (validCareer(e.career) && isInt(e.lowBreak ?? 0, 0, 4) && (e.kin === undefined || validPair(e.kin, 0)) && (e.gear === undefined || GEAR_IDS.has(e.gear as string)))));
 // 가계도: 화면 글·그림 파일 이름으로 쓰이므로 글자 모양까지, 깊이는 2대까지
 const word = (x: unknown) => typeof x === 'string' && /^[a-z0-9_]{0,24}$/.test(x);
 const validLook = (l: unknown) => isObj(l) && ['heavy', 'wing', 'ocean', 'mix', 'plain'].includes(l.species as string)

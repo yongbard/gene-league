@@ -191,3 +191,40 @@ test('보정: 종목 적성 S 가 C 를 70% 이상 이김', () => {
   const w = wins(108, 400, MILE, () => [ent('S', { aptitude: { ...allB, run: 'S' } }), ent('C', { aptitude: { ...allB, run: 'C' } })], (id) => id === 'S');
   expect(w).toBeGreaterThanOrEqual(0.7);
 });
+
+// ---------- 장애물 종목 (계획 6) ----------
+const HURDLE: RaceDef = { ...RACE, event: 'hurdle' };
+
+test('장애물이 아닌 경기는 결과가 그대로 (계획 6 전 고정값)', () => {
+  const r = simulateRace(makeRng(5), RACE, [0, 1, 2, 3, 4, 5].map((i) => ent(`e${i}`, { stats: STAT(280 + i * 10) })));
+  expect(r.order).toEqual(['e4', 'e5', 'e0', 'e2', 'e1', 'e3']);
+  expect(r.replay.finish.map((x) => Math.round(x * 1000) / 1000)).toEqual([89.029, 89.517, 89.047, 90.023, 87.841, 87.965]);
+  expect(r.replay.hits ?? []).toEqual([]);
+});
+
+test('장애물 경기: 걸림이 재생 기록에 남음', () => {
+  const r = makeRng(11);
+  let hits = 0;
+  for (let k = 0; k < 20; k++) hits += simulateRace(r, HURDLE, field(6)).replay.hits!.length;
+  expect(hits).toBeGreaterThan(20);
+});
+
+test('장애물 넘기 기술이 있으면 장애물 경기에서 더 빠름', () => {
+  const r = makeRng(12);
+  let gain = 0;
+  for (let k = 0; k < 200; k++) {
+    const f = simulateRace(r, HURDLE, [ent('a', { skills: ['hurdleJump'] }), ent('b')]).replay.finish;
+    gain += f[1] - f[0];
+  }
+  expect(gain / 200).toBeGreaterThan(0.2);
+});
+
+test('보정(장애물): 능력 x1.1 인 1명은 6명 중 30 ~ 45% 우승', () => {
+  const w = wins(104, 400, { ...HURDLE }, six({ stats: STAT(330) }), (id) => id === 'star');
+  expect(w).toBeGreaterThanOrEqual(0.3);
+  expect(w).toBeLessThanOrEqual(0.45);
+});
+
+test('장애물 적성 A 는 B 들 사이에서 평균(1/6)보다 자주 이김', () => {
+  expect(wins(105, 400, HURDLE, six({ aptitude: { ...allB, hurdle: 'A' } }), (id) => id === 'star')).toBeGreaterThan(0.25);
+});

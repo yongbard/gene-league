@@ -15,6 +15,7 @@ export interface Replay {
   finish: number[]; // ids 순서의 결승 시각(초)
   skills: { t: number; i: number; skillId: string }[];
   photo: boolean;
+  hits?: { t: number; i: number }[]; // 장애물에 걸림 (장애물 경기만)
 }
 
 export const COURSE_M: Record<RaceDef['distance'], number> = { short: 1200, mile: 1600, middle: 2000, long: 2600 };
@@ -26,7 +27,10 @@ export const STRATEGY_PACE: Record<Strategy, [number, number, number]> = {
   closer: [0.94, 0.955, 1.025],
 };
 // 보정값 (작업 3 보정 시험으로 맞춤). 막판 스퍼트는 남은 체력 비율만큼 (아껴 둔 작전이 막판에 빠름)
-export const BALANCE = { speedExp: 0.07, formSd: 0.012, fitStep: 0.004, spurt: 0.2, gutsLate: 0.03, paceWar: 1.4, block: 0.18 };
+export const BALANCE = { speedExp: 0.07, formSd: 0.012, fitStep: 0.004, spurt: 0.2, gutsLate: 0.03, paceWar: 1.4, block: 0.18,
+  hurdleDip: 0.04, hurdleKnock: 0.05, hurdleHit: 0.3 }; // 장애물(계획 6): 넘을 때 속도 감소, 걸림 확률(/판단), 걸리면 감소
+// 장애물은 100m 마다, 결승선 위는 없음
+export const hurdleXs = (L: number): number[] => Array.from({ length: Math.ceil(L / 100) - 1 }, (_, k) => (k + 1) * 100);
 // 평균 선수(rel 1, 선행형)가 끝날 때 남기는 체력
 const LEFT: Record<RaceDef['distance'], number> = { short: 0.45, mile: 0.3, middle: 0.15, long: 0 };
 const PHASE_END = [0.1, 0.66, 1];
@@ -45,10 +49,10 @@ function drainPerMeter(distance: RaceDef['distance']): number {
 
 function mergeMods(list: (RaceMod | undefined)[]): Required<Omit<RaceMod, 'event'>> & { event: Record<string, number> } {
   const m = { top: 1, late: 1, hpMax: 1, drain: 1, midDrain: 1, accel: 1, startAccel: 1, lateAccel: 1, noise: 1, skill: 0,
-    blockChance: 1, blockSoft: false, cup: 1, behind: 1, secondWind: 0, event: { run: 1, swim: 1, fly: 1 } as Record<string, number> };
+    blockChance: 1, blockSoft: false, cup: 1, behind: 1, secondWind: 0, hurdle: 1, event: { run: 1, swim: 1, fly: 1, hurdle: 1 } as Record<string, number> };
   for (const x of list) {
     if (!x) continue;
-    for (const k of ['top', 'late', 'hpMax', 'drain', 'midDrain', 'accel', 'startAccel', 'lateAccel', 'noise', 'blockChance', 'cup', 'behind'] as const) m[k] *= x[k] ?? 1;
+    for (const k of ['top', 'late', 'hpMax', 'drain', 'midDrain', 'accel', 'startAccel', 'lateAccel', 'noise', 'blockChance', 'cup', 'behind', 'hurdle'] as const) m[k] *= x[k] ?? 1;
     m.skill += x.skill ?? 0;
     m.secondWind += x.secondWind ?? 0;
     m.blockSoft ||= !!x.blockSoft;
@@ -64,7 +68,7 @@ interface Runner {
   x: number; v: number; done: boolean; finish: number; tired: boolean; wound: boolean;
   blockedUntil: number; blockRolled: [boolean, boolean];
   active: { id: string; when: string; from: number; used: boolean }[];
-  uniqueAt: number; boosts: Boost[];
+  uniqueAt: number; boosts: Boost[]; hurdle: number; nextH: number;
 }
 
 export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { order: string[]; replay: Replay; hpLeft: number[] } {
@@ -85,6 +89,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     const pTop = passive.reduce((x, k) => x * (k.top ?? 1), 1);
     const pDrain = passive.reduce((x, k) => x * (k.drain ?? 1), 1);
     const pNoise = passive.reduce((x, k) => x * (k.noise ?? 1), 1);
+    const pHurdle = passive.reduce((x, k) => x * (k.hurdle ?? 1), 1);
     const eventApt = e.aptitude[race.event];
     const stubborn = e.personality === 'stubborn' ? (eventApt === 'S' || eventApt === 'A' ? 1.02 : 0.98) : 1;
     const fit = 1 + BALANCE.fitStep * fitScore(e.aptitude, e.personality, e.strategy, race.distance);
@@ -104,11 +109,11 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       e, rel, mods, top, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
       skillChance: Math.min(0.9, 0.45 * Math.sqrt(rel.wits) + mods.skill),
       x: 0, v: 0, done: false, finish: Infinity, tired: false, wound: false,
-      blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [],
+      blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [], hurdle: mods.hurdle * pHurdle, nextH: 100,
     };
   });
 
-  const replay: Replay = { length: L, step: FRAME, ids: entrants.map((e) => e.id), x: [runners.map(() => 0)], finish: [], skills: [], photo: false };
+  const replay: Replay = { length: L, step: FRAME, ids: entrants.map((e) => e.id), x: [runners.map(() => 0)], finish: [], skills: [], photo: false, hits: [] };
   const fire = (ru: Runner, i: number, t: number, id: string, speed = 0, dur = 0, accel = 1, heal = 0) => {
     replay.skills.push({ t: Math.round(t * 10) / 10, i, skillId: id });
     if (dur) ru.boosts.push({ speed, accel, until: t + dur });
@@ -178,6 +183,13 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       if (ru.hp <= 0 && !ru.wound) {
         ru.wound = true;
         if (ru.mods.secondWind) ru.hp += ru.mods.secondWind * ru.hpMax;
+      }
+      // 장애물: 장애물 경기에서만 난수를 씀 (다른 종목 결과는 그대로)
+      if (race.event === 'hurdle' && ru.x + dx >= ru.nextH && ru.nextH < L) {
+        ru.nextH += 100;
+        const hit = rand(r) < BALANCE.hurdleKnock / ru.rel.wits * ru.hurdle;
+        ru.v *= 1 - (hit ? BALANCE.hurdleHit : BALANCE.hurdleDip) * ru.hurdle;
+        if (hit) replay.hits!.push({ t, i });
       }
       if (ru.x + dx >= L) { ru.finish = t + (L - ru.x) / ru.v; ru.done = true; }
       ru.x += dx;

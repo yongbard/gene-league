@@ -120,7 +120,7 @@ test('리그 5개, 리그마다 12경기(정규 10 + 컵 2), 턴, 라이벌 도�
     expect(rs.filter((r) => r.kind === 'cup').map((r) => r.turn)).toEqual([12, 24]);
     expect(rs.filter((r) => r.rivalChallenge).map((r) => r.turn)).toEqual([9, 19]);
     expect(rs.every((r) => r.league === l)).toBe(true);
-    expect(new Set(rs.map((r) => r.event)).size).toBe(3);
+    expect(new Set(rs.map((r) => r.event)).size).toBe(4); // 계획 6: 장애물 더함
     for (const r of rs) { expect(ids.has(r.id)).toBe(false); ids.add(r.id); }
   }
 });

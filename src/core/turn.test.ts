@@ -222,7 +222,7 @@ test('챔피언스 1위는 그대로, 루키 6위는 그대로, 가운데는 잔
   expect(s.league).toBe(2);
 });
 
-test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5), 남은 경기가 없으면 null', () => {
+test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5 또는 L0-21), 남은 경기가 없으면 null', () => {
   const s = setup(1);
   const a = s.athletes[0];
   for (const id of ['apt_run', 'apt_swim', 'apt_fly', 'apt_hurdle', 'apt_short', 'apt_mile', 'apt_middle', 'apt_long']) a.genome[id] = [{ id: 'v0', dom: false }, { id: 'v0', dom: false }];
@@ -230,7 +230,8 @@ test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5), 남은 �
   a.genome.apt_mile = [{ id: 'v4', dom: false }, { id: 'v4', dom: false }];
   a.genome.fin = [{ id: 'noFin', dom: false }, { id: 'noFin', dom: false }];
   setTargets(s);
-  expect(a.career.target).toMatchObject({ raceId: 'L0-5', met: false });
+  expect(['L0-5', 'L0-21']).toContain(a.career.target!.raceId); // 계획 6 일정부터 수영·마일이 둘
+  expect(a.career.target!.met).toBe(false);
   expect(a.career.target!.place).toBeGreaterThanOrEqual(1);
   s.turn = 23;
   setTargets(s);
@@ -331,4 +332,10 @@ test('경기 화면 정보에 고유 캐릭터 id 와 자기 옷 (컷인 카드 
   const runner = r.ok ? r.value.races[0].show.runners.find((x) => x.id === a.id)! : null!;
   expect(runner.characterId).toBe('serin');
   expect(runner.look.outfit?.shirt).toBe('white');
+});
+
+test('일정: 정규전에 장애물 2경기 ("장애물전")', () => {
+  const hs = leagueRaces(0).filter((r) => r.event === 'hurdle');
+  expect(hs).toHaveLength(2);
+  expect(hs.every((r) => r.rivalChallenge || r.name.includes('장애물'))).toBe(true); // 도전전은 도전전 이름
 });

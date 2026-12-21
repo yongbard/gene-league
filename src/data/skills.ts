@@ -1,7 +1,7 @@
 // 기술: 일반 20개 + 고유 캐릭터마다 고유 기술 1개 (설계 6-4). 효과 숫자는 계획 3 경기에서
 import { CHARACTERS } from './characters';
 
-export type SkillTag = 'speed' | 'stamina' | 'power' | 'guts' | 'wits' | 'run' | 'swim' | 'fly' | 'any';
+export type SkillTag = 'speed' | 'stamina' | 'power' | 'guts' | 'wits' | 'run' | 'swim' | 'fly' | 'hurdle' | 'any';
 export interface SkillDef { id: string; name: string; cost: number; kind: 'general' | 'unique'; tag: SkillTag; text: string }
 
 const g = (id: string, name: string, tag: SkillTag, cost: number, text: string): SkillDef => ({ id, name, cost, kind: 'general', tag, text });
@@ -19,7 +19,7 @@ export const SKILLS: readonly SkillDef[] = [
   g('findGap', '틈 찾기', 'wits', 140, '막혔을 때 빠져나갈 길을 찾는다'),
   g('positioning', '위치 선정', 'wits', 120, '작전에 맞는 자리를 빨리 잡는다'),
   g('trackRun', '트랙 질주', 'run', 150, '달리기 경기에서 빨라진다'),
-  g('hurdleJump', '장애물 넘기', 'run', 140, '장애물에서 속도를 덜 잃는다'),
+  g('hurdleJump', '장애물 넘기', 'hurdle', 140, '장애물에서 속도를 덜 잃는다'),
   g('waveCut', '물살 가르기', 'swim', 150, '수영 경기에서 빨라진다'),
   g('diveSwim', '잠영', 'swim', 140, '출발과 반환점에서 앞선다'),
   g('thermalRide', '상승 기류 타기', 'fly', 150, '비행 경기에서 빨라진다'),

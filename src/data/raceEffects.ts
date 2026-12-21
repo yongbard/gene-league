@@ -1,6 +1,6 @@
 // 기술·특성·성격의 경기 효과 (계획 3 시작값 표). 곱하는 값은 배수, skill·secondWind 는 더하는 값
 export type Strategy = 'front' | 'stalker' | 'mid' | 'closer';
-export type RaceEvent = 'run' | 'swim' | 'fly';
+export type RaceEvent = 'run' | 'swim' | 'fly' | 'hurdle';
 
 export interface SkillRace {
   when: 'start' | 'middle' | 'late' | 'tired' | 'blocked' | 'chased' | 'close' | 'behind' | 'passive';
@@ -14,13 +14,14 @@ export interface SkillRace {
   top?: number; // 수동: 최고 속도 배수
   drain?: number; // 수동: 닳는 양 배수
   noise?: number; // 수동: form 흔들림 배수
+  hurdle?: number; // 수동: 장애물에서 잃는 속도·걸림 확률 배수
 }
 
 export interface RaceMod {
   top?: number; late?: number; hpMax?: number; drain?: number; midDrain?: number;
   accel?: number; startAccel?: number; lateAccel?: number; noise?: number; skill?: number;
   blockChance?: number; blockSoft?: boolean; event?: Partial<Record<RaceEvent, number>>;
-  cup?: number; behind?: number; secondWind?: number;
+  cup?: number; behind?: number; secondWind?: number; hurdle?: number;
 }
 
 export const SKILL_RACE: Record<string, SkillRace> = {
@@ -36,7 +37,7 @@ export const SKILL_RACE: Record<string, SkillRace> = {
   findGap: { when: 'blocked', unblock: true, speed: 0.4, dur: 2 },
   positioning: { when: 'start', accel: 1.5, dur: 4 },
   trackRun: { when: 'passive', event: 'run', top: 1.015 },
-  hurdleJump: { when: 'passive', event: 'run', top: 1.005 },
+  hurdleJump: { when: 'passive', event: 'hurdle', hurdle: 0.5 },
   waveCut: { when: 'passive', event: 'swim', top: 1.015 },
   diveSwim: { when: 'start', event: 'swim', accel: 2, dur: 3 },
   thermalRide: { when: 'passive', event: 'fly', top: 1.015 },
@@ -56,7 +57,7 @@ export const TRAIT_RACE: Record<string, RaceMod> = {
   steadyPace: { midDrain: 0.93 }, endlessHeart: { hpMax: 1.08 }, ironLung: { hpMax: 1.05 },
   deepBreath: { hpMax: 1.04 }, secondWind: { secondWind: 0.15 },
   coolBlood: { noise: 0.8 }, focus: { noise: 0.8 }, clearMind: { skill: 0.05 }, cornerSense: { skill: 0.05 },
-  sharpEyes: { blockChance: 0.5 }, thickHide: { blockSoft: true }, ironFrame: { blockSoft: true }, lowCenter: { blockSoft: true },
+  sharpEyes: { blockChance: 0.5 }, thickHide: { blockSoft: true }, ironFrame: { blockSoft: true }, lowCenter: { blockSoft: true, hurdle: 0.8 },
   titanBlood: { accel: 1.08 }, powerKick: { accel: 1.2 }, bigStage: { cup: 1.02 },
   stormBorn: { event: { fly: 1.02 } }, windRider: { event: { fly: 1.03 } }, waterSense: { event: { swim: 1.03 } },
   crowdFuel: { behind: 1.02 },

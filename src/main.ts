@@ -13,6 +13,7 @@ import './ui/settings';
 import './ui/league';
 import './ui/credits';
 import './ui/book';
+import './ui/market';
 import { getState, start } from './ui/app';
 import { demoWatch } from './ui/turn';
 

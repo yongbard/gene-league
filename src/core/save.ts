@@ -54,6 +54,7 @@ function valid(x: unknown): x is GameState {
   if (!['gems', 'funds', 'coins', 'nextId'].every((k) => isNum(x[k]))) return false;
   if (!['athletes', 'waiting'].every((k) => validEntries(x[k], true, true)) || !validEntries(x.genes, true)) return false;
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
+  if (x.marketBought !== undefined && !(Array.isArray(x.marketBought) && x.marketBought.every((m) => typeof m === 'string' && /^m\d{1,4}-\d{1,2}-\d$/.test(m)))) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;
   if (!isInt(x.league, 0, 4) || !allValues(x.standings, isNum)) return false;

@@ -167,3 +167,11 @@ test('신발(계획 10): 아는 신발이면 열리고, 모르는 신발 이름�
   (a as { gear: string }).gear = '<img src=x>';
   expect(importSave(exportSave(s))).toBeNull();
 });
+
+test('거래(계획 12): 산 제안 목록은 글자 모양까지 확인', () => {
+  const s = newGame(1);
+  s.marketBought = ['m1-1-0'];
+  expect(importSave(exportSave(s))).toEqual(s);
+  s.marketBought = ['<b>'];
+  expect(importSave(exportSave(s))).toBeNull();
+});

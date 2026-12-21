@@ -68,6 +68,7 @@ export interface GameState {
   rivals: RivalLab[];
   league: number; // 0 루키 ~ 4 챔피언스
   standings: Record<string, number>; // 이번 시즌 연구소 점수 ('me' + 라이벌 id)
+  marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };

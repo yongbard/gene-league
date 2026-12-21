@@ -339,3 +339,4 @@
 - 자동 명단(src/tools/gen_roster.py → src/data/characters_gen.ts): 이름 두 글자, 기술 "앞말 뒷말"(설명 자동), 모습은 LPC 팔레트 안 무작위. 묶음마다 유니크 24 · 전설 13 · 신화 7. 첫 묶음 u37 ~ u80
 - 시험이 명단 수를 직접 세지 않고 묶음 수로 계산하게 바꿈(이름·기술 이름 겹침도 확인)
 - 첫 묶음 카드: 후보 비교표 results/cards/sheet_4.png ~ sheet_7.png, 고른 번호 모두 1(u58 만 3, 바지 색이 참고와 같게). 깜빡임·날개 확인 results/cards/plan15_b1_check.png. 고유 캐릭터 80명, 새 카드 44장 합 약 2.2MB(전체 카드 폴더 u37 ~ u80 포함 2.9MB). 시험 283개
+- 12-21 사용자: "일단 생성만해줘 네트워크 곧 끊길예정" → 남은 묶음 2 ~ 6 을 src/tools/run_batches.ps1 로 사람 없이 차례로(명단 → 참고 그림 → 후보 4장 → 후보 1 자동 → 마무리 → 로컬 커밋, push 안 함). 로그 logs/run_batches.log, 묶음마다 logs/gen_cards-b{n}.log 등. 네트워크가 돌아오면: 비교표 results/cards/sheet_*.png 를 보고 바꿀 번호만 picks.json 에서 고쳐 finish_cards.py 다시 → 시험 → 검토 → push

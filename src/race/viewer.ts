@@ -10,6 +10,8 @@ import { APT_NAMES, gradeColor, gradeName } from '../ui/format';
 import { commentary } from './commentary';
 import { makeDirector, zoom } from './director';
 import { hurdleUnits, laneWidth, playRate, positionsAt, TRACK_UNITS } from './playback';
+import { COURSE_SHAPES } from '../data/courses';
+import { makePath } from './path';
 import { buildCourse, makeRunner, makeScene, VIEWS, type RunnerMesh } from './scene';
 import { runnerSheet } from './sprites';
 
@@ -64,11 +66,12 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   const mine = rp.ids.map((id) => race.labels[id] === '');
   const laneW = laneWidth(n), cz = (n - 1) * laneW / 2;
 
-  const { scene, cam } = makeScene(engine, show.event);
+  const { scene, cam } = makeScene(engine);
   const hurdles = show.event === 'hurdle' ? hurdleUnits(rp) : [];
-  const flow = buildCourse(scene, show.event, n, laneW, hurdles);
+  const path = makePath(COURSE_SHAPES[show.event], TRACK_UNITS, cz);
+  buildCourse(scene, show.event, n, laneW, path, hurdles);
   const sheets = await Promise.all(rp.ids.map((_, i) => runnerSheet(runnerOf(i).look, 1)));
-  const meshes: RunnerMesh[] = sheets.map((sh, i) => makeRunner(scene, sh, i * laneW, show.event, { mine: mine[i], wing: runnerOf(i).look.wing, seed: i, hurdles }));
+  const meshes: RunnerMesh[] = sheets.map((sh, i) => makeRunner(scene, sh, path, { mine: mine[i], seed: i, hurdles }));
 
   const $ = <T extends HTMLElement>(c: string) => el.querySelector<T>(c)!;
   const hud = $('.rv-hud'), shotEl = $('.rv-shot'), say = $('.rv-say'), team = $('.rv-team'), banner = $('.rv-banner'), result = $('.rv-result');
@@ -147,7 +150,6 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       }
       if (focus && realT >= focus.until) { focus = null; cut.classList.remove('on'); }
 
-      flow(realT);
       // 장애물에 걸린 선수: 그 자리의 막대를 넘어뜨림
       while (nextHit < (rp.hits ?? []).length && rp.hits![nextHit].t <= simT) {
         const h = rp.hits![nextHit++], hx = positionsAt(rp, h.t)[h.i] * W;
@@ -155,7 +157,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
         const bar = scene.getMeshByName(`h${k}_${h.i}`);
         if (bar) { bar.unfreezeWorldMatrix(); bar.rotation.z = -1.3; } // 발을 축으로 앞으로 넘어짐
       }
-      xs.forEach((x, i) => meshes[i].setPos(x, i * laneW, realT, Math.floor(x * 2.2) % 8));
+      xs.forEach((x, i) => meshes[i].setPos(x, i * laneW - cz, realT, Math.floor(x * 2.2) % 8));
       xs.forEach((x, i) => { dots[i].style.left = `${Math.min(100, (x / TRACK_UNITS) * 100)}%`; });
       // 결승한 선수는 결승 시각 순, 아직이면 위치 순
       const done_ = (i: number) => simT >= rp.finish[i];
@@ -176,6 +178,9 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       shotEl.textContent = shot.label + (slow ? ' · 느린 화면' : '');
       shotEl.hidden = !shotEl.textContent;
       camPos.set(...V.pos(fx, cz)); camTgt.set(...V.tgt(fx, cz));
+      // 시점 표는 곧은 트랙 기준 → 선두 자리의 길 방향에 붙여 돌림 (휘는 트랙, 계획 8)
+      const q = path.pose(fx), c = Math.cos(q.a), sn = Math.sin(q.a);
+      for (const v of [camPos, camTgt]) { const d = v.x - fx, side = v.z - cz; v.set(q.x + c * d - sn * side, v.y, q.z + sn * d + c * side); }
       if (shot.view !== 'close') {
         const off = camPos.subtract(camTgt), half = off.length() * Math.tan(cam.fov / 2);
         camPos.copyFrom(camTgt.add(off.scale(zoom(shot.spread, half))));

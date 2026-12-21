@@ -4,11 +4,13 @@ import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import { Scene } from '@babylonjs/core/scene';
 import { expect, test } from 'vitest';
 import { TRACK_UNITS } from './playback';
-import { baseY, buildCourse, buildHurdles } from './scene';
+import { COURSE_SHAPES } from '../data/courses';
+import { makePath } from './path';
+import { buildCourse, buildHurdles } from './scene';
 
 test('장애물 25개 x 15레인: 그리는 원본은 하나, 나머지는 복제, 이름으로 찾고 발이 땅(넘어뜨려도 뜨지 않음)', () => {
   const scene = new Scene(new NullEngine());
-  buildHurdles(scene, Array.from({ length: 25 }, (_, k) => (k + 1) * 6), 15, 0.8);
+  buildHurdles(scene, Array.from({ length: 25 }, (_, k) => (k + 1) * 6), 15, 0.8, makePath(COURSE_SHAPES.run, TRACK_UNITS, 5.6));
   const hs = scene.meshes.filter((m) => /^h\d+_\d+$/.test(m.name));
   expect(hs).toHaveLength(375);
   expect(hs.every((m) => m instanceof InstancedMesh)).toBe(true);
@@ -22,16 +24,26 @@ test('장애물 25개 x 15레인: 그리는 원본은 하나, 나머지는 복�
 // 노드 시험에는 캔버스가 없어 글자판(DynamicTexture)만 빈 그리기로
 (globalThis as Record<string, unknown>).OffscreenCanvas ??= class { constructor(public width: number, public height: number) {} getContext() { return new Proxy({}, { get: () => () => {} }); } };
 
-test('혼합 코스(12-21 사용자: 물 빼고 경기장으로): 트랙 하나와 끝 1/3 고리 문, 물 없음, 수영 구간도 달리기 높이, 비행은 위, 경계에서 이어짐', () => {
+test('모든 경기장(계획 8): 트랙 하나, 물·고리 문 없음, 결승선은 길 끝 방향으로 놓임', () => {
+  for (const ev of ['run', 'swim', 'fly', 'hurdle', 'mixed'] as const) {
+    const scene = new Scene(new NullEngine());
+    const path = makePath(COURSE_SHAPES[ev], TRACK_UNITS, 2.5);
+    buildCourse(scene, ev, 6, 1, path);
+    expect(scene.meshes.filter((m) => m.name === 'track')).toHaveLength(1);
+    expect(scene.getMeshByName('water')).toBeNull();
+    expect(scene.meshes.some((m) => m.name.startsWith('ring'))).toBe(false);
+    const fin = scene.getMeshByName('fin')!, end = path.pose(TRACK_UNITS);
+    expect(fin.position.x).toBeCloseTo(end.x);
+    expect(fin.position.z).toBeCloseTo(end.z);
+    expect(fin.rotation.y).toBeCloseTo(-end.a);
+  }
+});
+
+test('장애물은 길 방향으로 돌려 놓임', () => {
   const scene = new Scene(new NullEngine());
-  buildCourse(scene, 'mixed', 6, 1);
-  expect(scene.getMeshByName('track')).toBeTruthy();
-  expect(scene.getMeshByName('water')).toBeNull();
-  expect(scene.meshes.filter((m) => m.name.startsWith('ring')).every((m) => m.position.x > TRACK_UNITS * 2 / 3)).toBe(true);
-  expect(scene.meshes.some((m) => m.name.startsWith('ring'))).toBe(true);
-  const F = TRACK_UNITS, run = baseY('mixed', F * 0.1), swim = baseY('mixed', F * 0.5), fly = baseY('mixed', F * 0.9);
-  expect(swim).toBe(run);
-  expect(run).toBeLessThan(fly);
-  expect(Math.abs(baseY('mixed', F * 2 / 3 - 0.01) - baseY('mixed', F * 2 / 3 + 0.01))).toBeLessThan(0.05);
-  expect(baseY('run', F * 0.5)).toBe(run);
+  const path = makePath(COURSE_SHAPES.swim, TRACK_UNITS, 2.5);
+  buildHurdles(scene, [60], 6, 1, path);
+  const h = scene.getMeshByName('h0_0')!, [x, z] = path.at(60, -2.5);
+  expect([h.position.x, h.position.z].map((v) => Math.round(v * 1000))).toEqual([x, z].map((v) => Math.round(v * 1000)));
+  expect(h.rotation.y).toBeCloseTo(-path.pose(60).a);
 });

@@ -142,3 +142,10 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rvl-big em { display: block; font-style: normal; margin-top: 6px; color: var(--accent); }
 .rvl-ok { min-width: 160px; }
 @media (prefers-reduced-motion: reduce) { .rvl-cap, .rvl-cap.up, .rvl-slot.open .rvl-res, .rvl-big { animation: none; transition: none; } }
+/* 도감 (계획 5): 못 가진 것은 실루엣 */
+.book { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 6px; margin-top: 10px; }
+.book a { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.book b { font-size: 12px; margin-top: 4px; }
+.book small { color: var(--dim); font-size: 11px; }
+.locked .gcard img, .locked .gcard canvas { filter: brightness(0) opacity(.45); }
+.locked .gcard .spark { display: none; }

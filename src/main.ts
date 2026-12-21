@@ -12,6 +12,7 @@ import './ui/coaches';
 import './ui/settings';
 import './ui/league';
 import './ui/credits';
+import './ui/book';
 import { getState, start } from './ui/app';
 import { demoWatch } from './ui/turn';
 

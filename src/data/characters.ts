@@ -1,4 +1,4 @@
-// 유니크 이상 고유 캐릭터 (설계 6-3). 1단계 24명: 유니크 12, 전설 6, 신화 3, 초월·불멸·기원 1씩
+// 유니크 이상 고유 캐릭터 (설계 6-3). 36명: 유니크 18, 전설 10, 신화 5, 초월·불멸·기원 1씩 (1단계 24 + 계획 14 12명)
 // 명단: docs/2026-12-17-roster.md (계획 4). 모습은 LPC 부품·공식 팔레트 이름, 카드 그림과 경기에서 같은 모습
 import type { Grade } from '../core/grades';
 import type { Species } from '../core/genome';
@@ -78,4 +78,17 @@ export const CHARACTERS: readonly CharacterDef[] = [
   ch('u22', '에테르', 7, 'moody', 'mid', 'prodigy', '천재의 직감', '누구보다 먼저 승부처를 안다', 'f mwf lavender idol violet shirt purple black white violet tiara,shades', 'mysterious knowing smile'),
   ch('u23', '오르도', 8, 'stubborn', 'stalker', 'ageless', '불멸의 심장', '몇 번을 지쳐도 다시 뛴다', 'm mw black long white tank yellow black yellow gold horns', 'ancient stern face'),
   ch('u24', '제네시스', 9, 'calm', 'closer', 'lightning', '최초의 빛', '모든 유전자의 시작, 마지막 순간 빛이 된다', 'f mwf light long gold shirt white white white gold tiara,scarf', 'serene divine smile'),
+  // 계획 14 (12-21 사용자 "알아서 전체적으로"): 트랙 경기에 맞춘 12명 더. 유니크 6, 전설 4, 신화 2
+  ch('u25', '레온', 4, 'competitive', 'front', 'longStride', '스타트 블록', '총소리와 함께 블록을 박차고 나간다', 'm - light swoop ginger shirt red black white - -', 'eager confident grin'),
+  ch('u26', '유리', 4, 'calm', 'stalker', 'ironLung', '곡선의 여왕', '원형 커브를 한 번도 흔들리지 않고 돈다', 'f f pale_green long navy shirt sky navy white - -', 'calm confident smile'),
+  ch('u27', '타오', 4, 'social', 'mid', 'sharpEyes', '칼날 코너', '코너 안쪽을 칼처럼 베어 들어간다', 'm w amber messy1 black shirt orange black orange ash bandana', 'sharp playful grin'),
+  ch('u28', '보라', 4, 'diligent', 'stalker', 'lowCenter', '허들 리듬', '세 걸음마다 허들을 넘는 리듬을 지킨다', 'f m brown bob violet tank purple black white - bandana', 'focused determined look'),
+  ch('u29', '진', 4, 'timid', 'closer', 'secondWind', '숨은 추격자', '아무도 모르게 뒤에서 거리를 좁힌다', 'm - olive bangs chestnut shirt gray charcoal black - scarf', 'quiet shy smile'),
+  ch('u30', '한별', 4, 'moody', 'front', 'quickStart', '별똥 스타트', '출발선에서 별똥별처럼 튀어 나간다', 'f w light pigtails gold shirt yellow white yellow gold -', 'excited sparkling eyes'),
+  ch('u31', '카산', 5, 'stubborn', 'front', 'painTolerance', '철인 레이스', '몇 바퀴를 돌아도 속도가 떨어지지 않는다', 'm mf blue buzzcut black tank teal charcoal black - shades', 'unshakable stern face'),
+  ch('u32', '세라', 5, 'competitive', 'closer', 'bigStage', '피날레', '관중 함성이 가장 클 때 결승선을 가른다', 'f - light long_messy rose shirt white red red - tiara', 'proud dazzling smile'),
+  ch('u33', '루크', 5, 'calm', 'mid', 'clearMind', '흐름 설계', '레이스 전체를 머릿속에 그리고 뛴다', 'm w light swoop platinum shirt navy white navy white shades', 'calm analytical gaze'),
+  ch('u34', '미르', 5, 'social', 'stalker', 'longPrime', '한 바퀴 더', '다들 지칠 때 한 바퀴 더 뛸 힘이 남아 있다', 'f f pale_green pixie blue shirt teal sky white - scarf', 'cheerful gentle smile'),
+  ch('u35', '아론', 6, 'competitive', 'front', 'lightning', '번개 질주', '트랙 위에 번개 자국을 남긴다', 'm mw bronze long_messy white tank black yellow white gold horns', 'fierce electric glare'),
+  ch('u36', '이브', 6, 'calm', 'closer', 'coolBlood', '완벽한 레이스', '처음부터 끝까지 한 치의 낭비도 없다', 'f wf lavender long white shirt purple white lavender violet tiara', 'serene perfect smile'),
 ];

@@ -9,9 +9,9 @@ import { makeAthlete, newGame } from '../core/state';
 
 const count = (gs: number[]) => gs.reduce<Record<number, number>>((m, g) => ({ ...m, [g]: (m[g] ?? 0) + 1 }), {});
 
-test('고유 캐릭터 24명: 등급 수, id 겹침 없음, 이름·기술 다 정함', () => {
-  expect(count(CHARACTERS.map((c) => c.grade))).toEqual({ 4: 12, 5: 6, 6: 3, 7: 1, 8: 1, 9: 1 });
-  expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(24);
+test('고유 캐릭터 36명 (계획 14: +12): 등급 수, id 겹침 없음, 이름·기술 다 정함', () => {
+  expect(count(CHARACTERS.map((c) => c.grade))).toEqual({ 4: 18, 5: 10, 6: 5, 7: 1, 8: 1, 9: 1 });
+  expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(36);
   for (const c of CHARACTERS) {
     expect(c.name).not.toMatch(/미정/);
     expect(c.skill).not.toMatch(/미정/);

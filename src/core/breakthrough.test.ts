@@ -72,9 +72,9 @@ test('breakBonus', () => {
   expect(breakBonus(1, 1)).toBeCloseTo(0.025);
 });
 
-test('데이터: 고유 24명(12/6/3/1/1/1), 코치 30명(8/7/6/4/3/1/1), id 겹침 없음', () => {
+test('데이터: 고유 36명(18/10/5/1/1/1), 코치 30명(8/7/6/4/3/1/1), id 겹침 없음', () => {
   const count = (gs: Grade[]) => [4, 5, 6, 7, 8, 9].map((g) => gs.filter((x) => x === g).length);
-  expect(count(CHARACTERS.map((c) => c.grade))).toEqual([12, 6, 3, 1, 1, 1]);
+  expect(count(CHARACTERS.map((c) => c.grade))).toEqual([18, 10, 5, 1, 1, 1]);
   expect([0, 1, 2, 3, 4, 5, 6].map((g) => COACHES.filter((c) => c.grade === g).length)).toEqual([8, 7, 6, 4, 3, 1, 1]);
   const ids = [...CHARACTERS.map((c) => c.id), ...COACHES.map((c) => c.id)];
   expect(new Set(ids).size).toBe(ids.length);

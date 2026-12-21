@@ -3,6 +3,7 @@ import { toGene } from '../core/birth';
 import { pull } from '../core/gacha';
 import { load, save } from '../core/save';
 import { newGame, type GameState } from '../core/state';
+import { mountCards } from './card';
 
 export interface Screen {
   title: string;
@@ -50,10 +51,12 @@ function render(): void {
   const screen = screens[name] ?? screens.lab;
   const tab = screens[name] ? name : 'lab';
   document.title = `${screen.title} · 유전자 리그`;
-  document.getElementById('app')!.innerHTML = `
+  const app = document.getElementById('app')!;
+  app.innerHTML = `
     <main class="screen">${screen.render(state, decodeURIComponent(arg))}</main>
     ${toast && Date.now() < toastUntil ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
     <nav class="tabs">${TABS.map(([k, label]) => `<a href="#${k}" class="${k === tab ? 'on' : ''}">${label}</a>`).join('')}</nav>`;
+  mountCards(app);
 }
 
 export function commit(): void {

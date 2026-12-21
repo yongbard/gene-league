@@ -3,6 +3,7 @@ import { COACHES } from '../data/coaches';
 import { assignCoach, coachInfo } from '../core/coaching';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
+import { defCard } from './card';
 import { athleteName, focusName, gradeColor, gradeName } from './format';
 
 const KIND: Record<string, string> = { training: '훈련형', event: '종목형', support: '지원형' };
@@ -31,7 +32,7 @@ register('coaches', {
       ${id ? `<button class="btn" data-act="clear" data-slot="${i}">빼기</button>` : ''}</div>`).join('')}
     <h2>가진 코치 ${owned(s).length}명</h2>
     ${owned(s).map((c) => { const h = holder(c.id); return `<button class="line" data-act="put" data-id="${esc(c.id)}" ${h ? 'disabled' : ''}>
-      <span><span class="grade" style="--grade:${gradeColor(c.grade)}">${gradeName(c.grade)}</span> ${esc(coachName(s, c.id))}
+      ${defCard(c.id, 'small')}<span style="flex:1"><span class="grade" style="--grade:${gradeColor(c.grade)}">${gradeName(c.grade)}</span> ${esc(coachName(s, c.id))}
       <small>${KIND[c.kind]} · ${esc(focusName(c.focus))} · ${esc(c.breakLevel)}돌${h ? ` · ${esc(athleteName(h))} 담당` : ''}</small></span></button>`; }).join('') || '<p class="empty">코치가 없어요. 코치 뽑기나 은퇴로 얻어요.</p>'}`;
   },
   act(s, act, data, arg) {

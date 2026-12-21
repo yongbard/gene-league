@@ -24,6 +24,7 @@ export interface Entrant {
   traits: string[];
   skills: string[];
   look: Look;
+  characterId?: string; // 컷인 카드 그림
 }
 
 export type { Strategy };
@@ -94,7 +95,7 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
   return {
     id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
     raceMult: raceMult(a), extraMult: owner === 'me' ? eventCoachMult(s, a, race.event) : 1,
-    grade: a.grade, strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
+    grade: a.grade, characterId: a.characterId, strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
   };
 }
 

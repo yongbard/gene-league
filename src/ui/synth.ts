@@ -5,6 +5,7 @@ import { BIRTH_COST, breed, type BirthOutcome } from '../core/birth';
 import { express, predict } from '../core/genome';
 import type { GameState, GeneRecord } from '../core/state';
 import { esc, register } from './app';
+import { athleteCard, defCard } from './card';
 import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
 
 let sel: string[] = [];
@@ -39,6 +40,7 @@ function resultView(s: GameState, r: BirthOutcome): string {
   return `<div class="panel" style="text-align:center;border:2px solid ${r.grade === 9 ? 'var(--accent)' : gradeColor(r.grade)}">
     <p class="sub">${r.pityHit ? '탄생 천장!' : '탄생'}</p>
     <h1 style="color:${r.grade === 9 ? 'var(--accent)' : gradeColor(r.grade)}">${gradeName(r.grade)}</h1>
+    ${r.athlete ? athleteCard(r.athlete, 'large') : defCard(r.character, 'large')}
     ${ch ? `<p><b>${esc(ch.name)}</b></p>` : ''}
     ${r.dup === 'break' ? `<p>이미 있는 캐릭터 → 돌파 ${s.charBreak[r.character!]}돌!</p>` : r.dup === 'coins' ? '<p>이미 다 돌파함 → 코인</p>' : ''}
     ${r.athlete ? `<a class="btn" href="#athlete/${esc(r.athlete.id)}">선수 보기</a>` : ''}</div>`;

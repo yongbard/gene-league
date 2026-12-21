@@ -5,6 +5,7 @@ import { leagueRank } from '../core/turn';
 import { express } from '../core/genome';
 import { LAB_SLOTS, type Athlete, type GameState } from '../core/state';
 import { esc, register } from './app';
+import { athleteCard as artCard } from './card';
 import { athleteName, gradeColor, gradeName, SPECIES_NAMES } from './format';
 
 const CONDITION = ['최악', '나쁨', '보통', '좋음', '최고'];
@@ -13,7 +14,7 @@ export function athleteCard(a: Athlete): string {
   const p = express(a.genome);
   const c = a.career;
   return `<a class="card" href="#athlete/${esc(a.id)}" style="--grade:${gradeColor(a.grade)}">
-    <div class="badge">${esc(SPECIES_NAMES[p.species].slice(0, 1))}</div>
+    ${artCard(a, 'small')}
     <div class="card-body">
       <div class="row"><b>${esc(athleteName(a))}</b><span class="grade">${gradeName(a.grade)}</span></div>
       <div class="sub">${SPECIES_NAMES[p.species]} · ${phase(a)} · ${c.season}/${c.length}시즌 · 컨디션 ${CONDITION[c.condition]}${c.injured ? ` · 부상 ${c.injured}턴` : ''}${c.slump ? ' · 슬럼프' : ''}</div>

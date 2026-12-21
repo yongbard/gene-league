@@ -6,6 +6,7 @@ import { buy, SHOP_PRICE } from '../core/gacha';
 import { GACHA_MAX } from '../core/grades';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
+import { defCard } from './card';
 import { focusName, gradeColor, gradeName } from './format';
 
 register('shop', {
@@ -15,7 +16,7 @@ register('shop', {
       const lv = (kind === 'char' ? s.charBreak : s.coachBreak)[d.id];
       const price = SHOP_PRICE[d.grade];
       return `<button class="line" data-act="buy" data-kind="${kind}" data-id="${esc(d.id)}" ${lv === MAX_BREAK || s.coins < price ? 'disabled' : ''}>
-        <span><span class="grade" style="--grade:${gradeColor(d.grade as never)}">${gradeName(d.grade as never)}</span> ${esc(d.name)}
+        ${defCard(d.id, 'small')}<span style="flex:1"><span class="grade" style="--grade:${gradeColor(d.grade as never)}">${gradeName(d.grade as never)}</span> ${esc(d.name)}
         <small>${sub} · ${lv === undefined ? '없음' : `${esc(lv)}돌`}</small></span><b>${price}</b></button>`;
     };
     return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>코인 상점</h1><div class="money"><span>코인 ${s.coins}</span></div></header>

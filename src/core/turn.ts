@@ -21,7 +21,7 @@ export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 
 export interface RaceShow {
   strategies: Record<string, Strategy>;
   event: RaceDef['event']; distance: RaceDef['distance']; kind: RaceDef['kind'];
-  runners: { id: string; grade: Grade; look: Look; skills: string[] }[];
+  runners: { id: string; grade: Grade; look: Look; skills: string[]; characterId?: string }[];
   replay: Replay;
 }
 
@@ -108,7 +108,7 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Recor
   for (const e of rivals) if (e.owner.startsWith('guest')) labels[e.id] = `${LEAGUE_NAMES[Number(e.owner.slice(5))]} 선수`;
   const show: RaceShow = {
     strategies: Object.fromEntries(entrants.map((e) => [e.id, e.strategy])), event: race.event, distance: race.distance, kind: race.kind,
-    runners: entrants.map((e) => ({ id: e.id, grade: e.grade, look: e.look, skills: e.skills })), replay: res.replay,
+    runners: entrants.map((e) => ({ id: e.id, grade: e.grade, look: e.look, skills: e.skills, characterId: e.characterId })), replay: res.replay,
   };
   const out: TurnReport['races'][number] = { raceId: race.id, name: race.name, order: res.order, labels, mine: [], show };
   for (const a of mine) {

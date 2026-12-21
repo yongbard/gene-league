@@ -5,6 +5,7 @@ import { PULL_COST, pull, type Banner, type PullItem } from '../core/gacha';
 import { GACHA_RATES, type Grade } from '../core/grades';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
+import { athleteCard, defCard } from './card';
 import { gradeColor, gradeName, pityText } from './format';
 
 // 이 계획에서는 픽업 고정: 선수 세린, 코치는 유니크 이상 첫 코치
@@ -32,8 +33,9 @@ register('gacha', {
       ${showRates ? `<table>${GACHA_RATES.map((p, g) => `<tr><td>${gradeName(g as Grade)}</td><td>${p}%</td></tr>`).join('')}</table>` : ''}</div>
     <div class="actions"><button data-act="pull" data-n="1" ${s.gems < PULL_COST ? 'disabled' : ''}>1회 (${PULL_COST})</button>
       <button class="primary" data-act="pull" data-n="10" ${s.gems < PULL_COST * 10 ? 'disabled' : ''}>10연차 (${PULL_COST * 10})</button></div>
-    ${results.map((it) => `<div class="line" style="${it.grade >= 4 ? 'border-color:' + gradeColor(it.grade) : ''}"><span><span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span>
-      ${esc(nameOf(it))}${it.pity ? ' <i class="hint">천장</i>' : ''}</span><b>${RESULT[it.result]}</b></div>`).join('')}`;
+    ${results.map((it) => { const a = it.athleteId && [...s.athletes, ...s.waiting].find((x) => x.id === it.athleteId);
+      return `<div class="line" style="${it.grade >= 4 ? 'border-color:' + gradeColor(it.grade) : ''}">${a ? athleteCard(a, 'small') : defCard(it.id, 'small')}<span style="flex:1"><span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span>
+      ${esc(nameOf(it))}${it.pity ? ' <i class="hint">천장</i>' : ''}</span><b>${RESULT[it.result]}</b></div>`; }).join('')}`;
   },
   act(s, act, data) {
     if (act === 'kind') { kind = data.kind as typeof kind; results = []; }

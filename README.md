@@ -56,19 +56,20 @@ gene_league_261216/
 │   ├── rivals.ts            라이벌 연구소 5곳과 에이스 (리그 능력 합 범위, 기술), 컵 손님(시즌·경기마다 정해짐), 출전 미리보기
 │   ├── turn.ts              턴 진행, 선택지 사건, 리그 점수, 시즌 끝(목표·은퇴·승강), 대회 목표 고르기
 │   └── testGenomes.ts       시험용 유전체
-├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명, 21명은 자리만), coaches.ts (뽑기 코치 30명, 자리만), skills.ts (기술 20 + 고유), raceEffects.ts (기술·특성·성격 경기 효과, 성격·거리와 작전 맞춤), races.ts (리그 5단계 일정), events.ts (사건 8)
+├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명: 이름·성격·작전·기술·모습), coaches.ts (뽑기 코치 30명: 이름·모습 규칙), cards.test.ts·roster.test.ts (카드 그림 파일·명단 시험), skills.ts (기술 20 + 고유), raceEffects.ts (기술·특성·성격 경기 효과, 성격·거리와 작전 맞춤), races.ts (리그 5단계 일정), events.ts (사건 8)
 ├── src/race/            경기 화면: viewer.ts (덮개·재생·컷인·결과), scene.ts (Babylon.js 코스 3종·선수 판·시점), director.ts (중계 카메라), commentary.ts (실황), playback.ts (보간·빠르기), sprites.ts (LPC 부품 겹치기·다시 칠하기)
-├── src/assets/lpc/      경기 선수 그림 33장(2줄만), meta.json (공식 팔레트·원래 팔레트), credits.json (출처, 만든 사람 화면은 계획 4)
-├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more, credits (만든 사람)
+├── src/assets/lpc/      경기 선수 그림 39장(2줄만, 장식 6장 포함), meta.json (공식 팔레트·원래 팔레트), credits.json (출처)
+├── src/assets/cards/    카드 그림 webp (고유 24 + 코치 30, 유니크 이상은 감은 눈·날개 조각), meta.json (감은 눈 상자·날개 축), picks.json (고른 후보 번호)
+├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more, credits (만든 사람)
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
-├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기)
+├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (카드 마무리)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦
 │   └── look-compare.html    게시한 결과 페이지
 ├── src/pixel_test/      AI 도트 생성 시험 (make_refs.py 기준 그림, gen_klein.py 생성, compare.py 정리·비교표)
 ├── models/hf/           FLUX.2-klein-4B 등 모델 (HF_HOME, 약 16.7GB)
-├── results/             2026-12-16-pixel-gen.md (AI 도트 시험 결과), pixel_test/ (그림들)
+├── results/             2026-12-16-pixel-gen.md (AI 도트 시험 결과), pixel_test/ (그림들), cards/ (참고 그림 refs/, 후보 cand/, 비교표 sheet_1 ~ 5.png, finish_sheet.png)
 ├── logs/                실행 로그
 ├── data/spike_assets/   LPC 달리기 그림 33장(lpc/), 공식 팔레트(lpc_palettes/), 출처 목록(lpc_credits.csv), 파일 목록(lpc_tree.txt)
 ├── docs/                2026-12-17-gene-league-design.md (설계 문서, 12-17 확인), 2026-12-17-characters-coaches.md (선수·코치 정리), plans/ (구현 계획)
@@ -106,6 +107,16 @@ PYTHONUTF8=1 C:\Users\USER\anaconda3\python.exe src/spike_look/build.py
 ```
 
 (conda base 의 python, Pillow 필요. 결과 src/spike_look/look-compare.html 을 아티팩트로 게시)
+
+카드 그림 만들기 (conda env pixelgen, 로컬 GPU, 하나씩 BelowNormal):
+
+```
+ROSTER=1 npx vitest run src/tools/roster.test.ts    명단 → data/cards/roster.json
+PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/card_refs.py    참고 그림
+HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/gen_cards.py    후보 4장씩(이미 있으면 건너뜀) + 비교표
+(사용자가 고른 번호 → src/assets/cards/picks.json)
+HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/finish_cards.py    카드 마무리
+```
 
 AI 도트 시험 (conda env pixelgen, 로컬 GPU):
 

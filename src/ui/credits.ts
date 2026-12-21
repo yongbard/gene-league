@@ -1,6 +1,9 @@
-// 만든 사람: 게임에 들어간 남의 그림·코드의 출처 (LPC 라이선스가 게임 안 표시를 요구함). 고유 캐릭터 카드 그림 출처는 계획 4 에서 더함
+// 만든 사람: 게임에 들어간 남의 그림·코드의 출처 (LPC 라이선스가 게임 안 표시를 요구함)
 import credits from '../assets/lpc/credits.json';
 import { esc, register } from './app';
+
+// 카드 그림은 LPC 그림을 참고해 다시 그린 것이라 LPC 와 같은 CC-BY-SA 3.0 (계획 4)
+export const CARD_ART_CREDIT = '고유 캐릭터·코치 카드: 아래 LPC 그림을 참고해 FLUX.2-klein-4B(Apache 2.0)로 다시 그림, 부위 나누기 SAM 2.1(Apache 2.0). 카드 그림은 LPC 를 바탕으로 하므로 CC-BY-SA 3.0';
 
 type Credit = { file: string; path: string; authors: string[]; licenses: string[]; urls: string[] };
 
@@ -18,6 +21,8 @@ register('credits', {
     <p>Liberated Pixel Cup(LPC) 캐릭터 그림 ${sum.files}장을 잘라 겹치고 색을 바꿔 씀. 원본: OpenGameArt.org, Universal LPC Spritesheet Character Generator</p>
     <p class="sub">라이선스: ${sum.licenses.map(esc).join(', ')}</p>
     <p class="sub">그린 사람: ${sum.authors.map(esc).join(', ')}</p>
+    <h2>카드 그림</h2>
+    <p>${esc(CARD_ART_CREDIT)}</p>
     <h2>3D 엔진</h2>
     <p class="sub">Babylon.js (Apache License 2.0)</p>
     <h2>그림 파일마다</h2>

@@ -5,6 +5,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SKILLS } from '../data/skills';
 import type { TurnReport } from '../core/turn';
 import { esc } from '../ui/app';
+import { cardHtml, mountCards } from '../ui/card';
 import { APT_NAMES, gradeColor, gradeName } from '../ui/format';
 import { commentary } from './commentary';
 import { makeDirector, zoom } from './director';
@@ -24,7 +25,7 @@ function overlay(): HTMLDivElement {
   el.innerHTML = `<canvas></canvas>
     <div class="rv-top"><b class="rv-name"></b><button class="rv-skip" type="button">건너뛰기</button></div>
     <div class="rv-hud"></div><div class="rv-shot" hidden></div>
-    <div class="rv-cut"><canvas width="128" height="128"></canvas><div><strong></strong><span></span></div></div>
+    <div class="rv-cut"><div class="rv-pic"></div><div><strong></strong><span></span></div></div>
     <div class="rv-bottom"><div class="rv-team"></div><div class="rv-say"></div></div>
     <div class="rv-banner" hidden></div><div class="rv-result" hidden></div>`;
   document.body.append(el);
@@ -95,9 +96,9 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
     cut.classList.toggle('unique', unique);
     cut.querySelector('strong')!.textContent = skillName(k.skillId);
     cut.querySelector('span')!.textContent = `${label(rp.ids[k.i])} · ${gradeName(r.grade)}`;
-    const pic = cut.querySelector('canvas')!, px = pic.getContext('2d')!;
-    px.clearRect(0, 0, 128, 128);
-    void runnerSheet(r.look, 0).then((sh) => { px.imageSmoothingEnabled = false; px.drawImage(sh, 0, 0, 64, 64, 0, 0, 128, 128); });
+    const pic = cut.querySelector<HTMLElement>('.rv-pic')!;
+    pic.innerHTML = cardHtml({ grade: r.grade, characterId: r.characterId, look: r.look }, 'small');
+    mountCards(pic);
     cut.classList.add('on');
   };
 

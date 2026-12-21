@@ -72,7 +72,7 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rv-shot { position: absolute; left: 16px; top: calc(max(10px, env(safe-area-inset-top)) + 56px); font-size: 12px; font-weight: 600; background: rgba(16,21,31,.75); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
 .rv-cut { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: linear-gradient(90deg, rgba(16,21,31,.95), rgba(16,21,31,.6) 70%, transparent); transform: translateX(-100%); transition: transform .25s ease-out; pointer-events: none; }
 .rv-cut.on { transform: none; }
-.rv-cut canvas { width: 96px; height: 96px; flex: 0 0 96px; border-radius: 10px; border: 3px solid var(--grade, var(--accent)); background: var(--panel); image-rendering: pixelated; }
+.rv-pic { flex: 0 0 96px; } .rv-pic .gcard { width: 96px; padding: 3px; }
 .rv-cut strong { font-size: 24px; color: var(--grade, var(--accent)); display: block; }
 .rv-cut span { color: var(--dim); font-size: 13px; }
 /* 고유 기술: 화면 너비 띠 + 등급 색 빛줄기 */
@@ -95,3 +95,26 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; }
 .rv-result tr.me td { color: var(--accent); font-weight: 700; }
 .rv-result .primary { width: 100%; margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .rv-cut { transition: none; } .rv-banner.win::after { animation: none; } }
+/* 카드 그림 (계획 4): 테두리는 바탕(--frame)이 비쳐 보이게 → 기원 그라데이션도 깨지지 않음. 빛은 --glow 한 색 */
+.gcard { position: relative; flex: 0 0 auto; aspect-ratio: 1; padding: 3px; border-radius: 12px; background: var(--frame); overflow: hidden; }
+.gcard.small { width: 56px; padding: 2px; border-radius: 8px; }
+.gcard.large { width: min(280px, 100%); margin: 10px auto; }
+.gcard > .art, .gcard > canvas { position: relative; display: block; width: 100%; height: 100%; border-radius: 10px; image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--glow) 55%, var(--panel)) 0, var(--panel) 72%); }
+.gcard.small > .art, .gcard.small > canvas { border-radius: 6px; }
+.art img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.art img.blink { opacity: 0; }
+.art.live { animation: card-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.art.live .blink { animation: card-blink 4.5s linear infinite; }
+.art.live .wing.L { animation: card-flap-l 1.6s ease-in-out infinite alternate; }
+.art.live .wing.R { animation: card-flap-r 1.6s ease-in-out infinite alternate; }
+@keyframes card-breathe { 50% { transform: scaleY(1.01); } }
+@keyframes card-blink { 0%, 96.6% { opacity: 0; } 96.7%, 100% { opacity: 1; } }
+@keyframes card-flap-l { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes card-flap-r { from { transform: rotate(6deg); } to { transform: rotate(-6deg); } }
+.gcard .spark { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px var(--glow); opacity: 0; animation: card-twinkle 2.6s ease-in-out infinite; pointer-events: none; }
+.spark:nth-of-type(1) { left: 12%; top: 16%; } .spark:nth-of-type(2) { left: 84%; top: 22%; animation-delay: .4s; }
+.spark:nth-of-type(3) { left: 20%; top: 70%; animation-delay: .9s; } .spark:nth-of-type(4) { left: 78%; top: 64%; animation-delay: 1.3s; }
+.spark:nth-of-type(5) { left: 50%; top: 8%; animation-delay: 1.8s; } .spark:nth-of-type(6) { left: 90%; top: 86%; animation-delay: 2.2s; }
+@keyframes card-twinkle { 50% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .art.live, .art.live img, .gcard .spark { animation: none; } }

@@ -21,7 +21,7 @@ register('shop', {
     };
     return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>코인 상점</h1><div class="money"><span>코인 ${s.coins}</span></div></header>
       <p class="sub">다 돌파한 캐릭터가 또 나오면 코인이 생겨요. 초월 이상은 합성으로만 얻어요.</p>
-      <h2>선수</h2>${CHARACTERS.filter((c) => c.grade <= GACHA_MAX).map((c) => item('char', c, '고유 캐릭터')).join('')}
+      <h2>선수</h2>${CHARACTERS.filter((c) => c.grade <= GACHA_MAX).sort((a, b) => a.grade - b.grade).map((c) => item('char', c, '고유 캐릭터')).join('')}
       <h2>코치</h2>${COACHES.map((c) => item('coach', c, focusName(c.focus))).join('')}`;
   },
   act(s, act, data) {

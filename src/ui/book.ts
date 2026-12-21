@@ -17,7 +17,7 @@ const defs = (kind: Kind) => (kind === 'char' ? CHARACTERS : COACHES);
 
 export function bookEntries(s: GameState, kind: Kind): { id: string; grade: Grade; owned: boolean; breakLevel?: number }[] {
   const owned = kind === 'char' ? s.charBreak : s.coachBreak;
-  return defs(kind).map((d) => ({ id: d.id, grade: d.grade, owned: d.id in owned, ...(d.id in owned && { breakLevel: owned[d.id] }) }));
+  return [...defs(kind)].sort((a, b) => a.grade - b.grade).map((d) => ({ id: d.id, grade: d.grade, owned: d.id in owned, ...(d.id in owned && { breakLevel: owned[d.id] }) }));
 }
 
 const card = (kind: Kind, id: string, owned: boolean, size: 'small' | 'large') => {

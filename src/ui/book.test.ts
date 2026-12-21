@@ -49,3 +49,8 @@ test('도감 기술 탭(12-21 사용자: 기술 설명을 볼 곳): 일반 기�
   expect(h).not.toContain('최초의 빛'); // 못 가진 제네시스
   expect(h).toContain('href="#book/skill"');
 });
+
+test('도감 순서(계획 14 검토): 등급순 (새 캐릭터가 기원 뒤에 붙지 않게)', () => {
+  const gs = bookEntries(newGame(1), 'char').map((e) => e.grade);
+  expect(gs).toEqual([...gs].sort((a, b) => a - b));
+});

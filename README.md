@@ -8,7 +8,8 @@
 - 2026-12-17 설계 문서 초안 docs/2026-12-17-gene-league-design.md (12-17 사용자 확인). 1단계를 계획 5개로 나눔. 계획 1(규칙 엔진: 등급, 유전, 탄생·천장, 뽑기·상점, 돌파, 저장) 구현 완료, 시험 62개 통과(main, 화면 없음, 원격 레포 없음). 계획 2(연구소와 턴) 구현: 시즌 24턴·훈련·코치·기술·경기(숫자 간단판)·라이벌·사건·은퇴 규칙과 폰 메뉴 화면 11개, 시험 126개(브랜치 plan2-lab-turns). 12-17 균형 조정(훈련 x3, 라이벌 60%, 턴 자금 100, 탄생 천장 20 ~ 80)과 리그 5단계·승강(1위 승격·6위 강등)·컵 대회·선수별 대회 목표(계획 2b docs/plans/2026-12-17-plan2b-leagues.md) 넣음. 합성 비용 600(12-17). 자동 플레이 30시즌 우승 89, 탄생 시즌 4 ~ 15번, 기원 천장 25시즌, 28시즌에 1부. main 에 합침. 그림은 도트(LPC), 경기 카메라는 중계(자동)로 정함.
 - 2026-12-17 계획 3(경기 시뮬레이션과 3D 중계, docs/plans/2026-12-17-plan3-race.md) 구현. 경기는 0.1초 단위 시뮬레이션(능력은 출전 평균 대비, 작전 4개·막판 스퍼트·선두 다툼·혼잡·막힘·기술·특성·성격). 사용자 결정: 능력 10% 가 너무 유리하지 않게(6명 중 우승 약 35%), 작전·성격 맞춤과 상대 작전 읽기가 이기게, 경기마다 작전을 고름(◎○△), 출전 선수 미리보기. 3D 화면(Babylon.js, 경기 볼 때만 받음): 달리기·수영·비행 코스, LPC 선수 그림, 중계 카메라, 컷인(고유 기술은 띠와 느린 화면), 사진 판정, 실황, 응원 줄, 우승 연출, 결과, 다시 보기. 자동 플레이 30시즌 우승 56, 15시즌에 1부. 검토 반영(재생 겹침, 은퇴 선수 이름 등). 라이벌 연구소 성향(앞에서 끔·적성대로·뒤에서 노림·가운데서 버팀·앞 무리 따름, 사용자 결정): 자동 플레이 우승 59. 시험 189개. main 에 합침.
 - 2026-12-17 배포: https://yongbard.github.io/gene-league/ (레포 https://github.com/yongbard/gene-league, main 에 push 하면 GitHub Actions 가 시험·빌드 뒤 Pages 에 올림). 더보기 → 만든 사람 화면(LPC 출처, Babylon.js). 경기 데모는 주소 뒤 ?demo=1#watch
-- 2026-12-21 계획 4(그림, docs/plans/2026-12-17-plan4-art.md, 브랜치 plan4-art) 구현: 고유 캐릭터 24명·코치 30명 명단(docs/2026-12-17-roster.md), 고유 캐릭터는 경기에서도 자기 옷·장식. 카드 그림 54장(FLUX.2-klein-4B 후보 4장씩, 사용자가 고르기 전이라 임시 번호), 유니크 이상 29장은 깜빡임·숨쉬기·날개(CSS). 일반 선수는 LPC 카드. 만든 사람 화면에 카드 그림 출처. 시험 208개. main 에 아직 안 합침
+- 2026-12-21 계획 4(그림, docs/plans/2026-12-17-plan4-art.md, 브랜치 plan4-art) 구현: 고유 캐릭터 24명·코치 30명 명단(docs/2026-12-17-roster.md), 고유 캐릭터는 경기에서도 자기 옷·장식. 카드 그림 54장(FLUX.2-klein-4B 후보 4장씩, 사용자가 고르기 전이라 임시 번호), 유니크 이상 29장은 깜빡임·숨쉬기·날개(CSS). 일반 선수는 LPC 카드. 만든 사람 화면에 카드 그림 출처. 시험 208개. 12-21 main 합침·배포
+- 2026-12-21 계획 5(docs/plans/2026-12-21-plan5-reveal-book.md): 뽑기·탄생·표본 연출(캡슐 빛 색 예고, 유니크 이상 절반은 보라에서 승급, 10연차 5 x 2, 큰 카드, 건너뛰기), 도감(더보기 → 도감, 못 가진 것은 실루엣·???), 작은 카드 그림(_s 136px, 54장 508KB), 가계도(선수 상세, 부모·조부모), 오늘의 픽업(하루에 한 번, 현지 0시). 시험 226개
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -60,10 +61,10 @@ gene_league_261216/
 ├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명: 이름·성격·작전·기술·모습), coaches.ts (뽑기 코치 30명: 이름·모습 규칙), cards.test.ts·roster.test.ts (카드 그림 파일·명단 시험), skills.ts (기술 20 + 고유), raceEffects.ts (기술·특성·성격 경기 효과, 성격·거리와 작전 맞춤), races.ts (리그 5단계 일정), events.ts (사건 8)
 ├── src/race/            경기 화면: viewer.ts (덮개·재생·컷인·결과), scene.ts (Babylon.js 코스 3종·선수 판·시점), director.ts (중계 카메라), commentary.ts (실황), playback.ts (보간·빠르기), sprites.ts (LPC 부품 겹치기·다시 칠하기)
 ├── src/assets/lpc/      경기 선수 그림 39장(2줄만, 장식 6장 포함), meta.json (공식 팔레트·원래 팔레트), credits.json (출처)
-├── src/assets/cards/    카드 그림 webp (고유 24 + 코치 30, 유니크 이상은 감은 눈·날개 조각), meta.json (감은 눈 상자·날개 축), picks.json (고른 후보 번호)
-├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more, credits (만든 사람)
+├── src/assets/cards/    카드 그림 webp (고유 24 + 코치 30, 작은 그림 {id}_s, 유니크 이상은 감은 눈·날개 조각), meta.json (감은 눈 상자·날개 축), picks.json (고른 후보 번호)
+├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), reveal.ts (뽑기·탄생·표본 연출), book.ts (도감), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more, credits (만든 사람)
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
-├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (카드 마무리)
+├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (카드 마무리, --thumbs 작은 그림만)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦

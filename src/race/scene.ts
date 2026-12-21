@@ -55,7 +55,7 @@ export function makeScene(engine: Engine, event: Event): { scene: Scene; cam: Un
   return { scene, cam };
 }
 
-// 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문 / 혼합(계획 7) 트랙 → 물 → 고리 문. 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
+// 코스: 달리기 트랙 / 수영 물판·레인 줄 / 비행 하늘·고리 문 / 혼합(계획 7) 트랙 전체 + 끝 1/3 고리 문(12-21 사용자: 물은 빼고 경기장으로). 돌려주는 함수는 매 프레임 시각(초)으로 물결 흘림
 // hurdles: 장애물 자리(3D 단위)
 export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: number, hurdles: number[] = []): (t: number) => void {
   const trackW = lanes * laneW + 1, cz = (lanes - 1) * laneW / 2, F = TRACK_UNITS;
@@ -69,7 +69,7 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
       ring.material = x === F ? colorMat(scene, 'ringf', new Color3(0.95, 0.95, 0.95)) : ringMat;
     }
   };
-  // 트랙·물은 x0 ~ x1 구간에 (혼합은 1/3 씩). 무늬 반복은 길이에 비례
+  // 트랙·물은 x0 ~ x1 구간에. 무늬 반복은 길이에 비례
   const track = (x0: number, x1: number) => {
     const m = MeshBuilder.CreateGround('track', { width: x1 - x0, height: trackW }, scene);
     m.position.set((x0 + x1) / 2, 0, cz);
@@ -80,11 +80,10 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
       for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
     }, 40 * (x1 - x0) / 400, 1);
   };
-  // box: 혼합 코스의 물은 바닥부터 물 높이까지 상자 (옆에서 물판이 떠 보이지 않게)
-  const water = (x0: number, x1: number, box: boolean) => {
+  const water = (x0: number, x1: number) => {
     const w = x1 - x0;
-    const m = box ? MeshBuilder.CreateBox('water', { width: w, height: WATER_Y, depth: trackW }, scene) : MeshBuilder.CreateGround('water', { width: w, height: trackW }, scene);
-    m.position.set((x0 + x1) / 2, box ? WATER_Y / 2 : WATER_Y, cz);
+    const m = MeshBuilder.CreateGround('water', { width: w, height: trackW }, scene);
+    m.position.set((x0 + x1) / 2, WATER_Y, cz);
     const wm = texMat(scene, 'waterm', 128, 128, (x, w, h) => {
       x.fillStyle = '#2f7fc4'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#5aa6e0'; for (let i = 0; i < 8; i++) x.fillRect(i * w / 8, 0, 4, h);
@@ -149,16 +148,15 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   }
 
   if (event === 'swim') {
-    const flow = water(F / 2 - 200, F / 2 + 200, false);
+    const flow = water(F / 2 - 200, F / 2 + 200);
     finishStrip(WATER_Y + 0.01);
     return flow;
   }
   if (event === 'mixed') {
-    track(F / 2 - 200, F / 3);
-    const flow = water(F / 3, F * 2 / 3, true);
+    track(F / 2 - 200, F / 2 + 200);
     rings(F * 2 / 3);
     finishStrip(0.01);
-    return flow;
+    return () => {};
   }
 
   track(F / 2 - 200, F / 2 + 200);
@@ -204,8 +202,8 @@ function blend(event: Event, x: number, f: (ev: Exclude<Event, 'mixed'>) => numb
   }
   return f(legAt(event, x));
 }
-// 선수 판 높이
-export const baseY = (event: Event, x: number): number => blend(event, x, (ev) => BASE_Y[ev]);
+// 선수 판 높이. 혼합은 물이 없어 수영 구간도 달리기 높이
+export const baseY = (event: Event, x: number): number => blend(event, x, (ev) => BASE_Y[event === 'mixed' && ev === 'swim' ? 'run' : ev]);
 
 export interface RunnerMesh { setPos(x: number, z: number, t: number, frame: number): void; setBillboard(mode: number): void }
 
@@ -233,15 +231,14 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number
   }
   return {
     setPos(x, z, t, frame) {
-      const ev = legAt(event, x);
       const amp = blend(event, x, (e) => (e === 'fly' ? (opts.wing ? 0.3 : 0.12) : e === 'swim' ? 0.05 : 0));
       const bob = amp * Math.sin(t * 3 + opts.seed);
       // 장애물 앞뒤 1.2 단위 안에서 포물선으로 뜀
       const d = opts.hurdles?.length ? Math.min(...opts.hurdles.map((h) => Math.abs(x - h))) : Infinity;
       const hop = d < 1.2 ? 0.8 * (1 - (d / 1.2) ** 2) : 0;
       plane.position.set(x, baseY(event, x) + bob + hop, z);
-      // 비행 경기는 땅이 멀어 그림자를 아래로, 혼합의 비행 구간은 잔디 위
-      blob.position.set(x, ev === 'swim' ? WATER_Y + 0.01 : event === 'fly' ? -0.5 : 0.02, z);
+      // 비행 경기는 땅이 멀어 그림자를 아래로, 혼합의 비행 구간은 트랙 위
+      blob.position.set(x, event === 'swim' ? WATER_Y + 0.01 : event === 'fly' ? -0.5 : 0.02, z);
       dt.uOffset = frame / 8;
     },
     setBillboard(mode) { plane.billboardMode = mode; },

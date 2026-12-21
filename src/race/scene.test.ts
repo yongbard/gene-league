@@ -22,14 +22,16 @@ test('장애물 25개 x 15레인: 그리는 원본은 하나, 나머지는 복�
 // 노드 시험에는 캔버스가 없어 글자판(DynamicTexture)만 빈 그리기로
 (globalThis as Record<string, unknown>).OffscreenCanvas ??= class { constructor(public width: number, public height: number) {} getContext() { return new Proxy({}, { get: () => () => {} }); } };
 
-test('혼합 코스: 트랙·물·고리 문이 다 있음, 선수 높이는 수영 < 달리기 < 비행, 경계에서 이어짐', () => {
+test('혼합 코스(12-21 사용자: 물 빼고 경기장으로): 트랙 하나와 끝 1/3 고리 문, 물 없음, 수영 구간도 달리기 높이, 비행은 위, 경계에서 이어짐', () => {
   const scene = new Scene(new NullEngine());
   buildCourse(scene, 'mixed', 6, 1);
-  for (const n of ['track', 'water']) expect(scene.getMeshByName(n)).toBeTruthy();
+  expect(scene.getMeshByName('track')).toBeTruthy();
+  expect(scene.getMeshByName('water')).toBeNull();
+  expect(scene.meshes.filter((m) => m.name.startsWith('ring')).every((m) => m.position.x > TRACK_UNITS * 2 / 3)).toBe(true);
   expect(scene.meshes.some((m) => m.name.startsWith('ring'))).toBe(true);
   const F = TRACK_UNITS, run = baseY('mixed', F * 0.1), swim = baseY('mixed', F * 0.5), fly = baseY('mixed', F * 0.9);
-  expect(swim).toBeLessThan(run);
+  expect(swim).toBe(run);
   expect(run).toBeLessThan(fly);
-  expect(Math.abs(baseY('mixed', F / 3 - 0.01) - baseY('mixed', F / 3 + 0.01))).toBeLessThan(0.05);
+  expect(Math.abs(baseY('mixed', F * 2 / 3 - 0.01) - baseY('mixed', F * 2 / 3 + 0.01))).toBeLessThan(0.05);
   expect(baseY('run', F * 0.5)).toBe(run);
 });

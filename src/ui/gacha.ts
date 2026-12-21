@@ -6,6 +6,7 @@ import { GACHA_RATES, type Grade } from '../core/grades';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard, defCard } from './card';
+import { RESULT } from './reveal';
 import { gradeColor, gradeName, pityText } from './format';
 
 // 이 계획에서는 픽업 고정: 선수 세린, 코치는 유니크 이상 첫 코치
@@ -18,7 +19,6 @@ let results: PullItem[] = [];
 let showRates = false;
 
 const nameOf = (it: PullItem) => (it.id ? (CHARACTERS.find((c) => c.id === it.id) ?? COACHES.find((c) => c.id === it.id))?.name : '새 선수');
-const RESULT: Record<PullItem['result'], string> = { new: '새로!', break: '돌파', coins: '코인', athlete: '연구소·대기 명단' };
 
 register('gacha', {
   title: '뽑기',

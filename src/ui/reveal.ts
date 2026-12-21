@@ -1,0 +1,55 @@
+// 뽑기·탄생·표본 연출 (계획 5, 설계 6-2·9): 캡슐(표본은 상자) 빛 색으로 등급 예고 → 승급 → 카드
+// 상태는 이미 바뀌어 저장됨. 연출은 보여 주기만
+import type { BirthOutcome } from '../core/birth';
+import type { PullItem } from '../core/gacha';
+import { UNIQUE_MIN, type Grade } from '../core/grades';
+import { lookOf } from '../core/race';
+import type { Athlete, GameState } from '../core/state';
+import { CHARACTERS } from '../data/characters';
+import { COACHES } from '../data/coaches';
+import { athleteCard, cardHtml, defCard } from './card';
+import { athleteName, gradeName } from './format';
+
+// name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
+export interface RevealItem { grade: Grade; shape: 'capsule' | 'box'; card: string; big?: string; name: string; note: string; skill?: string }
+
+export const RESULT: Record<PullItem['result'], string> = { new: '새로!', break: '돌파', coins: '코인', athlete: '연구소·대기 명단' };
+
+// 유니크 이상은 반쯤 보라로 떴다가 한 단계씩 오름
+export function capsuleSteps(grade: Grade, roll: number): Grade[] {
+  if (grade < UNIQUE_MIN || roll >= 0.5) return [grade];
+  return Array.from({ length: grade - 2 }, (_, i) => (3 + i) as Grade);
+}
+
+const skillOf = (characterId?: string) => CHARACTERS.find((c) => c.id === characterId)?.skill;
+
+function athleteItem(a: Athlete, note: string): RevealItem {
+  return {
+    grade: a.grade, shape: 'capsule', card: athleteCard(a, 'small'), name: athleteName(a), note,
+    ...(a.grade >= UNIQUE_MIN && { big: athleteCard(a, 'large'), skill: skillOf(a.characterId) }),
+  };
+}
+
+function defItem(id: string, grade: Grade, note: string): RevealItem {
+  const name = (CHARACTERS.find((c) => c.id === id) ?? COACHES.find((c) => c.id === id))?.name ?? id;
+  return { grade, shape: 'capsule', card: defCard(id, 'small'), name, note, ...(grade >= UNIQUE_MIN && { big: defCard(id, 'large'), skill: skillOf(id) }) };
+}
+
+export function pullReveal(s: GameState, items: PullItem[]): RevealItem[] {
+  return items.map((it) => {
+    const a = it.athleteId && [...s.athletes, ...s.waiting].find((x) => x.id === it.athleteId);
+    return a ? athleteItem(a, RESULT[it.result]) : defItem(it.id!, it.grade, RESULT[it.result]);
+  });
+}
+
+export function birthReveal(s: GameState, out: BirthOutcome): RevealItem {
+  const note = out.dup === 'break' ? '돌파!' : out.dup === 'coins' ? '코인' : '새로!';
+  return out.athlete ? athleteItem(out.athlete, note) : defItem(out.character!, out.grade, note);
+}
+
+export function sampleReveal(s: GameState, geneId: string): RevealItem | null {
+  const g = s.genes.find((x) => x.id === geneId);
+  if (!g) return null;
+  const look = lookOf({ id: g.id, genome: g.genome } as Athlete, 'me');
+  return { grade: g.grade, shape: 'box', card: cardHtml({ grade: g.grade, look }, 'small'), name: '표본', note: `${gradeName(g.grade)} 표본` };
+}

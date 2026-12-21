@@ -83,17 +83,18 @@ export async function play(races: TurnReport['races']): Promise<void> {
 // 같은 경기를 다시 눌러도 고른 작전은 그대로
 export const pickChoice = (prev: Action | undefined, next: Action): Action => (sameRace(prev, next) ? prev! : next);
 
-// ?demo=1#watch: 데모 상태로 달리기·수영·비행·장애물 정규전과 혼합(제네시스 컵)을 한 번씩 돌려 바로 봄 (저장 안 함)
+// ?demo=1#watch: 데모 상태로 스프린트·원형·코너·허들 정규전과 복합(제네시스 컵)을 한 번씩 돌려 바로 봄 (저장 안 함). 경기마다 내 선수 1명(6명 경기)
 export function demoWatch(s: GameState): void {
   const races: TurnReport['races'] = [];
   const all = leagueRaces(s.league);
-  for (const r of [...all.slice(0, 4), all.find((x) => x.event === 'mixed')!]) { // 달리기·수영·비행·장애물·혼합
+  for (const [k, r] of [...all.slice(0, 4), all.find((x) => x.event === 'mixed')!].entries()) { // 스프린트·원형·코너·허들·복합
     s.turn = r.turn;
     s.pending = [];
     for (const a of s.athletes) { a.career.hp = 100; a.career.injured = 0; }
     // 컷인을 보려고 데모 선수에게 기술을 줌
     s.athletes.forEach((a, i) => { a.career.skills = [...new Set([...a.career.skills, ['lastSpurt', 'startDash', 'straightBurst', 'clutch', 'comeback'][i % 5], ...(i === 0 ? ['u:serin'] : [])])]; });
-    const res = endTurn(s, Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'race', raceId: r.id } as Action])));
+    const a = s.athletes[k % s.athletes.length];
+    const res = endTurn(s, Object.fromEntries(s.athletes.map((x) => [x.id, (x === a ? { kind: 'race', raceId: r.id } : { kind: 'rest' }) as Action])));
     if (res.ok) races.push(...res.value.races);
   }
   s.pending = [];

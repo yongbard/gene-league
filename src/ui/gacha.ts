@@ -6,7 +6,7 @@ import { GACHA_RATES, type Grade } from '../core/grades';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard, defCard } from './card';
-import { RESULT } from './reveal';
+import { pullReveal, RESULT, reveal } from './reveal';
 import { gradeColor, gradeName, pityText } from './format';
 
 // 이 계획에서는 픽업 고정: 선수 세린, 코치는 유니크 이상 첫 코치
@@ -44,6 +44,7 @@ register('gacha', {
       const r = pull(s, BANNERS[kind], Number(data.n) as 1 | 10);
       if (!r.ok) return r.reason;
       results = r.value;
+      void reveal(pullReveal(s, r.value));
     }
   },
 });

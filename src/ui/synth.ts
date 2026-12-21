@@ -6,6 +6,7 @@ import { express, predict } from '../core/genome';
 import type { GameState, GeneRecord } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard, defCard } from './card';
+import { birthReveal, reveal } from './reveal';
 import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
 
 let sel: string[] = [];
@@ -68,6 +69,7 @@ register('synth', {
       if (!r.ok) return r.reason;
       result = r.value;
       window.scrollTo(0, 0);
+      void reveal([birthReveal(s, r.value)]);
     }
   },
 });

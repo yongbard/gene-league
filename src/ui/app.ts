@@ -4,6 +4,7 @@ import { pull } from '../core/gacha';
 import { load, save } from '../core/save';
 import { newGame, type GameState } from '../core/state';
 import { mountCards } from './card';
+import { closeReveal } from './reveal';
 
 export interface Screen {
   title: string;
@@ -80,6 +81,6 @@ export function start(): void {
     if (msg) { toast = msg; toastUntil = Date.now() + 2500; setTimeout(render, 2600); }
     commit();
   });
-  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { closeReveal(); render(); window.scrollTo(0, 0); });
   commit();
 }

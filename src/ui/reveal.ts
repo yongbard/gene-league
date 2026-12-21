@@ -7,8 +7,9 @@ import { lookOf } from '../core/race';
 import type { Athlete, GameState } from '../core/state';
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
-import { athleteCard, cardHtml, defCard } from './card';
-import { athleteName, gradeName } from './format';
+import { esc } from './app';
+import { athleteCard, cardHtml, defCard, mountCards } from './card';
+import { athleteName, gradeColor, gradeName } from './format';
 
 // name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
 export interface RevealItem { grade: Grade; shape: 'capsule' | 'box'; card: string; big?: string; name: string; note: string; skill?: string }
@@ -52,4 +53,83 @@ export function sampleReveal(s: GameState, geneId: string): RevealItem | null {
   if (!g) return null;
   const look = lookOf({ id: g.id, genome: g.genome } as Athlete, 'me');
   return { grade: g.grade, shape: 'box', card: cardHtml({ grade: g.grade, look }, 'small'), name: '표본', note: `${gradeName(g.grade)} 표본` };
+}
+
+// 덮개: 캡슐 줄 → 모두 열림 → 유니크 이상 큰 카드 하나씩 → 확인. 화면을 누르면 다음 단계, 건너뛰기는 결과 줄로
+const STEP = 450, STAGGER = 120, OPEN = 300;
+let open: { el: HTMLElement; timers: number[]; done: () => void } | null = null;
+
+export function closeReveal(): void {
+  if (!open) return;
+  const o = open;
+  open = null;
+  o.timers.forEach(clearTimeout);
+  o.el.remove();
+  o.done();
+}
+
+export function reveal(items: RevealItem[]): Promise<void> {
+  closeReveal();
+  return new Promise((done) => {
+    const el = document.createElement('div');
+    el.className = 'rvl';
+    el.innerHTML = `<button class="rvl-skip">건너뛰기</button>
+      <div class="rvl-row${items.length > 1 ? ' many' : ''}">${items.map((it) => `<div class="rvl-slot">
+        <div class="rvl-cap ${it.shape}"></div>
+        <div class="rvl-res">${it.card}<b>${esc(it.name)}</b><small>${esc(it.note)}</small></div></div>`).join('')}</div>
+      <div class="rvl-big" hidden></div><button class="rvl-ok primary" hidden>확인</button>`;
+    document.body.appendChild(el);
+    mountCards(el);
+    const o: NonNullable<typeof open> = { el, timers: [], done };
+    open = o;
+    const later = (ms: number, f: () => void) => o.timers.push(window.setTimeout(f, ms));
+    const slots = [...el.querySelectorAll<HTMLElement>('.rvl-slot')];
+    const bigs = items.filter((it) => it.big);
+    let phase: 'caps' | 'big' | 'end' = 'caps', bigAt = -1;
+
+    const color = (slot: HTMLElement, g: Grade, up: boolean) => {
+      const cap = slot.querySelector<HTMLElement>('.rvl-cap')!;
+      cap.style.setProperty('--c', gradeColor(g));
+      if (up) { cap.classList.remove('up'); void cap.offsetWidth; cap.classList.add('up'); } // 승급 번쩍임 다시 시작
+    };
+    const end = () => {
+      phase = 'end';
+      el.querySelector<HTMLElement>('.rvl-big')!.hidden = true;
+      el.querySelector<HTMLElement>('.rvl-skip')!.hidden = true;
+      el.querySelector<HTMLElement>('.rvl-ok')!.hidden = false;
+    };
+    const nextBig = () => {
+      if (++bigAt >= bigs.length) return end();
+      phase = 'big';
+      const it = bigs[bigAt], box = el.querySelector<HTMLElement>('.rvl-big')!;
+      box.style.setProperty('--grade', gradeColor(it.grade));
+      box.innerHTML = `${it.big}<strong>${esc(it.name)}</strong><span>${gradeName(it.grade)} · ${esc(it.note)}</span>${it.skill ? `<em>${esc(it.skill)}</em>` : ''}`;
+      box.hidden = false;
+      mountCards(box);
+    };
+    const openAll = (skipBig: boolean) => {
+      o.timers.forEach(clearTimeout);
+      o.timers = [];
+      slots.forEach((slot, i) => { color(slot, items[i].grade, false); slot.classList.add('open'); });
+      if (skipBig) end(); else nextBig();
+    };
+
+    el.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('.rvl-ok')) return closeReveal();
+      if (t.closest('.rvl-skip')) return openAll(true);
+      if (phase === 'caps') openAll(false);
+      else if (phase === 'big') nextBig();
+    });
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return openAll(false);
+    let last = 0;
+    slots.forEach((slot, i) => {
+      const steps = capsuleSteps(items[i].grade, Math.random()), start = i * STAGGER;
+      steps.forEach((g, k) => later(start + k * STEP, () => color(slot, g, k > 0)));
+      later(start + steps.length * STEP, () => slot.classList.add('open'));
+      last = Math.max(last, start + steps.length * STEP + OPEN);
+    });
+    later(last, () => nextBig());
+  });
 }

@@ -10,6 +10,7 @@ import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
+import { reveal, sampleReveal } from './reveal';
 import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, personName, STAT_NAMES, strengthWord, trainPreview } from './format';
 
 let choices: Record<string, Action> = {};
@@ -169,7 +170,9 @@ register('turn', {
       choices = {};
       openPreview.clear();
       window.scrollTo(0, 0);
-      void play(last.races);
+      // 경기를 다 본 뒤 표본 상자
+      const boxes = last.races.flatMap((x) => x.mine.flatMap((m) => (m.sample ? [sampleReveal(s, m.sample)] : []))).filter((x) => x !== null);
+      void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
     }
   },
 });

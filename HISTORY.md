@@ -339,3 +339,21 @@
 - 자동 명단(src/tools/gen_roster.py → src/data/characters_gen.ts): 이름 두 글자, 기술 "앞말 뒷말"(설명 자동), 모습은 LPC 팔레트 안 무작위. 묶음마다 유니크 24 · 전설 13 · 신화 7. 첫 묶음 u37 ~ u80
 - 시험이 명단 수를 직접 세지 않고 묶음 수로 계산하게 바꿈(이름·기술 이름 겹침도 확인)
 - 첫 묶음 카드: 후보 비교표 results/cards/sheet_4.png ~ sheet_7.png, 고른 번호 모두 1(u58 만 3, 바지 색이 참고와 같게). 깜빡임·날개 확인 results/cards/plan15_b1_check.png. 고유 캐릭터 80명, 새 카드 44장 합 약 2.2MB(전체 카드 폴더 u37 ~ u80 포함 2.9MB). 시험 283개
+- 12-21 사용자: "일단 생성만해줘 네트워크 곧 끊길예정" → 남은 묶음 2 ~ 6 을 src/tools/run_batches.ps1 로 사람 없이 차례로(명단 → 참고 그림 → 후보 4장 → 후보 1 자동 → 마무리 → 로컬 커밋, push 안 함). 로그 logs/run_batches.log, 묶음마다 logs/gen_cards-b{n}.log 등. 네트워크가 돌아오면: 비교표 results/cards/sheet_*.png 를 보고 바꿀 번호만 picks.json 에서 고쳐 finish_cards.py 다시 → 시험 → 검토 → push
+
+## 2026-12-22 08:30 계획 15 묶음 2 ~ 6 자동 생성 끝
+- 한 일: src/tools/run_batches.ps1 이 묶음 2 ~ 6 (u81 ~ u300) 을 차례로 만듦. 12-21 17:35 묶음 2 끝, 20:34 묶음 6 끝 (all done).
+- 데이터: src/data/characters_gen.ts 264명 (u37 ~ u300), 카드 그림 src/assets/cards/u{번호}.webp 와 _s, _blink, 날개 조각.
+- 설정: FLUX.2-klein-4B 후보 4장 중 1번 자동 선택 (사람 확인 전). 후보 묶음 그림 results/cards/sheet_*.png.
+- 확인: 전체 테스트 283 통과, 3 건너뜀 (logs/test-plan15-final.log). 로그 logs/run_batches.log.
+- 커밋: 6f6693f, d196eb8, b7ed537, 4d88773, bf6e07a (브랜치 plan15-roster88, push 안 함).
+
+## 2026-12-22 08:50 계획 15 마무리: 그림 다시 고르기, 검토 반영, main 합침
+- 그림: 비교표 results/cards/sheet_7 ~ 25.png (u73 ~ u300) 를 눈으로 보고 14장 다시 고름 (u87 2, u99 4, u105 4, u122 2, u123 2, u138 3, u152 2, u197 2, u217 3, u243 2, u256 3, u268 3, u276 3, u284 3). 날개가 듬성듬성하거나 머리가 두 개로 겹친 후보 1을 바꿈. finish_cards.py 다시 돌림 (logs/finish_cards-repick.log), 확인 그림 results/cards/plan15_repick_check.png.
+- 남은 점: 분홍 날개는 자홍 바탕 지우기에 같이 깎여 여전히 듬성듬성함 (u87, u138, u197, u217, u243, u256).
+- 검토(새 검토자 1명) 반영:
+  - 상점 300장이 한꺼번에 움직이던 것: src/style.css 의 .gcard.small 에 content-visibility auto (화면 밖 카드는 안 그림).
+  - 이름 12개: 낱말로 읽히거나 어색한 것. 서로 → 한결, 다이 → 이든, 미아 → 미루, 지이 → 지호, 수우 → 수호, 서린 → 서하, 우이 → 우진, 자아 → 자민, 호오 → 호연, 해이 → 해람, 파리 → 파랑, 다아 → 다윤.
+  - 기술 설명: '차갑게 침착하게' → '차갑고 침착하게'. 강철 페이스, 전격 페이스, 무한 스타트, 무한 피니시, 그림자 스타트의 설명을 고침. 고친 곳은 src/tools/gen_roster.py 의 NAME_FIX, DESC_FIX (만든 뒤 덮어써서 난수 순서는 그대로).
+- 미룸: 뽑기 확률 퍼짐(같은 등급에서 똑같이 고르므로 유니크 162명이면 한 명이 1/162), run_batches.ps1 이 실패해도 커밋하는 것, 남자 캐릭터 티아라 약 30%.
+- 확인: 시험 283 통과, 3 건너뜀 (logs/test-plan15-merge.log), 빌드 통과.

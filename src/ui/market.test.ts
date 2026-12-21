@@ -17,7 +17,7 @@ test('거래소 화면(계획 12): 제안 3개(연구소·체형·값·사기 �
   }
   expect(h).toMatch(/형/); // 체형
   expect(h).toContain('data-act="sellGene" data-id="g1"');
-  expect(h).toContain('900');
+  expect(h).toContain('450');
   expect(h).toContain(`data-act="sellWaiting" data-id="${w.id}"`);
   expect(h).toContain('300');
   expect(marketHtml(s, 'g1')).toContain('정말 팔까요');

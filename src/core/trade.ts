@@ -12,7 +12,7 @@ export function marketOffers(s: GameState): Offer[] {
   let seed = 7;
   for (const ch of `${s.season}:${s.turn}`) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
   const r = makeRng(seed);
-  const labs = [...s.rivals];
+  const labs = s.rivals.filter((l) => l.athletes.length); // 불러온 저장에 선수 없는 연구소가 있어도 깨지지 않게
   const out: Offer[] = [];
   for (let i = 0; i < 3 && labs.length; i++) {
     const lab = labs.splice(randInt(r, labs.length), 1)[0];
@@ -34,7 +34,8 @@ export function buyOffer(s: GameState, offerId: string): Result<string> {
   return { ok: true, value: id };
 }
 
-export const geneSellPrice = (g: GeneRecord): number => 100 * (g.grade + 1) * g.usesLeft;
+// 3회 유전자 = 같은 등급 대기 선수값 (뽑기 → 유전자 → 팔기로 자금을 불리지 못하게, 계획 12 검토)
+export const geneSellPrice = (g: GeneRecord): number => 50 * (g.grade + 1) * g.usesLeft;
 export const waitingSellPrice = (a: Athlete): number => 150 * (a.grade + 1);
 
 export function sellGene(s: GameState, geneId: string): Result<number> {
@@ -49,6 +50,7 @@ export function sellGene(s: GameState, geneId: string): Result<number> {
 export function sellWaiting(s: GameState, athleteId: string): Result<number> {
   const i = s.waiting.findIndex((a) => a.id === athleteId);
   if (i < 0) return { ok: false, reason: '없는 선수' };
+  if (s.waiting[i].characterId) return { ok: false, reason: '고유 캐릭터는 팔 수 없어요' }; // 팔면 다시 못 얻음(도감엔 가진 것으로 남음)
   const price = waitingSellPrice(s.waiting[i]);
   s.waiting.splice(i, 1);
   s.funds += price;

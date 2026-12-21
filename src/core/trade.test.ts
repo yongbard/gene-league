@@ -41,7 +41,7 @@ test('팔기: 유전자는 등급·남은 횟수만큼, 대기 선수는 등급�
   const s = newGame(5);
   const f0 = s.funds;
   s.genes.push({ id: 'g1', grade: 2, genome: randomGenome(makeRng(1)), usesLeft: 3, source: 'retired', skills: [] });
-  expect(geneSellPrice(s.genes[0])).toBe(900);
+  expect(geneSellPrice(s.genes[0])).toBe(450); // 검토: 3회 유전자 = 같은 등급 대기 선수값 (뽑기 → 유전자 → 팔기로 자금 불리기 막음)
   expect(sellGene(s, 'g1').ok).toBe(true);
   expect(s.genes).toHaveLength(0);
   const w = makeAthlete(s, { grade: 1, genome: randomGenome(makeRng(2)), origin: 'gacha' });
@@ -49,7 +49,20 @@ test('팔기: 유전자는 등급·남은 횟수만큼, 대기 선수는 등급�
   expect(waitingSellPrice(w)).toBe(300);
   expect(sellWaiting(s, w.id).ok).toBe(true);
   expect(s.waiting).toHaveLength(0);
-  expect(s.funds).toBe(f0 + 900 + 300);
+  expect(s.funds).toBe(f0 + 450 + 300);
   expect(sellGene(s, 'nope').ok).toBe(false);
   expect(sellWaiting(s, 'nope').ok).toBe(false);
+});
+
+test('검토: 고유 캐릭터 대기 선수는 못 팖(다시 못 얻음), 선수 없는 라이벌 연구소는 건너뜀', () => {
+  const s = newGame(5);
+  const w = makeAthlete(s, { grade: 4, genome: randomGenome(makeRng(3)), origin: 'gacha', characterId: 'serin' });
+  s.waiting.push(w);
+  expect(sellWaiting(s, w.id)).toEqual({ ok: false, reason: '고유 캐릭터는 팔 수 없어요' });
+  expect(s.waiting).toHaveLength(1);
+  s.rivals[0].athletes = [];
+  s.rivals[1].athletes = [];
+  const os = marketOffers(s);
+  expect(os.every((o) => o.genome)).toBe(true);
+  expect(os.length).toBeLessThanOrEqual(3);
 });

@@ -26,9 +26,9 @@ export function marketHtml(s: GameState, confirm = confirmSell): string {
     <span>${grade(o.grade)} ${esc(o.lab)} 유전자<small>${geneSummary(o.genome)} · 1회</small></span><b>${o.price}</b></button>`).join('');
   const genes = s.genes.map((g) => `<div class="line"><span>${grade(g.grade)} ${esc(g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name : g.source === 'sample' ? '표본' : '은퇴 선수')}
     <small>${geneSummary(g.genome)} · ${esc(g.usesLeft)}회</small></span>${sellBtn('sellGene', g.id, geneSellPrice(g))}</div>`).join('');
-  const waiting = s.waiting.map((w) => `<div class="line"><span>${grade(w.grade)} ${esc(athleteName(w))}<small>${geneSummary(w.genome)}</small></span>${sellBtn('sellWaiting', w.id, waitingSellPrice(w))}</div>`).join('');
+  const waiting = s.waiting.map((w) => `<div class="line"><span>${grade(w.grade)} ${esc(athleteName(w))}<small>${geneSummary(w.genome)}</small></span>${w.characterId ? '<small>고유 캐릭터는 못 팖</small>' : sellBtn('sellWaiting', w.id, waitingSellPrice(w))}</div>`).join('');
   return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>거래소</h1><div class="money"><span>자금 ${Math.round(s.funds)}</span></div></header>
-    <h2>라이벌 연구소 유전자</h2><p class="sub">턴마다 바뀌어요. 산 유전자는 보관함에 1회짜리로 들어가요.</p>${offers || '<p class="empty">이번 턴은 다 팔렸어요</p>'}
+    <h2>라이벌 연구소 유전자</h2><p class="sub">턴마다 바뀌어요. 산 유전자는 보관함에 1회짜리로 들어가요.</p>${offers || `<p class="empty">${s.rivals.length ? '이번 턴은 다 팔렸어요' : '제안이 없어요'}</p>`}
     <h2>유전자 팔기</h2>${genes || '<p class="empty">비어 있어요</p>'}
     <h2>대기 선수 팔기</h2>${waiting || '<p class="empty">비어 있어요</p>'}`;
 }

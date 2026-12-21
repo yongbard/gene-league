@@ -220,3 +220,18 @@
 - 한 일: LPC 라이선스가 게임 안 출처 표시를 요구해 배포 전에 만든 사람 화면(src/ui/credits.ts, 더보기 → 만든 사람: LPC 33장 원래 경로·그린 사람·라이선스·주소, Babylon.js) 추가. .github/workflows/pages.yml (fantasy_defense 와 같음: npm ci → typecheck → test → build → Pages). 공개 레포 yongbard/gene-league 만들고 main push, Pages(build_type workflow) 켬
 - 결과: https://yongbard.github.io/gene-league/ (첫 배포 성공, 배포된 사이트에서 ?demo=1#watch 경기 재생·콘솔 오류 없음 확인). 링크 모음(links_hub_261216)에 "유전자 리그" 추가·push
 - 시험 190개 통과
+
+## 2026-12-21 계획 4: 고유 캐릭터·코치 명단과 카드 그림
+
+- 사용자 요청: "다음" → 계획 4(그림) 실행. 명단 제안(docs/2026-12-17-roster.md)은 그대로 진행
+- 명단: src/data/characters.ts (24명: 이름·성격·작전·대표 특성·고유 기술과 설명·모습·표정), src/data/coaches.ts (30명: 이름·성별·종족·한 마디, 모습은 id 숫자 규칙). 고유 캐릭터는 유전자 대신 명단 모습으로 경기(자기 옷, 장식 6종: 머리띠·작은 관·뿔·색안경·목도리), 탄생·뽑기 때 종족 유전자도 맞춤. 장식 그림 6장을 src/assets/lpc 에 더함(lpc_pack.py)
+- 카드 재료: ROSTER=1 npx vitest run src/tools/roster.test.ts → data/cards/roster.json (54명, LPC 부품 목록 + 영어 그림 글), src/tools/card_refs.py → results/cards/refs/ (LPC 앞 보기 8배)
+- 후보: src/tools/gen_cards.py, FLUX.2-klein-4B (models/hf, 4 단계, guidance 1.0, 512, 시드 1 ~ 4, 시험 B 글 그대로), 216장 약 40분(장당 8 ~ 12초, 노트북 RTX 5070 Ti, BelowNormal) → results/cards/cand/, 비교표 results/cards/sheet_1 ~ 5.png (사용자에게 보냄)
+- 고르기 전 임시 번호: 모두 1, u06 리아 2 (분홍 날개가 자홍 바탕으로 지워짐), u13 세나 3 (1번은 얼굴이 둘) → src/assets/cards/picks.json
+- 마무리: src/tools/finish_cards.py → src/assets/cards/{id}.webp 54장, 유니크 이상 29명 {id}_blink.webp (FLUX 로 눈 감은 그림, results/cards/closed/ 에 둠), 날개 있는 {id}_wingL·R.webp (SAM 2.1 hiera-large), meta.json. 합 2.4MB. 계획과 다르게 고침: 감은 눈 상자는 LPC 얼굴 비율 대신 머리 높이 안 차이가 큰 줄 묶음(카드 그림은 머리가 커서 입·가슴에 잡혔음), 날개는 몸 가운데 띠를 빼고 좌우로 나누고 축은 어깨 추정점(SAM 이 두 날개와 머리 꼭대기를 한 덩어리로 잡았음). 확인 그림 results/cards/anim_check.png, finish_sheet.png
+- 화면: src/ui/card.ts (AI 카드 / LPC 카드, 등급 테두리·빛·반짝이, 숨쉬기 3.2초·깜빡임 4.5초(카드마다 어긋남)·날개 1.6초, 움직임 줄이기 설정이면 멈춤, 그림을 못 받으면 LPC 카드). 연구소 목록, 선수 상세, 뽑기 결과, 코치, 상점, 탄생 결과, 경기 컷인
+- 빌드: 그림을 JS 에 넣지 않게 vite assetsInlineLimit 0 (안 하면 LPC 그림이 첫 화면 JS 에 들어가 205KB). 첫 화면 JS 96.8 → 122.3KB
+- Chrome 확인(창이 390 으로 안 줄어 1096 폭): 가로 넘침 없음, 콘솔 오류 없음, 그림 못 받음 → LPC 카드
+- 만든 사람 화면에 카드 그림 출처(FLUX.2-klein-4B Apache 2.0, SAM 2.1 Apache 2.0, 카드 그림 CC-BY-SA 3.0)
+- 시험 206개 통과
+

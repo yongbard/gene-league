@@ -196,14 +196,16 @@ const WATER_Y = 0.6;
 const BASE_Y: Record<Exclude<Event, 'mixed'>, number> = { run: 1.15, swim: 0.75, fly: 1.6, hurdle: 1.15 };
 // 3D x 자리의 종목 (혼합은 구간 종목)
 const legAt = (event: Event, x: number) => (event === 'mixed' ? MIXED_LEGS[legOf(Math.max(0, x) / TRACK_UNITS)] : event);
-// 선수 판 높이. 혼합은 구간 경계 앞뒤 1 단위에서 직선으로 이어 줌
-export function baseY(event: Event, x: number): number {
-  if (event !== 'mixed') return BASE_Y[event];
+// 구간 종목마다 다른 값. 혼합은 구간 경계 앞뒤 1 단위에서 직선으로 이어 줌
+function blend(event: Event, x: number, f: (ev: Exclude<Event, 'mixed'>) => number): number {
+  if (event !== 'mixed') return f(event);
   for (const b of [TRACK_UNITS / 3, TRACK_UNITS * 2 / 3]) {
-    if (Math.abs(x - b) < 1) { const y0 = BASE_Y[legAt(event, b - 1)], y1 = BASE_Y[legAt(event, b + 1)]; return y0 + (y1 - y0) * (x - b + 1) / 2; }
+    if (Math.abs(x - b) < 1) { const y0 = f(legAt(event, b - 1)), y1 = f(legAt(event, b + 1)); return y0 + (y1 - y0) * (x - b + 1) / 2; }
   }
-  return BASE_Y[legAt(event, x)];
+  return f(legAt(event, x));
 }
+// 선수 판 높이
+export const baseY = (event: Event, x: number): number => blend(event, x, (ev) => BASE_Y[ev]);
 
 export interface RunnerMesh { setPos(x: number, z: number, t: number, frame: number): void; setBillboard(mode: number): void }
 
@@ -232,7 +234,7 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, laneZ: number
   return {
     setPos(x, z, t, frame) {
       const ev = legAt(event, x);
-      const amp = ev === 'fly' ? (opts.wing ? 0.3 : 0.12) : ev === 'swim' ? 0.05 : 0;
+      const amp = blend(event, x, (e) => (e === 'fly' ? (opts.wing ? 0.3 : 0.12) : e === 'swim' ? 0.05 : 0));
       const bob = amp * Math.sin(t * 3 + opts.seed);
       // 장애물 앞뒤 1.2 단위 안에서 포물선으로 뜀
       const d = opts.hurdles?.length ? Math.min(...opts.hurdles.map((h) => Math.abs(x - h))) : Infinity;

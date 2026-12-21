@@ -97,7 +97,8 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
   const p = express(a.genome);
   return {
     id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
-    raceMult: raceMult(a), extraMult: owner === 'me' ? eventCoachMult(s, a, race.event) : 1,
+    raceMult: raceMult(a), extraMult: owner !== 'me' ? 1 : race.event === 'mixed' // 혼합은 세 구간 종목 코치의 평균
+      ? (['run', 'swim', 'fly'] as const).reduce((m, ev) => m + eventCoachMult(s, a, ev), 0) / 3 : eventCoachMult(s, a, race.event),
     grade: a.grade, characterId: a.characterId, strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
   };
 }

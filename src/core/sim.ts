@@ -67,7 +67,7 @@ function mergeMods(list: (RaceMod | undefined)[]): Required<Omit<RaceMod, 'event
 interface Boost { speed: number; accel: number; until: number }
 interface Runner {
   e: Entrant; rel: Record<Stat, number>; mods: ReturnType<typeof mergeMods>;
-  top: number; tops?: number[]; acc: number; hpMax: number; hp: number; drain: number; skillChance: number;
+  top: number; tops?: number[]; drains?: number[]; acc: number; hpMax: number; hp: number; drain: number; skillChance: number;
   x: number; v: number; done: boolean; finish: number; tired: boolean; wound: boolean;
   blockedUntil: number; blockRolled: [boolean, boolean];
   active: { id: string; when: string; from: number; used: boolean }[];
@@ -104,6 +104,8 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
         * mods.top * pTop * mods.event[ev] * (race.kind === 'cup' ? mods.cup : 1) * stubborn;
     };
     const tops = race.event === 'mixed' ? MIXED_LEGS.map(topOf) : undefined;
+    // 종목 수동 기술의 체력 배수도 혼합은 그 구간에서만
+    const drains = tops && MIXED_LEGS.map((ev) => mods.drain * passive.filter((k) => !k.event || k.event === ev).reduce((x, k) => x * (k.drain ?? 1), 1));
     const top = tops ? tops[0] : topOf(race.event as Exclude<RaceDef['event'], 'mixed'>);
     const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax;
     const active = e.skills.flatMap((id) => {
@@ -115,7 +117,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     });
     const uniqueAt = e.skills.some((k) => k.startsWith('u:')) ? UNIQUE_RACE.from + (UNIQUE_RACE.to - UNIQUE_RACE.from) * rand(r) : Infinity;
     return {
-      e, rel, mods, top, tops, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
+      e, rel, mods, top, tops, drains, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
       skillChance: Math.min(0.9, 0.45 * Math.sqrt(rel.wits) + mods.skill),
       x: 0, v: 0, done: false, finish: Infinity, tired: false, wound: false,
       blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [], hurdle: mods.hurdle * pHurdle, nextH: 100,
@@ -149,7 +151,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       const p = ru.x / L;
       const phase = p < PHASE_END[0] ? 0 : p < PHASE_END[1] ? 1 : 2;
       const late = phase === 2;
-      if (ru.tops) ru.top = ru.tops[legOf(p)];
+      if (ru.tops) { ru.top = ru.tops[legOf(p)]; ru.drain = ru.drains![legOf(p)]; }
 
       // 막힘: 중단·추입형이 중반·막판에 들어설 때 한 번씩
       if (phase > 0 && (ru.e.strategy === 'mid' || ru.e.strategy === 'closer') && !ru.blockRolled[phase - 1]) {

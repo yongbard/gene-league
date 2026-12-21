@@ -253,3 +253,11 @@ test('혼합: 수영 S 선수는 수영 구간(1/3 ~ 2/3)에서 앞서 나감', 
   }
   expect(gain / 100).toBeGreaterThan(2);
 });
+
+test('혼합(계획 7 검토): 비행 수동 기술 활공(체력 x0.85)은 비행 구간에서만', () => {
+  const hp = (race: RaceDef, skills: string[]) => simulateRace(makeRng(21), race, [ent('a', { skills })]).hpLeft[0];
+  const LONG = { ...MIXED, distance: 'long' } as RaceDef, FLY = { ...LONG, event: 'fly' } as RaceDef;
+  const inMixed = hp(LONG, ['glide']) - hp(LONG, []), inFly = hp(FLY, ['glide']) - hp(FLY, []);
+  expect(inMixed).toBeGreaterThan(0);
+  expect(inMixed).toBeLessThan(inFly * 0.5);
+});

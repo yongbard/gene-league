@@ -3,6 +3,8 @@ import { retire } from './birth';
 import { afterTraining, assignCoach, coachInfo, eventCoachMult, recoveryBonus, trainingBonus } from './coaching';
 import { makeAthlete, newGame, type GameState } from './state';
 import { baseGenome } from './testGenomes';
+import { entrantOf } from './race';
+import { leagueRaces } from '../data/races';
 
 function setup(personality = 'competitive') {
   const s = newGame(1);
@@ -104,4 +106,11 @@ test('은퇴한 선수 칸에 있던 코치는 다른 선수가 쓸 수 있음',
   assignCoach(s, a.id, 0, 'c22');
   retire(s, a.id);
   expect(assignCoach(s as GameState, b.id, 0, 'c22').ok).toBe(true);
+});
+
+test('혼합 경기(계획 7 검토): 종목 코치는 세 구간 평균만큼 (수영 코치 x1.04 → (1.04 + 1 + 1) / 3)', () => {
+  const { s, a } = setup();
+  assignCoach(s, a.id, 1, 'c26');
+  const cup = leagueRaces(0).find((r) => r.event === 'mixed')!;
+  expect(entrantOf(s, a, cup).extraMult).toBeCloseTo((1.04 + 2) / 3);
 });

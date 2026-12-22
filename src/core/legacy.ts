@@ -28,7 +28,7 @@ export const legacyOf = (a: Athlete): string[] => [...new Set([...(a.legacy ?? [
 
 export function inheritLegacy(r: Rng, mom: string[], dad: string[]): string[] {
   const got: string[] = [];
-  for (const id of [...mom, ...dad]) if (rand(r) < 0.5 && !got.includes(id)) got.push(id);
+  for (const id of new Set([...mom, ...dad])) if (rand(r) < 0.5) got.push(id); // 둘 다 가진 것도 50% (화면 표시와 같게)
   return got.slice(0, MAX_BORN);
 }
 

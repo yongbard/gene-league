@@ -60,3 +60,20 @@ test('명예의 전당: 은퇴한 선수(경기에 나간 적 있음)만, 우승
   expect(s.hall).toHaveLength(60);
   expect(s.hall![0].wins).toBe(6);
 });
+
+test('검토: 점수가 같으면 순위표에서도 내가 아래 (순위·강등 글과 같게)', () => {
+  const s = setup();
+  s.turn = 24;
+  s.athletes = [];
+  s.standings = { me: 0, lab1: 0, lab2: 0, lab3: 0, lab4: 0, lab5: 0 };
+  const r = endTurn(s, {});
+  expect(r.ok && r.value.seasonEnd!.table.at(-1)![0]).toBe('me');
+});
+
+test('검토: 아이가 물려받을 확률은 하나마다 50% (부모 둘 다 가져도)', async () => {
+  const { inheritLegacy } = await import('./legacy');
+  let n = 0;
+  for (let i = 0; i < 2000; i++) if (inheritLegacy(makeRng(i), ['champ'], ['champ']).includes('champ')) n++;
+  expect(n / 2000).toBeGreaterThan(0.45);
+  expect(n / 2000).toBeLessThan(0.55);
+});

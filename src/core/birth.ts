@@ -69,10 +69,6 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
   const grade = rollBirthGrade(s.rng, mom.grade, dad.grade, pityHit ? step.grade : undefined);
   let genome = inherit(s.rng, mom.genome, dad.genome);
   const out: BirthOutcome = { grade, pityHit };
-  // 돌연변이 전용 유전자를 처음 보면 발견 기록 (계획 23)
-  const found = LOCI.flatMap((l) => genome[l.id].filter((x) => l.pool.find((p) => p.id === x.id)?.mutationOnly).map((x) => x.id));
-  const fresh = [...new Set(found)].filter((id) => !(s.found ?? []).includes(id));
-  if (fresh.length) { s.found = [...(s.found ?? []), ...fresh]; out.found = fresh; }
 
   if (grade >= UNIQUE_MIN) {
     const c = pickCharacter(s.rng, grade, express(genome).species);
@@ -84,6 +80,10 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
     addDuplicate(s, 'char', c.id, grade);
     genome = applyCharacter(genome, c);
   }
+  // 돌연변이 전용 유전자를 처음 보면 발견 기록 (계획 23)
+  const found = LOCI.flatMap((l) => genome[l.id].filter((x) => l.pool.find((p) => p.id === x.id)?.mutationOnly).map((x) => x.id));
+  const fresh = [...new Set(found)].filter((id) => !(s.found ?? []).includes(id));
+  if (fresh.length) { s.found = [...(s.found ?? []), ...fresh]; out.found = fresh; }
   out.athlete = makeAthlete(s, { grade, genome, characterId: out.character, origin: 'birth', parents: [mom.id, dad.id] });
   out.athlete.kin = [geneKin(mom), geneKin(dad)];
   inheritHints(s.rng, out.athlete, [mom, dad]);

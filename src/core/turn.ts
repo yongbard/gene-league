@@ -173,7 +173,8 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   for (const a of s.athletes) a.career.season++;
   // 승강: 6곳 중 1위 승격, 6위 강등 (맨 위·맨 아래 리그는 그대로)
   const rank = leagueRank(s), from = s.league;
-  const table = Object.entries(s.standings).sort((a, b) => b[1] - a[1]); // 점수를 지우기 전 순위표 (계획 24 시즌 끝 화면)
+  // 점수를 지우기 전 순위표 (계획 24 시즌 끝 화면). 같은 점수면 내가 아래 (leagueRank 와 같게)
+  const table = Object.entries(s.standings).sort((a, b) => b[1] - a[1] || Number(a[0] === 'me') - Number(b[0] === 'me'));
   if (rank === 1) s.league = Math.min(LEAGUE_COUNT - 1, s.league + 1);
   if (rank === s.rivals.length + 1) s.league = Math.max(0, s.league - 1);
   s.season++;

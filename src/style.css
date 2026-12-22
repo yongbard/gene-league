@@ -467,7 +467,7 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .apt-grid span { color: var(--dim); }
 .apt-grid b { color: var(--text); }
 .predict-hint { flex: none; margin: var(--gap-s) 0; }
-.synth-grid { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--gap-s); }
+.synth-grid { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--gap-s); padding-bottom: var(--gap-s); }
 .box-legacy { position: absolute; top: 2px; left: 4px; color: var(--gold-hi); font-size: var(--fs-s); }
 /* 숙적·시즌 결과·명예의 전당 (계획 24) */
 .nemesis { display: flex; gap: var(--gap-s); align-items: center; margin-bottom: var(--gap-s); padding: var(--gap-s); border-radius: var(--r-card); background: color-mix(in srgb, var(--danger) 14%, var(--bg-deep)); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); }
@@ -493,3 +493,4 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .hall-row .gcard.small { width: 56px; margin: 0; }
 .hall-rank { font-size: var(--fs-l); font-weight: 400; color: var(--gold); text-align: center; }
 .hall-row small { display: block; color: var(--dim); font-size: var(--fs-xs); }
+.rvl-extra { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--gold-hi); line-height: 1.2; }

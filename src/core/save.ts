@@ -83,12 +83,12 @@ function valid(x: unknown): x is GameState {
     if (e.legacy !== undefined && !(Array.isArray(e.legacy) && e.legacy.length <= 4 && e.legacy.every((k) => (LEGACY_IDS as readonly unknown[]).includes(k)))) delete e.legacy;
   }
   if (x.found !== undefined && !(Array.isArray(x.found) && x.found.length <= 64 && x.found.every((k) => MUTANTS.has(k as string)))) delete x.found;
-  if (x.raceLive !== undefined && !validRaceLive(x.raceLive)) delete x.raceLive;
+  if (x.raceLive !== undefined && !validRaceLive(x.raceLive)) delete x.raceLive; // 진행 중 경기만 버림
   if (x.nemesis !== undefined && !(isObj(x.nemesis) && isInt(x.nemesis.w, 0, 1e6) && isInt(x.nemesis.l, 0, 1e6))) delete x.nemesis;
   if (x.hall !== undefined && !(Array.isArray(x.hall) && x.hall.length <= 60 && x.hall.every((h) => isObj(h) && isStr(h.id) && /^a\d{1,7}$/.test(h.id as string)
     && isInt(h.grade, 0, 9) && validLook(h.look) && ['wins', 'races', 'seasons', 'season'].every((k) => isInt(h[k], 0, 1e6))
     && (h.characterId === undefined || CHARACTERS.some((c) => c.id === h.characterId))
-    && (h.legacy === undefined || (Array.isArray(h.legacy) && h.legacy.every((k) => (LEGACY_IDS as readonly unknown[]).includes(k))))))) delete x.hall; // 진행 중 경기만 버림
+    && (h.legacy === undefined || (Array.isArray(h.legacy) && h.legacy.length <= 4 && h.legacy.every((k) => (LEGACY_IDS as readonly unknown[]).includes(k))))))) delete x.hall; // 명예의 전당만 버림
   if (x.board !== undefined && !validBoard(x.board)) delete x.board; // 훈련 칸 코치만 버림 (다음에 새로 뽑힘)
   if (x.daily !== undefined && !validDaily(x.daily)) delete x.daily; // 임무 기록만 버림 (계획 19 검토: 저장 전체를 잃지 않게)
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;

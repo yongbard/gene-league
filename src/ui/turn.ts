@@ -216,10 +216,11 @@ function reportView(s: GameState, r: TurnReport): string {
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
   if (r.seasonEnd) {
     for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성!' : '실패… 다음 시즌은 슬럼프'}`);
-    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남기고 <a href="#hall">명예의 전당</a>에 올랐어요`);
+    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남겼어요${s.hall?.some((h) => h.id === id) ? ' · <a href="#hall">명예의 전당</a>에 올랐어요' : ''}`);
   }
   for (const e of r.explores) parts.push(`${esc(nameOf(s, e.athleteId))}: 시즌 사이 ${esc(e.place)} 탐험에서 ${exploreText(e)}`);
-  return parts.length || r.seasonEnd ? `${r.seasonEnd ? seasonView(s, r.seasonEnd) : ''}<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+  const list = parts.length ? `<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+  return r.seasonEnd ? seasonView(s, r.seasonEnd) + list : list;
 }
 
 // 시즌 결과 (계획 24): 승격·잔류·강등 큰 글(강등은 크게 붉게), 순위표, 숙적 말

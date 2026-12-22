@@ -15,7 +15,7 @@ import { prefs, stillMotion } from './prefs';
 import { athleteName, gradeColor, gradeName } from './format';
 
 // name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
-export interface RevealItem { grade: Grade; shape: 'capsule' | 'box'; card: string; big?: string; name: string; note: string; skill?: string }
+export interface RevealItem { grade: Grade; shape: 'capsule' | 'box'; card: string; big?: string; name: string; note: string; skill?: string; extra?: string }
 
 export const RESULT: Record<PullItem['result'], string> = { new: 'NEW', break: '돌파 +1', coins: '코인으로', athlete: '연구소 합류' };
 
@@ -53,8 +53,8 @@ export function pullReveal(s: GameState, items: PullItem[]): RevealItem[] {
 export function birthReveal(s: GameState, out: BirthOutcome): RevealItem {
   // 계획 23: 물려받은 것, 처음 본 돌연변이
   const extra = [out.athlete?.legacy?.length ? `물려받음: ${out.athlete.legacy.map((k) => LEGACY_NAMES[k]).join(', ')}` : '', out.found?.length ? '새 돌연변이 발견!' : ''].filter(Boolean);
-  const note = [RESULT[out.dup ?? 'new'], ...extra].join(' · ');
-  return out.athlete ? athleteItem(out.athlete, note) : defItem(out.character!, out.grade, note);
+  const it = out.athlete ? athleteItem(out.athlete, RESULT[out.dup ?? 'new']) : defItem(out.character!, out.grade, RESULT[out.dup ?? 'new']);
+  return extra.length ? { ...it, extra: extra.join(' · ') } : it;
 }
 
 export function sampleReveal(s: GameState, geneId: string): RevealItem | null {
@@ -67,14 +67,14 @@ export function sampleReveal(s: GameState, geneId: string): RevealItem | null {
 // 유니크 이상 등장 화면 (계획 18): 무대 효과 위 큰 카드, 등급 표, 이름, 대표 기술 띠
 export const bigHtml = (it: RevealItem): string => `${stageHtml(it.grade, 'big')}<div class="rvl-big-card">${it.big}</div>
   <span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span><strong class="t">${esc(it.name)}</strong>
-  ${it.skill ? `<em class="rvl-skill">${esc(it.skill)}</em>` : ''}<span class="rvl-note">${esc(it.note)}</span>`;
+  ${it.skill ? `<em class="rvl-skill">${esc(it.skill)}</em>` : ''}<span class="rvl-note">${esc(it.note)}</span>${it.extra ? `<small class="rvl-extra">${esc(it.extra)}</small>` : ''}`;
 
 // 덮개 (계획 19, 사용자 "카드 뒤집기 전 도형은 AI 같음"): 카드 뒷면이 깔림 → 뒷면 테두리 빛으로 등급 예고(유니크 이상 절반은 보라에서 오름)
 // → 높은 등급은 떨며 빛남 → 카드를 누르면 뒤집힘(모두 뒤집기도) → 유니크 이상은 화면 가득 → 다 뒤집으면 확인
 export const revealHtml = (items: RevealItem[]): string => `<button class="rvl-skip">건너뛰기</button>
   <p class="rvl-title t">${items.length > 1 ? '카드를 눌러 뒤집어요' : '카드를 눌러 뒤집어요'}</p>
   <div class="rvl-grid${items.length > 1 ? ' many' : ''}">${items.map((it, i) => `<button class="rvl-card ${it.shape}" data-i="${i}" style="--i:${i}">
-    <span class="rvl-back"></span><span class="rvl-face">${it.card}${BADGES.has(it.note) ? `<span class="rvl-note">${esc(it.note)}</span>` : ''}<b>${esc(it.name)}</b></span></button>`).join('')}</div>
+    <span class="rvl-back"></span><span class="rvl-face">${it.card}${BADGES.has(it.note) ? `<span class="rvl-note">${esc(it.note)}</span>` : ''}<b>${esc(it.name)}</b>${it.extra ? `<small class="rvl-extra">${esc(it.extra)}</small>` : ''}</span></button>`).join('')}</div>
   <div class="rvl-big" hidden></div>
   <div class="rvl-btns"><button class="btn-sub rvl-all">모두 뒤집기</button><button class="btn-main rvl-ok" hidden>확인</button></div>`;
 

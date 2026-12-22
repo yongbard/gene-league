@@ -11,6 +11,7 @@ import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, sco
 import { simulateRace, type Replay } from './sim';
 import { rand, randInt } from './rng';
 import { newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
+import { recordNemesis } from './nemesis';
 import { newId, resetStandings, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
 import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './training';
 
@@ -32,11 +33,11 @@ export interface RaceMine { athleteId: string; place: number; funds: number; gem
 export interface TurnReport {
   trained: { athleteId: string; outcome: TrainOutcome }[];
   // name·labels 를 담아 둠: 시즌 끝에 리그가 바뀌거나 컵 손님이라도 결과 화면이 이름을 찾을 수 있게 (내 선수 이름표는 빈 글)
-  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow }[];
+  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow; nemesis?: 'win' | 'lose' }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
   explores: ExploreResult[]; // 탐험 (계획 11). 계획 20 부터 시즌이 바뀔 때만
-  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
+  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number }; table: [string, number][] };
 }
 
 // 이번 턴 경기 (계획 20: 3턴마다, 다치지 않은 선수는 반드시 나감)
@@ -157,6 +158,8 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Recor
     ra.career.condition = placeCondition(ra.career.condition, res.order.indexOf(e.id) + 1);
   }
   if (race.kind === 'league') addPoints(s, res.order);
+  const nem = recordNemesis(s, res.order, mine.map((a) => a.id));
+  if (nem) out.nemesis = nem;
   report.races.push(out);
 }
 
@@ -170,6 +173,7 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   for (const a of s.athletes) a.career.season++;
   // 승강: 6곳 중 1위 승격, 6위 강등 (맨 위·맨 아래 리그는 그대로)
   const rank = leagueRank(s), from = s.league;
+  const table = Object.entries(s.standings).sort((a, b) => b[1] - a[1]); // 점수를 지우기 전 순위표 (계획 24 시즌 끝 화면)
   if (rank === 1) s.league = Math.min(LEAGUE_COUNT - 1, s.league + 1);
   if (rank === s.rivals.length + 1) s.league = Math.max(0, s.league - 1);
   s.season++;
@@ -179,7 +183,7 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   s.standings = resetStandings(s);
   s.gems += 300;
   setTargets(s);
-  return { retired, targets, gems: 300, league: { rank, from, to: s.league } };
+  return { retired, targets, gems: 300, league: { rank, from, to: s.league }, table };
 }
 
 // spurts: 내 선수 id → 스퍼트 버튼을 누른 경기 시각 (계획 21)

@@ -236,3 +236,27 @@ test('한 턴 전 예고: 다음 턴이 경기면 위에 크게, 턴을 넘기�
   turnAct(s, 'recommend', {});
   expect(turnAct(s, 'end', {})).toMatch(/^이번 턴은 .+! 작전을 골라 주세요$/);
 });
+
+// 계획 24: 숙적 말풍선, 시즌 결과 화면
+test('경기 턴: 숙적 소장 얼굴과 말, 전적', () => {
+  const s = lab2();
+  s.turn = 3;
+  s.nemesis = { w: 2, l: 1 };
+  const h = turnHtml(s);
+  expect(h).toContain('class="nemesis"');
+  expect(h).toContain('가렉');
+  expect(h).toContain('숙적 전적 2승 1패');
+});
+
+test('시즌이 끝나면 시즌 결과: 큰 승격·잔류·강등 글과 순위표', () => {
+  const s = lab2();
+  s.turn = 24;
+  s.standings = { me: 0, lab1: 30, lab2: 25, lab3: 20, lab4: 15, lab5: 10 };
+  s.league = 1;
+  turnAct(s, 'end', {});
+  finishRace(s);
+  const h = turnHtml(s);
+  expect(h).toContain('시즌 결과');
+  expect(h).toContain('class="season-end down"');
+  expect(h.match(/<tr class="(me)?"><td>\d/g)?.length).toBe(6);
+});

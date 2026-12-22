@@ -2,6 +2,7 @@
 import { coachesAt } from '../core/coaching';
 import type { ExploreResult } from '../core/explore';
 import { EVENTS } from '../data/events';
+import { lineOf, NEMESIS_LEADER, NEMESIS_LINES } from '../data/nemesis';
 import { COACHES } from '../data/coaches';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import { TRAIT_RACE } from '../data/raceEffects';
@@ -12,6 +13,7 @@ import { entrantOf, fitMark, fitScore, keyStats, score, statWeight, STRATEGIES, 
 import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { failChance } from '../core/training';
+import { NEMESIS_ID } from '../core/nemesis';
 import { endTurn, previewRace, raceToday, resolveEvent, upcomingRace, type Action, type TurnReport } from '../core/turn';
 import { commit, esc, getState, register } from './app';
 import { athleteCard, defCard } from './card';
@@ -128,10 +130,17 @@ function raceControls(s: GameState, race: RaceDef): string {
     `<p class="sub"><span class="grade" style="--grade:${gradeColor(grade as never)}">${gradeName(grade as never)}</span> <b>${esc(name)}</b>
       · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${race.event === 'mixed' ? apt.run + apt.swim + apt.fly : apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
       ${traits.filter((k) => TRAIT_RACE[k]).map((k) => `· ${TRAIT_NAMES[k]}`).join(' ')}${word ? ` · <b>${word}</b>` : ''}</p>`;
-  return `<div class="race-panel">${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}
+  return `<div class="race-panel">${nemesisBubble(s, lineOf(NEMESIS_LINES.race, s.season, s.turn))}${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}
     <p class="sub">${STRATEGIES.map((k) => `${SHORT[k]} ${counts[k]}`).join(' · ')}${note ? ` · <b>${note}</b>` : ''}</p>
     <button class="link" data-act="preview">상대 ${open ? '접기' : `보기 (${others.length}명)`}</button>
     ${open ? others.map((e) => row(raceLabel(s, e.id, e.owner), e.grade, e.strategy, e.personality, e.aptitude, e.traits, strengthWord(score(e, race) / me))).join('') : ''}</div>`;
+}
+
+// 숙적 말풍선 (계획 24): 얼굴, 말, 전적
+export function nemesisBubble(s: GameState, line: string): string {
+  const n = s.nemesis ?? { w: 0, l: 0 };
+  return `<div class="nemesis"><span class="nemesis-face">${defCard(NEMESIS_LEADER.characterId, 'small')}</span>
+    <p><small>${esc(NEMESIS_LEADER.title)} ${esc(NEMESIS_LEADER.name)}</small>"${esc(line)}"<em>숙적 전적 ${n.w}승 ${n.l}패</em></p></div>`;
 }
 
 // 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음. 조각을 받는 동안 다시 보기를 눌러도 두 번 돌지 않게
@@ -201,17 +210,27 @@ function reportView(s: GameState, r: TurnReport): string {
   for (const race of r.races) {
     const label = (id: string) => race.labels[id] || nameOf(s, id);
     parts.push(`<b>${esc(race.name)}</b> <button class="link" data-act="replay" data-race="${esc(race.raceId)}">다시 보기</button> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
+    if (race.nemesis) parts.push(race.nemesis === 'win' ? `<b>숙적 ${esc(NEMESIS_LEADER.name)}의 연구소를 앞섰어요!</b>` : `숙적 ${esc(NEMESIS_LEADER.name)}의 연구소에 졌어요`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
   if (r.seasonEnd) {
-    const lg = r.seasonEnd.league;
-    parts.push(`<b>시즌 끝</b> · 리그 ${lg.rank}위 · ${lg.to > lg.from ? `${LEAGUE_NAMES[lg.to]} 승격!` : lg.to < lg.from ? `${LEAGUE_NAMES[lg.to]} 강등` : `${LEAGUE_NAMES[lg.to]} 잔류`} · 재화 +${r.seasonEnd.gems}`);
     for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성!' : '실패… 다음 시즌은 슬럼프'}`);
-    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남겼어요`);
+    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남기고 <a href="#hall">명예의 전당</a>에 올랐어요`);
   }
   for (const e of r.explores) parts.push(`${esc(nameOf(s, e.athleteId))}: 시즌 사이 ${esc(e.place)} 탐험에서 ${exploreText(e)}`);
-  return parts.length ? `<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+  return parts.length || r.seasonEnd ? `${r.seasonEnd ? seasonView(s, r.seasonEnd) : ''}<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+}
+
+// 시즌 결과 (계획 24): 승격·잔류·강등 큰 글(강등은 크게 붉게), 순위표, 숙적 말
+function seasonView(s: GameState, e: NonNullable<TurnReport['seasonEnd']>): string {
+  const lg = e.league, kind = lg.to > lg.from ? 'up' : lg.to < lg.from ? 'down' : 'stay';
+  const word = { up: `${LEAGUE_NAMES[lg.to]} 승격!`, down: `${LEAGUE_NAMES[lg.to]}로 강등`, stay: `${LEAGUE_NAMES[lg.to]} 잔류` }[kind];
+  const name = (k: string) => (k === 'me' ? '우리 연구소' : s.rivals.find((l) => l.id === k)?.name ?? '');
+  const theirRank = e.table.findIndex(([k]) => k === NEMESIS_ID) + 1, myRank = e.table.findIndex(([k]) => k === 'me') + 1;
+  return `<div class="season-end ${kind}"><small>시즌 ${s.season - 1} 결과 · ${lg.rank}위</small><strong class="t">${word}</strong><span>재화 +${e.gems}</span></div>
+    <table class="season-table">${e.table.map(([k, v], i) => `<tr class="${k === 'me' ? 'me' : ''}"><td>${i + 1}</td><td>${esc(name(k))}${k === NEMESIS_ID ? ' <small>숙적</small>' : ''}</td><td>${v}점</td></tr>`).join('')}</table>
+    ${theirRank ? nemesisBubble(s, lineOf(theirRank < myRank ? NEMESIS_LINES.won : NEMESIS_LINES.season, s.season, s.turn)) : ''}`;
 }
 
 const focusedOf = (s: GameState): Athlete | undefined =>
@@ -232,7 +251,7 @@ export function turnHtml(s: GameState): string {
     : who ? `<button class="btn-main" data-act="nextWho" disabled>턴 넘기기 <small>${esc(athleteName(who))} 훈련을 골라 주세요</small></button>`
     : `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>턴 넘기기</button>`;
   const sheets = s.pending.length ? `<div class="sheet">${eventsView(s)}</div>`
-    : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">지난 턴 결과</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
+    : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">${last.seasonEnd ? '시즌 결과' : '지난 턴 결과'}</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
   return `${head}${duo}${controls}${main}
     ${last && sheet !== 'report' && reportView(s, last) ? '<button class="link last-report" data-act="openReport">지난 턴 결과 보기</button>' : ''}${sheets}`;
 }

@@ -73,9 +73,13 @@ export interface GameState {
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
   daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
   board?: Board; // 이번 턴 훈련 칸에 놓인 코치 (계획 20). 지난 턴 것이면 새로 뽑음
+  nemesis?: { w: number; l: number }; // 숙적과의 전적, 내 쪽에서 (계획 24)
+  hall?: HallEntry[]; // 명예의 전당: 은퇴한 선수 기록 (계획 24)
   found?: string[]; // 처음 본 돌연변이 전용 유전자 (계획 23, 도감)
   raceLive?: RaceLive; // "경기 시작"을 누르고 아직 끝나지 않은 경기 (계획 21). 다시 열면 스퍼트 없이 결과
 }
+
+export interface HallEntry { id: string; grade: Grade; characterId?: string; look: Look; wins: number; races: number; seasons: number; season: number; legacy?: string[] }
 
 export interface RaceLive { season: number; turn: number; strategies: Record<string, Strategy> }
 

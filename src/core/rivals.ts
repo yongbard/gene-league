@@ -8,6 +8,7 @@ import { express } from './genome';
 import { makeRng, rand, randInt } from './rng';
 import { makeAthlete, STATS, type Athlete, type GameState } from './state';
 import { driftCondition } from './training';
+import { nemesisBoost } from './nemesis';
 
 export interface RivalLab { id: string; name: string; tier: 1 | 2 | 3 | 4 | 5; athletes: Athlete[]; ace: Athlete & { aceName: string } }
 
@@ -68,7 +69,7 @@ function aceName(s: GameState, taken: string[]): string {
 
 function makeAce(s: GameState, league: number, tier: number, taken: string[]): RivalLab['ace'] {
   const a = rivalAthlete(s, league, 1, ACE_GRADE[tier - 1]);
-  setTotal(s, a, LEAGUE_BANDS[league][1] * 1.1);
+  setTotal(s, a, LEAGUE_BANDS[league][1] * 1.1 * (tier === 5 ? nemesisBoost(s) : 1)); // 숙적 에이스는 내가 이긴 만큼 (계획 24)
   a.career.skills = rivalSkills(s, 2 + Math.min(2, league));
   return Object.assign(a, { aceName: aceName(s, taken) });
 }

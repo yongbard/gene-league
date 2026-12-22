@@ -17,6 +17,7 @@ import './ui/settings';
 import './ui/league';
 import './ui/credits';
 import './ui/book';
+import './ui/hall';
 import './ui/market';
 import { commit, getState, start } from './ui/app';
 import { demoWatch, resumeRace } from './ui/turn';

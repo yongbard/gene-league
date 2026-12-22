@@ -108,6 +108,12 @@ export function retire(s: GameState, athleteId: string): Result<GeneRecord> {
   s.pending = s.pending.filter((p) => p.athleteId !== a.id); // 남은 사건이 있으면 턴이 영영 막힘
   const focus = STATS.reduce((best, k) => (a.career.stats[k] > a.career.stats[best] ? k : best), STATS[0]);
   s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId, focus });
+  // 명예의 전당 (계획 24): 경기에 나간 적 있는 선수만, 우승 많은 순 60명
+  if (a.career.races > 0) {
+    const legacy = legacyOf(a);
+    s.hall = [...(s.hall ?? []), { id: a.id, grade: a.grade, ...(a.characterId && { characterId: a.characterId }), look: lookOf(a, 'me'), wins: a.career.wins, races: a.career.races,
+      seasons: a.career.season, season: s.season, ...(legacy.length && { legacy }) }].sort((x, y) => y.wins - x.wins || y.races - x.races).slice(0, 60);
+  }
   return { ok: true, value: storeGene(s, a) };
 }
 

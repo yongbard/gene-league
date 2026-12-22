@@ -230,3 +230,17 @@ test('계획 23: 물려줄 것·발견 기록은 아는 것만, 모르는 것은
   expect(b.genes[0].legacy).toBeUndefined();
   expect(b.found).toBeUndefined();
 });
+
+test('계획 24: 숙적 전적·명예의 전당은 모양이 맞으면 그대로, 아니면 그 칸만 버림', () => {
+  const st = memStore(), s = newGame(1);
+  s.nemesis = { w: 2, l: 3 };
+  s.hall = [{ id: 'a1', grade: 2, wins: 3, races: 10, seasons: 4, season: 5, look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false } }];
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  const l = load(st)!;
+  expect(l.nemesis).toEqual({ w: 2, l: 3 });
+  expect(l.hall).toHaveLength(1);
+  st.data[SAVE_KEY] = JSON.stringify({ ...s, nemesis: { w: -1, l: 'x' }, hall: [{ id: '<b>', wins: 'x' }] });
+  const b = load(st)!;
+  expect(b.nemesis).toBeUndefined();
+  expect(b.hall).toBeUndefined();
+});

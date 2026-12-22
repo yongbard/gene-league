@@ -63,3 +63,11 @@ test('fitLab: 연구소 3명 이상이면 등급 높은 2명만 남기고 나머
   fitLab(s);
   expect(s).toEqual(two);
 });
+
+test('검토: 연구소가 꽉 차면 보관함 바꾸기를 알려 줌', () => {
+  const s = newGame(1); const r = makeRng(5);
+  for (let i = 0; i < LAB_SLOTS; i++) s.athletes.push(makeAthlete(s, { grade: 0, genome: randomGenome(r), origin: 'gacha' }));
+  const w = makeAthlete(s, { grade: 0, genome: randomGenome(r), origin: 'gacha' });
+  s.waiting.push(w);
+  expect(moveToLab(s, w.id)).toEqual({ ok: false, reason: '연구소가 꽉 찼어요. 보관함에서 바꿀 수 있어요' });
+});

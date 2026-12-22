@@ -3,7 +3,7 @@ import { EVENTS } from '../data/events';
 import { LEAGUE_COUNT, LEAGUE_NAMES, leagueRaces, type RaceDef } from '../data/races';
 import { retire } from './birth';
 import { statCap } from './career';
-import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
+import { afterTraining, boardOf, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
 import { explore, type ExploreResult } from './explore';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
@@ -187,7 +187,9 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   if (bad) return { ok: false, reason: bad };
 
   const report: TurnReport = { trained: [], races: [], hints: [], events: [], explores: [] };
-  for (const a of s.athletes) if (!a.career.target) a.career.target = targetFor(s, a);
+  // 예전 일정(계획 20 전)의 경기를 가리키는 목표도 새로 (검토: 없는 경기라 늘 실패 → 슬럼프)
+  const ids = new Set(leagueRaces(s.league).map((r) => r.id));
+  for (const a of s.athletes) if (!a.career.target || !ids.has(a.career.target.raceId)) a.career.target = targetFor(s, a);
   const wasInjured = new Set(s.athletes.filter((a) => a.career.injured > 0).map((a) => a.id));
   const race = raceToday(s), racers: Athlete[] = [];
 
@@ -218,6 +220,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
     report.seasonEnd = seasonEnd(s);
     for (const a of s.athletes) report.explores.push(explore(s, a)); // 시즌이 바뀔 때 선수마다 한 번
   }
+  boardOf(s); // 다음 턴 훈련 칸 코치를 지금 뽑아 저장에 남김 (검토: 화면을 그릴 때 뽑으면 다시 열어 새로 뽑을 수 있음)
   return { ok: true, value: report };
 }
 

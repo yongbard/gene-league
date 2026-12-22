@@ -35,9 +35,11 @@ function coachesOf(s: GameState, a: Athlete): CoachInfo[] {
 
 // 훈련 칸 코치 (계획 20): 턴마다 연구소 선수들의 코치를 칸에 놓음. 15% 는 쉬고, 훈련형은 절반은 제 능력 칸
 export function boardOf(s: GameState): Board {
-  if (s.board && s.board.season === s.season && s.board.turn === s.turn) return s.board;
+  const coaches = labCoaches(s);
+  // 코치가 없을 때 뽑힌 빈 칸은 코치를 넣으면 다시 (새 게임 턴 1)
+  if (s.board && s.board.season === s.season && s.board.turn === s.turn && (Object.keys(s.board.spots).length || !coaches.length)) return s.board;
   const spots: Board['spots'] = {};
-  for (const c of labCoaches(s)) {
+  for (const c of coaches) {
     if (rand(s.rng) < 0.15) continue;
     const at = c.kind === 'training' && rand(s.rng) < 0.5 ? (c.focus as Stat) : STATS[randInt(s.rng, STATS.length)];
     (spots[at] ??= []).push(c.id);

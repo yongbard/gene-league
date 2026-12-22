@@ -166,3 +166,12 @@ test('혼합 경기(계획 7 검토): 종목 코치는 세 구간 평균만큼 (
   const cup = leagueRaces(0).find((r) => r.event === 'mixed')!;
   expect(entrantOf(s, a, cup).extraMult).toBeCloseTo((1.04 + 2) / 3);
 });
+
+test('검토: 코치가 없을 때 뽑힌 빈 칸은 코치를 넣으면 같은 턴에 다시 뽑음', () => {
+  const { s, a } = setup();
+  expect(boardOf(s).spots).toEqual({});
+  assignCoach(s, a.id, 0, 'c22');
+  const rng = structuredClone(s.rng);
+  boardOf(s);
+  expect(s.rng).not.toEqual(rng);
+});

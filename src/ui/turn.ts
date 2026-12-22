@@ -11,6 +11,7 @@ import { express } from '../core/genome';
 import { entrantOf, fitMark, fitScore, keyStats, score, statWeight, STRATEGIES, strategyOf, type Strategy } from '../core/race';
 import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
+import { failChance } from '../core/training';
 import { endTurn, raceToday, resolveEvent, upcomingRace, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
 import { athleteCard, defCard } from './card';
@@ -42,8 +43,9 @@ const letterPct = (v: number) => (v >= 840 ? 100 : Math.round((v % 120) / 1.2));
 
 // 추천: 체력이 낮으면 휴식, 아니면 가장 많이 오르는 칸 (같으면 다음 경기에 중요한 능력)
 export function recommend(s: GameState, a: Athlete): Action {
-  if (!canAct(a) || a.career.hp < 45) return { kind: 'rest' };
   const race = upcomingRace(s);
+  // 실패하면 3 ~ 6턴 부상이라 실패 확률이 있으면 쉼. 다음 턴이 경기면 체력 60 은 남김
+  if (!canAct(a) || failChance(a) > 0 || (race?.turn === s.turn + 1 && a.career.hp < 60)) return { kind: 'rest' };
   const val = (k: Stat) => trainPreview(s, a, k).gain + (race ? statWeight(race, k) : 0);
   return { kind: 'train', stat: STATS.reduce((best, k) => (val(k) > val(best) ? k : best), STATS[0]) };
 }
@@ -225,7 +227,8 @@ export function turnHtml(s: GameState): string {
   const duo = `<section class="duo${s.athletes.length > 1 ? '' : ' one'}">${s.athletes.map((a) => column(s, a, !race && a === f)).join('')}</section>`;
   const controls = race ? raceControls(s, race) : f ? trainControls(s, f) : '<div class="facil-row hurt"><p class="sub">모두 다쳐서 이번 턴은 쉬어요</p></div>';
   const who = f && missing ? s.athletes.find((a) => canAct(a) && !choices[a.id]) : undefined;
-  const main = race ? `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>경기 시작 <small>${esc(race.name)}</small></button>`
+  const main = race && !s.athletes.some(canAct) ? `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>턴 넘기기 <small>모두 다쳐서 이번 경기는 쉬어요</small></button>`
+    : race ? `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>경기 시작 <small>${esc(race.name)}</small></button>`
     : who ? `<button class="btn-main" data-act="nextWho" disabled>턴 넘기기 <small>${esc(athleteName(who))} 훈련을 골라 주세요</small></button>`
     : `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>턴 넘기기</button>`;
   const sheets = s.pending.length ? `<div class="sheet">${eventsView(s)}</div>`
@@ -254,7 +257,8 @@ export function turnAct(s: GameState, act: string, data: DOMStringMap): string |
   if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));
   if (act === 'event') { const r = resolveEvent(s, data.athlete!, Number(data.opt) as 0 | 1); if (!r.ok) return r.reason; }
   if (act === 'end') {
-    const r = endTurn(s, raceToday(s) ? choices : Object.fromEntries(Object.entries(choices).filter(([, c]) => c.kind !== 'race')));
+    const race = raceToday(s); // 불러오기 등으로 턴이 바뀌어 남은 다른 종류 선택은 버림
+    const r = endTurn(s, Object.fromEntries(Object.entries(choices).filter(([, c]) => (c.kind === 'race') === !!race)));
     if (!r.ok) return r.reason;
     last = r.value;
     recordTurn(s, today(), last);

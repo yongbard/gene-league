@@ -24,7 +24,7 @@ export const WEEKLY: Mission[] = [
   { id: 'w-win', text: '경기 3번 우승하기', key: 'win', goal: 3, reward: { gems: 200 } },
   { id: 'w-birth', text: '합성 2번 하기', key: 'birth', goal: 2, reward: { gems: 150 } },
   { id: 'w-turn', text: '턴 20번 넘기기', key: 'turn', goal: 20, reward: { gems: 100 } },
-  { id: 'w-explore', text: '탐험 5번 하기', key: 'explore', goal: 5, reward: { funds: 1500 } },
+  { id: 'w-race', text: '경기에 6번 나가기 (선수마다 셈)', key: 'race', goal: 6, reward: { funds: 1500 } }, // 계획 20 검토: 탐험은 시즌이 바뀔 때만이라 뺌
 ];
 export const ATTEND: Reward[] = [{ gems: 50 }, { funds: 500 }, { gems: 80 }, { funds: 800 }, { gems: 100 }, { coins: 20 }, { gems: 500 }];
 

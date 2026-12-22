@@ -156,3 +156,31 @@ test('훈련 화면 (계획 19 검토): 휴식만 한 턴은 빈 결과 판을 �
   turnAct(s, 'end', {});
   expect(turnHtml(s)).not.toContain('class="sheet"');
 });
+
+test('검토: 추천은 실패 확률이 있으면(체력 50 미만) 휴식, 다음 턴이 경기인데 체력 60 미만이어도 휴식', () => {
+  const s = lab2();
+  const [a] = s.athletes;
+  a.career.hp = 48;
+  expect(recommend(s, a)).toEqual({ kind: 'rest' });
+  a.career.hp = 55;
+  expect(recommend(s, a).kind).toBe('train'); // 턴 1: 경기는 턴 3
+  s.turn = 2;
+  expect(recommend(s, a)).toEqual({ kind: 'rest' });
+});
+
+test('검토: 경기 턴에 예전에 고른 훈련이 남아 있어도 경기 시작이 됨', () => {
+  const s = lab2();
+  turnAct(s, 'pick', { athlete: s.athletes[0].id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
+  s.turn = 3; // 저장 불러오기 등으로 턴이 바뀜
+  expect(turnAct(s, 'end', {})).toBeUndefined();
+  expect(s.turn).toBe(4);
+});
+
+test('검토: 경기 턴에 둘 다 다쳤으면 경기 시작 대신 턴 넘기기', () => {
+  const s = lab2();
+  s.turn = 3;
+  for (const x of s.athletes) x.career.injured = 3;
+  const h = turnHtml(s);
+  expect(h).not.toContain('경기 시작');
+  expect(h).toContain('모두 다쳐서 이번 경기는 쉬어요');
+});

@@ -257,7 +257,7 @@ test('챔피언스 1위는 그대로, 루키 6위는 그대로, 가운데는 잔
   expect(s.league).toBe(2);
 });
 
-test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5 또는 L0-21), 남은 경기가 없으면 null', () => {
+test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-21), 남은 경기가 없으면 null', () => {
   const s = setup(1);
   const a = s.athletes[0];
   for (const id of ['apt_run', 'apt_swim', 'apt_fly', 'apt_hurdle', 'apt_short', 'apt_mile', 'apt_middle', 'apt_long']) a.genome[id] = [{ id: 'v0', dom: false }, { id: 'v0', dom: false }];
@@ -265,7 +265,7 @@ test('목표: 적성이 가장 맞는 경기(수영·마일 → L0-5 또는 L0-2
   a.genome.apt_mile = [{ id: 'v4', dom: false }, { id: 'v4', dom: false }];
   a.genome.fin = [{ id: 'noFin', dom: false }, { id: 'noFin', dom: false }];
   setTargets(s);
-  expect(['L0-5', 'L0-21']).toContain(a.career.target!.raceId); // 계획 6 일정부터 수영·마일이 둘
+  expect(a.career.target!.raceId).toBe('L0-21'); // 계획 20 일정: 마일 허들(3턴마다 일정에서 수영·마일은 없음)
   expect(a.career.target!.met).toBe(false);
   expect(a.career.target!.place).toBeGreaterThanOrEqual(1);
   s.turn = 23;
@@ -383,4 +383,17 @@ test('계획 20: 탐험 행동은 없음, 시즌이 바뀔 때 남은 선수마�
   a.career.season = 8;
   const r = endTurn(s, {});
   expect(r.ok && r.value.explores.map((x) => x.athleteId)).toEqual([b.id]); // 은퇴한 선수는 안 함
+});
+
+test('검토: 예전 일정의 경기(L0-7)를 가리키던 목표는 턴을 넘길 때 새 일정의 경기로', () => {
+  const s = setup(1);
+  s.athletes[0].career.target = { raceId: 'L0-7', place: 1, met: false };
+  endTurn(s, allRest(s));
+  expect(s.athletes[0].career.target!.raceId).not.toBe('L0-7');
+});
+
+test('검토: 턴을 넘기면 다음 턴 훈련 칸 코치를 미리 뽑아 둠 (저장에 남아 다시 열어도 같음)', () => {
+  const s = setup(1);
+  endTurn(s, allRest(s));
+  expect(s.board).toMatchObject({ season: s.season, turn: s.turn });
 });

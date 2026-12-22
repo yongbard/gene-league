@@ -128,7 +128,7 @@ export function freeSeats(s: GameState): number {
 export function moveToLab(s: GameState, waitingId: string): Result<void> {
   const a = s.waiting.find((x) => x.id === waitingId);
   if (!a) return { ok: false, reason: '대기 명단에 없는 선수' };
-  if (s.athletes.length >= LAB_SLOTS) return { ok: false, reason: '연구소 칸이 꽉 참' };
+  if (s.athletes.length >= LAB_SLOTS) return { ok: false, reason: '연구소가 꽉 찼어요. 보관함에서 바꿀 수 있어요' };
   s.waiting = s.waiting.filter((x) => x !== a);
   s.athletes.push(a);
   return { ok: true, value: undefined };

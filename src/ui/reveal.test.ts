@@ -5,7 +5,8 @@ import { randomGenome } from '../core/genome';
 import { makeRng } from '../core/rng';
 import { makeAthlete, newGame } from '../core/state';
 import { CHARACTERS } from '../data/characters';
-import { birthReveal, capsuleSteps, pullReveal, sampleReveal } from './reveal';
+import { bigHtml, birthReveal, capsuleSteps, pullReveal, RESULT, sampleReveal } from './reveal';
+import { genericName } from './format';
 
 test('캡슐 예고: 영웅 이하는 그 색만, 유니크 이상은 반쯤 보라에서 한 단계씩 승급', () => {
   expect(capsuleSteps(2, 0.1)).toEqual([2]);
@@ -20,20 +21,22 @@ test('pullReveal: 고유 캐릭터는 큰 카드·기술 이름, 일반 선수�
   s.waiting.push(a);
   s.charBreak.serin = 0;
   const [u, n] = pullReveal(s, [{ grade: 4, id: 'serin', result: 'new', pity: false }, { grade: 1, result: 'athlete', athleteId: a.id, pity: false }]);
-  expect(u).toMatchObject({ grade: 4, shape: 'capsule', name: '세린', note: '새로!', skill: '상승 기류' });
+  expect(u).toMatchObject({ grade: 4, shape: 'capsule', name: '세린', note: 'NEW', skill: '상승 기류' });
   expect(u.big).toContain('gcard large');
-  expect(n).toMatchObject({ grade: 1, name: `선수 ${a.id}`, note: '연구소·대기 명단' });
+  expect(n).toMatchObject({ grade: 1, name: genericName(a.id), note: '대기실로' });
+  s.athletes.push(...s.waiting.splice(0));
+  expect(pullReveal(s, [{ grade: 1, result: 'athlete', athleteId: a.id, pity: false }])[0].note).toBe('연구소 합류');
   expect(n.big).toBeUndefined();
 });
 
 test('birthReveal: 이미 있는 캐릭터는 돌파!·명단 카드, 새 선수는 선수 카드', () => {
   const s = newGame(1);
-  expect(birthReveal(s, { grade: 4, character: 'serin', dup: 'break', pityHit: false })).toMatchObject({ note: '돌파!', name: '세린' });
+  expect(birthReveal(s, { grade: 4, character: 'serin', dup: 'break', pityHit: false })).toMatchObject({ note: '돌파 +1', name: '세린' });
   const serin = CHARACTERS.find((c) => c.id === 'serin')!;
   const a = makeAthlete(s, { grade: 4, genome: applyCharacter(randomGenome(makeRng(3)), serin), characterId: 'serin', origin: 'birth' });
   const r = birthReveal(s, { grade: 4, character: 'serin', athlete: a, pityHit: true });
-  expect(r).toMatchObject({ note: '새로!', name: '세린', skill: '상승 기류' });
-  expect(birthReveal(s, { grade: 9, character: 'u24', dup: 'coins', pityHit: false }).note).toBe('코인');
+  expect(r).toMatchObject({ note: 'NEW', name: '세린', skill: '상승 기류' });
+  expect(birthReveal(s, { grade: 9, character: 'u24', dup: 'coins', pityHit: false }).note).toBe('코인으로');
 });
 
 test('sampleReveal: 상자 모양, 없는 유전자는 null', () => {
@@ -51,4 +54,20 @@ test('연출 덮개 CSS: 짧은 폰에서 위가 잘리지 않고, 360 폭에서
   expect(5 * 68 + 4 * gap + 2 * pad).toBeLessThanOrEqual(360);
   expect(rule('.rvl-cap')).toContain('var(--g');
   expect(rule('.rvl-big strong')).toContain('var(--g');
+});
+
+test('뽑기 결과 글 (계획 18): NEW, 돌파 +1, 코인으로', () => {
+  expect(RESULT).toMatchObject({ new: 'NEW', break: '돌파 +1', coins: '코인으로' });
+});
+
+test('유니크 이상 등장 화면: 무대 효과, 큰 카드, 이름, 대표 기술 띠 (글은 esc)', () => {
+  const s = newGame(1);
+  s.charBreak.serin = 0;
+  const [u] = pullReveal(s, [{ grade: 4, id: 'serin', result: 'new', pity: false }]);
+  const h = bigHtml(u);
+  expect(h).toContain('class="stage-fx big"');
+  expect(h).toContain('gcard large');
+  expect(h).toContain('세린');
+  expect(h).toContain('상승 기류');
+  expect(bigHtml({ ...u, name: '<b>' })).not.toContain('<b>');
 });

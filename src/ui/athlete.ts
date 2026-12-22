@@ -15,7 +15,7 @@ import { CHARACTERS } from '../data/characters';
 import { breakLevelOf } from '../core/training';
 import { esc, register } from './app';
 import { athleteCard, cardHtml } from './card';
-import { APT_NAMES, aptRow, athleteName, focusName, geneRows, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
+import { APT_NAMES, aptRow, athleteName, focusName, geneRows, genericName, gradeColor, gradeName, SPECIES_NAMES, STAT_NAMES, statLine } from './format';
 
 let confirmRetire = '';
 
@@ -29,7 +29,7 @@ function fitText(personality: string): string {
 }
 
 // 가계도 (계획 5): 위 줄 조부모 4칸, 아래 줄 부모 2칸. 옛 저장·뽑기 선수는 '기록 없음'
-const kinName = (k: Kin) => (k.characterId ? CHARACTERS.find((c) => c.id === k.characterId)?.name ?? '' : k.sample ? '표본' : k.id.startsWith('a') ? `선수 ${k.id}` : '은퇴 선수');
+const kinName = (k: Kin) => (k.characterId ? CHARACTERS.find((c) => c.id === k.characterId)?.name ?? '' : k.sample ? '표본' : k.id.startsWith('a') ? genericName(k.id) : '은퇴 선수');
 const kinCell = (k: Kin | undefined) => (k
   ? `<div class="kin">${cardHtml({ grade: k.grade, characterId: k.characterId, look: k.look, name: kinName(k) }, 'small')}<b>${esc(kinName(k))}</b><small>${gradeName(k.grade)}</small></div>`
   : '<div class="kin none">기록 없음</div>');

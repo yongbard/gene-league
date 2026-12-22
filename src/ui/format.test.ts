@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import { express } from '../core/genome';
 import { makeAthlete, newGame } from '../core/state';
 import { baseGenome, carrierOf } from '../core/testGenomes';
-import { aptRow, fieldNote, geneRows, gradeColor, gradeName, personName, statLine, strengthWord } from './format';
+import { CHARACTERS } from '../data/characters';
+import { LOCI } from '../data/loci';
+import { alleleName, athleteName, aptRow, fieldNote, geneRows, genericName, gradeColor, gradeName, personName, statLine, strengthWord } from './format';
 import { retire } from '../core/birth';
 
 test('gradeName 10개, gradeColor 는 모두 값이 있음', () => {
@@ -58,7 +60,7 @@ test('pityText: 뽑기 천장 글과 탄생 천장 남은 횟수', async () => {
   const { pityText } = await import('./format');
   const s = newGame(1);
   s.pity.athlete = 37; s.pity.birthGauge = 17;
-  expect(pityText(s)).toEqual({ athlete: '천장 37 / 200', coach: '천장 0 / 200', birth: '유니크 이상 확정까지 3번' });
+  expect(pityText(s)).toEqual({ athlete: '픽업 확정까지 163번', coach: '픽업 확정까지 200번', birth: '유니크 이상 확정까지 3번' });
   s.pity.birthStep = 5; s.pity.birthGauge = 0;
   expect(pityText(s).birth).toBe('기원 이상 확정까지 80번');
 });
@@ -83,7 +85,26 @@ test('personName: 은퇴한 내 선수도 이름으로 (마지막 경기 화면�
   expect(personName(s, a.id)).toBe('세린');
   retire(s, a.id); retire(s, b.id);
   expect(personName(s, a.id)).toBe('세린');
-  expect(personName(s, b.id)).toBe(`선수 ${b.id}`);
+  expect(personName(s, b.id)).toBe(genericName(b.id));
   expect(personName(s, s.rivals[0].ace.id)).toBe(`${s.rivals[0].name} ${s.rivals[0].ace.aceName}`);
   expect(personName(s, 'zzz')).toBe('다른 연구소 선수');
+});
+
+test('일반 선수 이름 (12-22 사용자: "선수 a26" 대신): id 마다 늘 같은 세 글자 한글, 고유 캐릭터 이름과 안 겹침', () => {
+  expect(genericName('a26')).toBe(genericName('a26'));
+  const names = Array.from({ length: 1000 }, (_, i) => genericName(`a${i}`));
+  for (const n of names) expect(n).toMatch(/^[가-힣]{3}$/);
+  expect(new Set(names).size).toBeGreaterThan(600);
+  const taken = new Set(CHARACTERS.map((c) => c.name));
+  expect(names.filter((n) => taken.has(n))).toEqual([]);
+  const s = newGame(3);
+  const a = makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' });
+  expect(athleteName(a)).toBe(genericName(a.id));
+  const lab = s.rivals[0];
+  expect(personName(s, lab.athletes[0].id)).toBe(`${lab.name} ${genericName(lab.athletes[0].id)}`);
+});
+
+test('유전자 표에 영어 내부 이름이 안 나옴 (afro, gold, bronze …)', () => {
+  for (const l of LOCI) for (const p of l.pool) expect(alleleName(p.id, l.id), `${l.id}:${p.id}`).not.toMatch(/[a-z_]{3,}/);
+  for (const r of geneRows(baseGenome())) expect(r.locus).not.toMatch(/[a-z_]{3,}/);
 });

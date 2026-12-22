@@ -42,3 +42,50 @@ test('표본 상자(계획 13): 경기 표본과 탐험 표본을 모두', async
   const r = { trained: [], hints: [], events: [], races: [{ mine: [{ athleteId: 'a1', place: 1, funds: 0, gems: 0, sample: 'g1' }, { athleteId: 'a2', place: 2, funds: 0, gems: 0 }] }], explores: [{ athleteId: 'a3', place: '숲속 트랙', kind: 'sample', sample: 'g2' }, { athleteId: 'a4', place: '숲속 트랙', kind: 'funds', amount: 200 }] } as never;
   expect(reportSamples(r)).toEqual(['g1', 'g2']);
 });
+
+// 계획 18: 선수 한 명씩, 큰 훈련 버튼
+const { turnHtml, turnAct } = await import('./turn');
+const { makeAthlete, newGame } = await import('../core/state');
+const { baseGenome } = await import('../core/testGenomes');
+const trainOf = (h: string) => [...h.matchAll(/data-act="pick" data-athlete="([^"]+)" data-action='{&#34;kind&#34;:&#34;train&#34;/g)].map((m) => m[1]);
+
+function lab3() {
+  const s = newGame(9);
+  for (let i = 0; i < 3; i++) s.athletes.push(makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' }));
+  turnAct(s, 'reset', {});
+  return s;
+}
+
+test('훈련 화면: 한 번에 한 선수의 훈련 버튼 5개, 고르면 다음 안 고른 선수로', () => {
+  const s = lab3();
+  const [a, b, c] = s.athletes;
+  expect(trainOf(turnHtml(s))).toEqual([a.id, a.id, a.id, a.id, a.id]);
+  turnAct(s, 'focus', { athlete: c.id });
+  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([c.id]));
+  turnAct(s, 'pick', { athlete: c.id, action: JSON.stringify({ kind: 'rest' }) });
+  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([a.id]));
+  turnAct(s, 'pick', { athlete: a.id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
+  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([b.id]));
+});
+
+test('훈련 화면: 모두 부상이면 훈련 버튼 없이 다음 턴으로를 누를 수 있음', () => {
+  const s = lab3();
+  for (const x of s.athletes) x.career.injured = 2;
+  const h = turnHtml(s);
+  expect(trainOf(h)).toEqual([]);
+  expect(h).toMatch(/data-act="end"(?![^>]*disabled)/);
+});
+
+test('훈련 화면 글: 화살표 없음, 나머지는 쉬게 하기, 다음 턴으로', () => {
+  const h = turnHtml(lab3());
+  expect(h).not.toContain('→');
+  expect(h).toContain('나머지는 쉬게 하기');
+  expect(h).toContain('다음 턴으로');
+  expect(h).toContain('아직 3명 안 골랐어요');
+});
+
+test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {
+  const s = newGame(10);
+  turnAct(s, 'reset', {});
+  expect(turnHtml(s)).toContain('href="#gacha"');
+});

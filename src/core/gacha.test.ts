@@ -142,7 +142,7 @@ test('픽업 3명이면 나온 등급의 픽업이 80% 남짓 (선수 전설)', 
   }
   expect(same).toBeGreaterThan(150); // 전설 0.8% x 3만 번
   expect(hit / same).toBeGreaterThan(0.72);
-});
+}, 30000); // 3만 번 뽑기라 전체 시험과 같이 돌면 5초를 넘기기도 함
 
 test('픽업 3명일 때 천장은 셋 중 하나', () => {
   const s = newGame(12); s.gems = 1e9;

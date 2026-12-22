@@ -4,6 +4,8 @@ import { pull } from '../core/gacha';
 import { load, save } from '../core/save';
 import { newGame, type GameState } from '../core/state';
 import { mountCards } from './card';
+import { mountStage } from './stage';
+import { navHtml } from './hud';
 import { closeReveal } from './reveal';
 
 export interface Screen {
@@ -17,6 +19,7 @@ const screens: Record<string, Screen> = {};
 let state: GameState;
 let demo = false;
 let toast = '';
+let shown = ''; // 화면이 바뀔 때만 들어오는 움직임 (같은 화면 다시 그리기는 그대로)
 let toastUntil = 0; // 화면이 바로 바뀌어도(은퇴 → 보관함) 알림이 잠깐 남게
 
 const store = () => {
@@ -45,8 +48,6 @@ function demoState(): GameState {
   return s;
 }
 
-const TABS: [string, string][] = [['lab', '연구소'], ['turn', '턴'], ['synth', '합성'], ['gacha', '뽑기'], ['more', '더보기']];
-
 function render(): void {
   const [name, arg = ''] = location.hash.slice(1).split('/');
   const screen = screens[name] ?? screens.lab;
@@ -54,10 +55,12 @@ function render(): void {
   document.title = `${screen.title} · 유전자 리그`;
   const app = document.getElementById('app')!;
   app.innerHTML = `
-    <main class="screen">${screen.render(state, decodeURIComponent(arg))}</main>
+    <main class="screen${name !== shown ? ' screen-in' : ''}">${screen.render(state, decodeURIComponent(arg))}</main>
     ${toast && Date.now() < toastUntil ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
-    <nav class="tabs">${TABS.map(([k, label]) => `<a href="#${k}" class="${k === tab ? 'on' : ''}">${label}</a>`).join('')}</nav>`;
+    ${navHtml(tab)}`;
+  shown = name;
   mountCards(app);
+  mountStage(app);
 }
 
 export function commit(): void {

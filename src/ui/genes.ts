@@ -6,7 +6,7 @@ import { lowBreak, lowBreakCap } from '../core/breakthrough';
 import { express } from '../core/genome';
 import { UNIQUE_MIN } from '../core/grades';
 import { lookOf } from '../core/race';
-import { moveToLab, WAITING_MAX, type Athlete, type GameState, type GeneRecord } from '../core/state';
+import { LAB_SLOTS, moveToLab, swapIn, WAITING_MAX, type Athlete, type GameState, type GeneRecord } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard, cardHtml } from './card';
 import { athleteName, genericName, gradeColor, gradeName, SPECIES_NAMES } from './format';
@@ -32,7 +32,8 @@ function waitingSheet(s: GameState, w: Athlete): string {
   const traits = p.traits.map((k) => TRAIT_NAMES[k]).filter(Boolean).slice(0, 2).join(', ') || '특성 없음';
   return `<div class="sheet box-sheet">${CLOSE}<div class="row">${athleteCard(w, 'small')}<div style="flex:1"><b class="t">${esc(athleteName(w))}</b>
     <small class="sub">${gradeName(w.grade)} · ${SPECIES_NAMES[p.species]} · ${esc(traits)}</small></div></div>
-    <div class="sheet-btns"><a class="btn-sub" href="#athlete/${esc(w.id)}">자세히</a><button class="btn-sub" data-act="toGene" data-id="${esc(w.id)}">유전자로</button><button class="btn-main" data-act="toLab" data-id="${esc(w.id)}">연구소로</button></div>
+    <div class="sheet-btns"><a class="btn-sub" href="#athlete/${esc(w.id)}">자세히</a><button class="btn-sub" data-act="toGene" data-id="${esc(w.id)}">유전자로</button>${s.athletes.length < LAB_SLOTS ? `<button class="btn-main" data-act="toLab" data-id="${esc(w.id)}">연구소로</button>` : ''}</div>
+    ${s.athletes.length >= LAB_SLOTS ? s.athletes.map((a) => `<button class="btn-sub" data-act="swapIn" data-id="${esc(w.id)}" data-out="${esc(a.id)}">${esc(athleteName(a))} 대신 연구소로</button>`).join('') : ''}
     ${targets.map((t) => `<button class="btn-sub" data-act="break" data-id="${esc(w.id)}" data-target="${esc(t.id)}">${esc(athleteName(t))} 돌파 재료로 쓰기</button>`).join('')}</div>`;
 }
 
@@ -68,10 +69,11 @@ export function boxAct(s: GameState, act: string, data: DOMStringMap): string | 
   if (act === 'sel') selected = selected === data.id ? undefined : data.id;
   if (act === 'unsel') selected = undefined;
   if (act === 'useSynth') { preselect(data.id!); location.hash = '#synth'; return; }
-  const r = act === 'toLab' ? moveToLab(s, data.id!) : act === 'toGene' ? toGene(s, data.id!) : act === 'break' ? lowBreak(s, data.target!, data.id!) : null;
+  const r = act === 'toLab' ? moveToLab(s, data.id!) : act === 'swapIn' ? swapIn(s, data.id!, data.out!) : act === 'toGene' ? toGene(s, data.id!) : act === 'break' ? lowBreak(s, data.target!, data.id!) : null;
   if (r && !r.ok) return r.reason;
   if (r) selected = undefined;
   if (act === 'toLab') return '연구소로 옮겼어요';
+  if (act === 'swapIn') return '바꿨어요';
   if (act === 'toGene') return '유전자로 바꿨어요';
   if (act === 'break') return '돌파했어요';
 }

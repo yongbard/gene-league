@@ -105,6 +105,11 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
   };
 }
 
+export const statWeight = (race: RaceDef, stat: Stat): number => WEIGHTS[race.distance][stat];
+// 화면의 "중요 능력" (계획 20): 무게가 큰 2개, 같으면 능력 순서대로
+export const keyStats = (race: RaceDef): Stat[] =>
+  (Object.entries(WEIGHTS[race.distance]) as [Stat, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
+
 export function score(e: Entrant, race: RaceDef): number {
   const w = WEIGHTS[race.distance];
   const base = (Object.keys(w) as Stat[]).reduce((sum, k) => sum + e.stats[k] * w[k], 0);

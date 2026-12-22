@@ -41,6 +41,8 @@ export interface TurnReport {
 
 // 이번 턴 경기 (계획 20: 3턴마다, 다치지 않은 선수는 반드시 나감)
 export const raceToday = (s: GameState): RaceDef | undefined => leagueRaces(s.league).find((r) => r.turn === s.turn);
+// 이번 턴 포함 가장 가까운 경기
+export const upcomingRace = (s: GameState): RaceDef | undefined => leagueRaces(s.league).filter((r) => r.turn >= s.turn).sort((a, b) => a.turn - b.turn)[0];
 
 export const LEAGUE_POINTS = [10, 7, 5, 4, 3, 2, 1];
 

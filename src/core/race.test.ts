@@ -143,3 +143,11 @@ test('경기 이름(12-21 사용자): "{경기장} 스프린트 / 원형 레이�
   expect(names).toContain('센트럴 스프린트');
   expect(names).toContain('노스필드 라이벌 도전전');
 });
+
+test('keyStats (계획 20): 거리마다 경기 세기에 가장 많이 들어가는 능력 2개', async () => {
+  const { keyStats, statWeight } = await import('./race');
+  const r = (distance: RaceDef['distance']) => ({ ...leagueRaces(0)[0], distance });
+  expect(keyStats(r('short'))).toEqual(['speed', 'power']);
+  expect(keyStats(r('long'))).toEqual(['stamina', 'speed']);
+  expect(statWeight(r('long'), 'stamina')).toBe(0.35);
+});

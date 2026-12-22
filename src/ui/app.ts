@@ -40,7 +40,7 @@ export const esc = (t: unknown) => String(t).replace(/[&<>"']/g, (c) => `&#${c.c
 
 function demoState(): GameState {
   const s = newGame(42);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   for (const w of s.waiting.slice(0, 4)) toGene(s, w.id);
   return s;
 }

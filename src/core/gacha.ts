@@ -13,13 +13,14 @@ export const PITY_MAX = 200;
 export const PICKUP_RATE = 0.8; // 픽업 등급이 나오면 이 확률로 픽업 (12-22 사용자: 300명이라 0.5 → 0.8)
 export const SHOP_PRICE: readonly number[] = [10, 20, 40, 80, 200, 400, 800];
 
-export interface Banner { kind: 'athlete' | 'coach'; pickupId: string }
+export interface Banner { kind: 'athlete' | 'coach'; pickupIds: string[] }
 export interface PullItem { grade: Grade; id?: string; result: 'new' | 'break' | 'coins' | 'athlete'; athleteId?: string; pity: boolean }
 
 type Def = CharacterDef | CoachDef;
 
-function chooseDef(s: GameState, pool: readonly Def[], grade: Grade, pickup: Def): Def {
-  if (pickup.grade === grade && rand(s.rng) < PICKUP_RATE) return pickup;
+function chooseDef(s: GameState, pool: readonly Def[], grade: Grade, pickups: readonly Def[]): Def {
+  const pickup = pickups.find((d) => d.grade === grade);
+  if (pickup && rand(s.rng) < PICKUP_RATE) return pickup;
   const same = pool.filter((d) => d.grade === grade);
   return same[randInt(s.rng, same.length)];
 }
@@ -33,18 +34,23 @@ function grant(s: GameState, kind: 'char' | 'coach', d: Def): { result: 'new' | 
   return { result, athleteId: a.id };
 }
 
-// 오늘의 픽업 (12-21 사용자: 하루에 한 번 바뀜): 뽑기에 나오는 유니크 ~ 신화를 명단 순서로 돌아가며. 기기 현지 0시 기준
+// 오늘의 픽업 (12-21 사용자: 하루에 한 번 바뀜, 12-22: 유니크·전설·신화 한 명씩 3명): 등급마다 명단 순서로 돌아가며. 기기 현지 0시 기준
 export const dayNumber = (d: Date): number => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
-export function dailyPickup(kind: Banner['kind'], day: number): string {
-  const c = (kind === 'athlete' ? CHARACTERS : COACHES).filter((d: Def) => d.grade >= UNIQUE_MIN && d.grade <= GACHA_MAX);
-  return c[((day % c.length) + c.length) % c.length].id;
+export function dailyPickups(kind: Banner['kind'], day: number): string[] {
+  const ids: string[] = [];
+  for (let g = UNIQUE_MIN; g <= GACHA_MAX; g++) {
+    const c = (kind === 'athlete' ? CHARACTERS : COACHES).filter((d: Def) => d.grade === g);
+    if (c.length) ids.push(c[((day % c.length) + c.length) % c.length].id);
+  }
+  return ids;
 }
 
 export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]> {
   const pool: readonly Def[] = b.kind === 'athlete' ? CHARACTERS : COACHES;
-  const pickup = pool.find((d) => d.id === b.pickupId);
+  const pickups = b.pickupIds.map((id) => pool.find((d) => d.id === id));
   // 픽업은 유니크 ~ 신화만: 낮은 등급이면 10번째 칸 천장이 '희귀 이상 확정'을 깰 수 있음
-  if (!pickup || pickup.grade < UNIQUE_MIN || pickup.grade > GACHA_MAX) return { ok: false, reason: '픽업 대상이 이 뽑기에 없음' };
+  if (!pickups.length || pickups.some((d) => !d || d.grade < UNIQUE_MIN || d.grade > GACHA_MAX)) return { ok: false, reason: '픽업 대상이 이 뽑기에 없음' };
+  const picks = pickups as Def[];
   if (s.gems < count * PULL_COST) return { ok: false, reason: '재화 부족' };
   // 최악의 경우(모두 새 선수)를 기준으로 자리를 미리 확인
   if (b.kind === 'athlete' && freeSeats(s) < count) return { ok: false, reason: '연구소와 대기 명단 자리 부족' };
@@ -55,9 +61,10 @@ export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]>
     const gauge = ++s.pity[b.kind];
     const pity = gauge >= PITY_MAX;
     let grade: Grade;
-    if (pity) {
+    const pityDef = pity ? picks[randInt(s.rng, picks.length)] : undefined; // 천장: 픽업 중 하나
+    if (pityDef) {
       s.pity[b.kind] = 0;
-      grade = pickup.grade;
+      grade = pityDef.grade;
     } else {
       const lastOfTen = count === 10 && i === 9 && items.every((x) => x.grade < 2);
       grade = rollGachaGrade(s.rng, lastOfTen ? 2 : undefined);
@@ -68,7 +75,7 @@ export function pull(s: GameState, b: Banner, count: 1 | 10): Result<PullItem[]>
       items.push({ grade, result: 'athlete', athleteId: a.id, pity });
       continue;
     }
-    const d = pity ? pickup : chooseDef(s, pool, grade, pickup);
+    const d = pityDef ?? chooseDef(s, pool, grade, picks);
     items.push({ grade, id: d.id, pity, ...grant(s, b.kind === 'athlete' ? 'char' : 'coach', d) });
   }
   return { ok: true, value: items };

@@ -11,11 +11,15 @@ import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
+import { athleteCard } from './card';
+import { moneyBar } from './hud';
+import { icon } from './icons';
 import { reveal, sampleReveal } from './reveal';
 import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, personName, STAT_NAMES, strengthWord, trainPreview } from './format';
 
 let choices: Record<string, Action> = {};
 let last: TurnReport | null = null;
+let focus: string | undefined; // 지금 보는 선수 (계획 18: 한 명씩)
 const openPreview = new Set<string>(); // 출전 선수 보기를 펼친 선수
 
 // 부상이 아닌데 이번 턴 행동을 안 고른 선수 수 (연구소 홈 버튼에도 보임)
@@ -133,68 +137,107 @@ function reportView(s: GameState, r: TurnReport): string {
   const parts: string[] = [];
   for (const t of r.trained) {
     const g = Object.entries(t.outcome.gains).map(([k, v]) => `${STAT_NAMES[k as Stat]} ${v! >= 0 ? '+' : ''}${Math.round(v!)}`).join(', ');
-    parts.push(`${esc(nameOf(s, t.athleteId))}: ${t.outcome.failed ? '훈련 실패, 부상 2턴 · ' : ''}${g}`);
+    parts.push(`${esc(nameOf(s, t.athleteId))}: ${t.outcome.failed ? '훈련 실패! 부상 2턴 · ' : ''}${g}`);
   }
   for (const race of r.races) {
     const label = (id: string) => race.labels[id] || nameOf(s, id);
     parts.push(`<b>${esc(race.name)}</b> <button class="link" data-act="replay" data-race="${esc(race.raceId)}">다시 보기</button> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
-  for (const e of r.explores) parts.push(`${esc(nameOf(s, e.athleteId))}: ${esc(e.place)} 탐험 → ${exploreText(e)}`);
+  for (const e of r.explores) parts.push(`${esc(nameOf(s, e.athleteId))}: ${esc(e.place)} 탐험에서 ${exploreText(e)}`);
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
   if (r.seasonEnd) {
     const lg = r.seasonEnd.league;
     parts.push(`<b>시즌 끝</b> · 리그 ${lg.rank}위 · ${lg.to > lg.from ? `${LEAGUE_NAMES[lg.to]} 승격!` : lg.to < lg.from ? `${LEAGUE_NAMES[lg.to]} 강등` : `${LEAGUE_NAMES[lg.to]} 잔류`} · 재화 +${r.seasonEnd.gems}`);
-    for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성' : '실패 → 다음 시즌 슬럼프'}`);
-    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴 → 유전자와 코치가 생김`);
+    for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성!' : '실패… 다음 시즌은 슬럼프'}`);
+    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남겼어요`);
   }
   return parts.length ? `<div class="panel"><b>지난 턴 결과</b>${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
 }
 
-register('turn', {
-  title: '턴',
-  render(s: GameState) {
-    const missing = unchosenCount(s);
-    return `
-    <header class="top"><h1>시즌 ${s.season} · ${s.turn}/24턴</h1><div class="money"><span>자금 ${Math.round(s.funds)}</span><span>재화 ${s.gems}</span></div></header>
+// 계획 18: 선수 한 명씩. 고른 선수가 없으면 아직 안 고른 첫 선수
+const canAct = (a: Athlete) => a.career.injured === 0;
+const focusedOf = (s: GameState): Athlete | undefined =>
+  s.athletes.find((a) => a.id === focus) ?? s.athletes.find((a) => canAct(a) && !choices[a.id]) ?? s.athletes[0];
+
+const CHOICE_WORD = (c: Action | undefined): string =>
+  !c ? '' : c.kind === 'train' ? STAT_NAMES[c.stat] : c.kind === 'rest' ? '휴식' : c.kind === 'explore' ? '탐험' : '경기';
+
+function pickRow(s: GameState, f: Athlete): string {
+  return `<div class="pick-row">${s.athletes.map((a) => {
+    const state = a.career.injured ? '<span class="pick-state hurt">부상</span>' : choices[a.id] ? `<span class="pick-state done">${CHOICE_WORD(choices[a.id])}</span>` : '';
+    return `<button class="mini${a === f ? ' on' : ''}" data-act="focus" data-athlete="${esc(a.id)}">${athleteCard(a, 'small')}${state}<span class="mini-name">${esc(athleteName(a))}</span></button>`;
+  }).join('')}</div>`;
+}
+
+function focusPanel(s: GameState, a: Athlete): string {
+  const c = a.career;
+  const head = `<div class="focus-head">${athleteCard(a, 'small')}<div class="focus-body">
+    <div class="t focus-name">${esc(athleteName(a))}</div>
+    <div class="sub">컨디션 <b class="cond-${c.condition}">${CONDITION[c.condition]}</b> · 체력 ${Math.round(c.hp)}</div>
+    <div class="bar hp"><i style="width:${c.hp}%"></i></div></div></div>`;
+  if (c.injured) return `<section class="focus glass">${head}<p class="sub">부상 ${c.injured}턴 · 이번 턴은 쉬어요</p></section>`;
+  const on = (act: Action, raceOnly = false) => ((raceOnly ? sameRace(choices[a.id], act) : same(choices[a.id], act)) ? ' on' : '');
+  const attrs = (act: Action) => `data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}'`;
+  const train = STATS.map((k) => {
+    const p = trainPreview(s, a, k), act: Action = { kind: 'train', stat: k };
+    return `<button class="train${on(act)}" ${attrs(act)}>${icon(k)}<b>${STAT_NAMES[k]}</b><span class="gain t">+${p.gain}</span>
+      ${p.fail ? `<small class="fail">실패 ${p.fail}%</small>` : ''}<span class="bar"><i style="width:${Math.min(100, (p.gain / 40) * 100)}%"></i></span></button>`;
+  }).join('');
+  const rest: Action = { kind: 'rest' }, explore: Action = { kind: 'explore' };
+  const races = availableRaces(s, a).map((r) => {
+    const act: Action = { kind: 'race', raceId: r.id, strategy: strategyOf(a, r) };
+    return `<button class="train race${on(act, true)}" ${attrs(act)}>${icon(r.event)}<b>${esc(r.name)}</b><small>${r.kind === 'cup' ? '컵 대회' : '정규전'} · ${DIST[r.distance]}</small></button>`;
+  }).join('');
+  return `<section class="focus glass">${head}
+    <div class="train-grid">${train}
+      <button class="train${on(rest)}" ${attrs(rest)}>${icon('rest')}<b>휴식</b><small>체력 +50</small></button>
+      <button class="train wide${on(explore)}" ${attrs(explore)} ${c.hp < EXPLORE_HP ? 'disabled' : ''}>${icon('explore')}<b>탐험</b><small>체력 20 · 무언가 찾아와요</small></button>
+    </div>
+    ${races ? `<h2>나갈 수 있는 경기</h2><div class="race-pick">${races}</div>` : ''}
+    ${raceView(s, a)}</section>`;
+}
+
+export function turnHtml(s: GameState): string {
+  const missing = unchosenCount(s);
+  const f = focusedOf(s);
+  return `${moneyBar(s, ['funds', 'gems'])}
+    <header class="top"><h1>훈련</h1><div class="sub">시즌 ${s.season} · 24턴 중 ${s.turn}턴</div></header>
     ${eventsView(s)}
     ${last ? reportView(s, last) : ''}
-    ${s.athletes.map((a) => {
-      const c = a.career;
-      const head = `<div class="row"><b>${esc(athleteName(a))}</b><span class="sub">체력 ${Math.round(c.hp)} · ${CONDITION[c.condition]}</span></div>`;
-      if (c.injured) return `<div class="panel">${head}<p class="sub">부상 ${c.injured}턴 — 자동 휴식</p></div>`;
-      const btn = (act: Action, label: string, small = '', disabled = false, raceOnly = false) =>
-        `<button class="${(raceOnly ? sameRace(choices[a.id], act) : same(choices[a.id], act)) ? 'on' : ''}" data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}' ${disabled ? 'disabled' : ''}>${label}${small ? `<small>${small}</small>` : ''}</button>`;
-      const races = availableRaces(s, a);
-      return `<div class="panel">${head}<div class="seg">
-        ${STATS.map((k) => { const p = trainPreview(s, a, k); return btn({ kind: 'train', stat: k }, STAT_NAMES[k], `+${p.gain}${p.fail ? ` · 실패 ${p.fail}%` : ''}`); }).join('')}
-        ${btn({ kind: 'rest' }, '휴식', '체력 +50')}
-        ${btn({ kind: 'explore' }, '탐험', '체력 -20 · 보상 하나', c.hp < EXPLORE_HP)}
-        ${races.map((r) => btn({ kind: 'race', raceId: r.id, strategy: strategyOf(a, r) }, esc(r.name), `${r.kind === 'cup' ? '컵' : '정규'} · ${APT_NAMES[r.event]} ${DIST[r.distance]}`, false, true)).join('')}
-      </div>${raceView(s, a)}</div>`;
-    }).join('') || '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}
-    <div class="actions">
-      <button data-act="restAll">고르지 않은 선수 휴식</button>
-      <button class="primary" data-act="end" ${s.pending.length || missing ? 'disabled' : ''}>턴 넘기기${missing ? ` (${missing}명 남음)` : ''}</button>
+    ${f ? pickRow(s, f) + focusPanel(s, f) : '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}
+    <div class="turn-actions">
+      <button class="btn-sub" data-act="restAll">나머지는 쉬게 하기</button>
+      <button class="btn-main" data-act="end" ${s.pending.length || missing ? 'disabled' : ''}>다음 턴으로${missing ? ` <small>아직 ${missing}명 안 골랐어요</small>` : ''}</button>
     </div>`;
-  },
-  act(s, act, data) {
-    if (act === 'pick') choices[data.athlete!] = pickChoice(choices[data.athlete!], JSON.parse(data.action!));
-    if (act === 'strategy') { const c = choices[data.athlete!]; if (c?.kind === 'race') c.strategy = data.strategy as Strategy; }
-    if (act === 'preview') { const id = data.athlete!; if (!openPreview.delete(id)) openPreview.add(id); }
-    if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));
-    if (act === 'restAll') for (const a of s.athletes) if (!choices[a.id]) choices[a.id] = { kind: 'rest' };
-    if (act === 'event') { const r = resolveEvent(s, data.athlete!, Number(data.opt) as 0 | 1); if (!r.ok) return r.reason; }
-    if (act === 'end') {
-      const r = endTurn(s, choices);
-      if (!r.ok) return r.reason;
-      last = r.value;
-      choices = {};
-      openPreview.clear();
-      window.scrollTo(0, 0);
-      // 경기를 다 본 뒤 표본 상자
-      const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);
-      void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
-    }
-  },
-});
+}
+
+export function turnAct(s: GameState, act: string, data: DOMStringMap): string | void {
+  if (act === 'reset') { choices = {}; focus = undefined; last = null; openPreview.clear(); } // 새 게임·시험
+  if (act === 'focus') focus = data.athlete;
+  if (act === 'pick') {
+    const id = data.athlete!, next: Action = JSON.parse(data.action!);
+    choices[id] = pickChoice(choices[id], next);
+    // 경기는 작전을 골라야 하니 그대로, 나머지는 다음 안 고른 선수로
+    if (next.kind !== 'race') focus = s.athletes.find((a) => a.id !== id && canAct(a) && !choices[a.id])?.id ?? id;
+  }
+  if (act === 'strategy') { const c = choices[data.athlete!]; if (c?.kind === 'race') c.strategy = data.strategy as Strategy; }
+  if (act === 'preview') { const id = data.athlete!; if (!openPreview.delete(id)) openPreview.add(id); }
+  if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));
+  if (act === 'restAll') for (const a of s.athletes) if (!choices[a.id]) choices[a.id] = { kind: 'rest' };
+  if (act === 'event') { const r = resolveEvent(s, data.athlete!, Number(data.opt) as 0 | 1); if (!r.ok) return r.reason; }
+  if (act === 'end') {
+    const r = endTurn(s, choices);
+    if (!r.ok) return r.reason;
+    last = r.value;
+    choices = {};
+    focus = undefined;
+    openPreview.clear();
+    window.scrollTo(0, 0);
+    // 경기를 다 본 뒤 표본 상자
+    const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);
+    void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
+  }
+}
+
+register('turn', { title: '훈련', render: turnHtml, act: turnAct });

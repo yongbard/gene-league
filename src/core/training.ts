@@ -10,7 +10,7 @@ export const TRAIN_MAIN = 30;
 export const TRAIN_SUB = 9;
 export const SUB_STAT: Record<Stat, Stat> = { speed: 'power', stamina: 'guts', power: 'stamina', guts: 'speed', wits: 'speed' };
 
-export interface TrainOutcome { gains: Partial<Record<Stat, number>>; failed: boolean; hpAfter: number }
+export interface TrainOutcome { gains: Partial<Record<Stat, number>>; failed: boolean; hpAfter: number; injured?: number }
 
 // 고유 캐릭터는 도감 돌파, 일반 ~ 영웅은 선수 자신의 돌파
 export function breakLevelOf(s: GameState, a: Athlete): number {
@@ -36,8 +36,8 @@ export function train(s: GameState, a: Athlete, stat: Stat, coachBonus: number):
   c.hp = Math.max(0, c.hp - (stat === 'wits' ? 5 : 20));
   if (failed) {
     c.stats[stat] = Math.max(0, c.stats[stat] - 5);
-    c.injured = 2;
-    return { gains: { [stat]: -5 }, failed, hpAfter: c.hp };
+    c.injured = 3 + randInt(s.rng, 4); // 계획 20: 3 ~ 6턴 (경기 1 ~ 2번 빠짐)
+    return { gains: { [stat]: -5 }, failed, hpAfter: c.hp, injured: c.injured };
   }
   const cap = statCap(a, breakLevelOf(s, a)), m = trainMult(a, coachBonus);
   const gains: Partial<Record<Stat, number>> = {};

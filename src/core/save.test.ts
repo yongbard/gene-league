@@ -175,3 +175,12 @@ test('거래(계획 12): 산 제안 목록은 글자 모양까지 확인', () =>
   s.marketBought = ['<b>'];
   expect(importSave(exportSave(s))).toBeNull();
 });
+
+test('계획 20: 연구소에 5명 있던 예전 저장은 불러올 때 등급 높은 2명만 연구소에', () => {
+  const st = memStore(), s = newGame(1);
+  for (const g of [0, 4, 1, 3, 2] as const) s.athletes.push(makeAthlete(s, { grade: g, genome: baseGenome(), origin: 'gacha' }));
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  const l = load(st)!;
+  expect(l.athletes.map((a) => a.grade)).toEqual([4, 3]);
+  expect(l.waiting).toHaveLength(3);
+});

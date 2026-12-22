@@ -4,7 +4,7 @@ import { GEAR } from '../data/gear';
 import { EVENTS } from '../data/events';
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
-import { STATS, type GameState } from './state';
+import { fitLab, STATS, type GameState } from './state';
 
 export const SAVE_KEY = 'geneLeague.save.v1';
 export const BROKEN_KEY = 'geneLeague.save.broken';
@@ -78,7 +78,9 @@ function valid(x: unknown): x is GameState {
 function parse(text: string): GameState | null {
   try {
     const x: unknown = JSON.parse(text);
-    return valid(x) ? x : null;
+    if (!valid(x)) return null;
+    fitLab(x);
+    return x;
   } catch {
     return null;
   }

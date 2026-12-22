@@ -19,6 +19,7 @@ const banner = (kind: 'athlete' | 'coach'): Banner => ({ kind, pickupIds: dailyP
 let kind: 'athlete' | 'coach' = 'athlete';
 let results: PullItem[] = [];
 let showRates = false;
+let showLast = false;
 
 const nameOf = (it: PullItem) => (it.id ? (CHARACTERS.find((c) => c.id === it.id) ?? COACHES.find((c) => c.id === it.id))?.name : '새 선수');
 
@@ -36,6 +37,7 @@ function pickupHtml(kind: 'athlete' | 'coach'): string {
 
 register('gacha', {
   title: '뽑기',
+  fit: true,
   render(s: GameState) {
     return `${moneyBar(s)}
     <div class="seg"><button class="${kind === 'athlete' ? 'on' : ''}" data-act="kind" data-kind="athlete">선수 뽑기</button><button class="${kind === 'coach' ? 'on' : ''}" data-act="kind" data-kind="coach">코치 뽑기</button></div>
@@ -46,16 +48,18 @@ register('gacha', {
       <li>10연차엔 희귀 이상이 꼭 1장</li>
     </ul>
     <button class="link" data-act="rates">${showRates ? '확률 접기' : '확률 보기'}</button>
-    ${showRates ? `<table>${GACHA_RATES.map((p, g) => `<tr><td>${gradeName(g as Grade)}</td><td>${p}%</td></tr>`).join('')}</table>` : ''}
+    ${showRates ? `<div class="sheet"><div class="sheet-head"><b class="t">확률</b><button class="btn-sub" data-act="rates">닫기</button></div><table>${GACHA_RATES.map((p, g) => `<tr><td>${gradeName(g as Grade)}</td><td>${p}%</td></tr>`).join('')}</table></div>` : ''}
     <div class="pull-btns"><button class="btn-sub" data-act="pull" data-n="1" ${s.gems < PULL_COST ? 'disabled' : ''}>1회<small>${icon('gems')}${PULL_COST}</small></button>
       <button class="btn-main" data-act="pull" data-n="10" ${s.gems < PULL_COST * 10 ? 'disabled' : ''}>10연차<small>${icon('gems')}${(PULL_COST * 10).toLocaleString('en-US')}</small></button></div>
-    ${results.length ? `<h2>지난 결과</h2>${results.map((it) => { const a = it.athleteId && [...s.athletes, ...s.waiting].find((x) => x.id === it.athleteId);
+    ${results.length ? '<button class="link last-report" data-act="lastSheet">지난 결과 보기</button>' : ''}
+    ${showLast ? `<div class="sheet"><div class="sheet-head"><b class="t">지난 결과</b><button class="btn-sub" data-act="lastSheet">닫기</button></div>${results.map((it) => { const a = it.athleteId && [...s.athletes, ...s.waiting].find((x) => x.id === it.athleteId);
       return `<div class="line" style="--grade:${gradeColor(it.grade)}">${a ? athleteCard(a, 'small') : defCard(it.id, 'small')}<span style="flex:1"><span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span>
-      ${esc(nameOf(it))}${it.pity ? ' <i class="hint">확정</i>' : ''}</span><b>${it.result === 'athlete' ? '' : RESULT[it.result]}</b></div>`; }).join('')}` : ''}`;
+      ${esc(nameOf(it))}${it.pity ? ' <i class="hint">확정</i>' : ''}</span><b>${it.result === 'athlete' ? '' : RESULT[it.result]}</b></div>`; }).join('')}</div>` : ''}`;
   },
   act(s, act, data) {
     if (act === 'kind') { kind = data.kind as typeof kind; results = []; }
     if (act === 'rates') showRates = !showRates;
+    if (act === 'lastSheet') showLast = !showLast;
     if (act === 'pull') {
       const r = pull(s, banner(kind), Number(data.n) as 1 | 10);
       if (!r.ok) return r.reason;

@@ -5,7 +5,7 @@ import { randomGenome } from '../core/genome';
 import { makeRng } from '../core/rng';
 import { makeAthlete, newGame } from '../core/state';
 import { CHARACTERS } from '../data/characters';
-import { bigHtml, birthReveal, capsuleSteps, pullReveal, RESULT, sampleReveal } from './reveal';
+import { bigHtml, birthReveal, capsuleSteps, pullReveal, RESULT, revealHtml, sampleReveal } from './reveal';
 import { genericName } from './format';
 
 test('캡슐 예고: 영웅 이하는 그 색만, 유니크 이상은 반쯤 보라에서 한 단계씩 승급', () => {
@@ -50,9 +50,10 @@ test('연출 덮개 CSS: 짧은 폰에서 위가 잘리지 않고, 360 폭에서
   const css = readFileSync('src/style.css', 'utf-8');
   const rule = (sel: string) => css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.trim()).find((r) => r.startsWith(`${sel} {`)) ?? '';
   expect(rule('.rvl')).toContain('justify-content: safe center');
-  const pad = Number(/padding: \d+px (\d+)px/.exec(rule('.rvl'))![1]), gap = Number(/gap: (\d+)px/.exec(rule('.rvl-row.many'))![1]);
-  expect(5 * 68 + 4 * gap + 2 * pad).toBeLessThanOrEqual(360);
-  expect(rule('.rvl-cap')).toContain('var(--g');
+  const pad = Number(/padding: \d+px (\d+)px/.exec(rule('.rvl'))![1]), gap = Number(/gap: (\d+)px/.exec(rule('.rvl-grid.many'))![1]);
+  const w = Number(/width: (\d+)px/.exec(rule('.rvl-grid.many .rvl-card'))![1]);
+  expect(5 * w + 4 * gap + 2 * pad).toBeLessThanOrEqual(360);
+  expect(rule('.rvl-back')).toContain('var(--c');
   expect(rule('.rvl-big strong')).toContain('var(--g');
 });
 
@@ -70,4 +71,17 @@ test('유니크 이상 등장 화면: 무대 효과, 큰 카드, 이름, 대표 
   expect(h).toContain('세린');
   expect(h).toContain('상승 기류');
   expect(bigHtml({ ...u, name: '<b>' })).not.toContain('<b>');
+});
+
+test('카드 뒷면 연출 (계획 19, 사용자: 도형 캡슐은 AI 같음): 장마다 뒷면과 앞면, 캡슐 없음, 글은 esc', () => {
+  const s = newGame(1);
+  s.charBreak.serin = 0;
+  const items = pullReveal(s, [{ grade: 4, id: 'serin', result: 'new', pity: false }, { grade: 4, id: 'serin', result: 'break', pity: false }]);
+  const h = revealHtml(items);
+  expect(h.match(/class="rvl-back"/g)).toHaveLength(2);
+  expect(h.match(/class="rvl-card /g)).toHaveLength(2);
+  expect(h).not.toContain('data-act'); // 앱 전체 버튼 처리로 화면이 다시 그려지지 않게
+  expect(h).toContain('모두 뒤집기');
+  expect(h).not.toContain('rvl-cap');
+  expect(revealHtml([{ ...items[0], name: '<i>' }])).not.toContain('<i>');
 });

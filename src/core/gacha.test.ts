@@ -146,3 +146,16 @@ test('오늘 픽업 배너로 뽑기가 됨', () => {
   expect(pull(s, { kind: 'athlete', pickupId: dailyPickup('athlete', day) }, 10).ok).toBe(true);
   expect(pull(s, { kind: 'coach', pickupId: dailyPickup('coach', day) }, 1).ok).toBe(true);
 });
+
+test('픽업과 같은 등급이 나오면 80% 는 픽업, 나머지 20% 는 그 등급에서 고르게 (코치 유니크 3명이면 0.8 + 0.2/3) (12-22 사용자: 고유 캐릭터 300명이라 픽업을 노릴 수 있게)', () => {
+  const s = newGame(8); s.gems = 1e9;
+  const b: Banner = { kind: 'coach', pickupId: 'c26' }; // 유니크 코치 3명 중 하나
+  let same = 0, hit = 0;
+  for (let i = 0; i < 400000; i++) {
+    s.pity.coach = 0;
+    const r = pull(s, b, 1);
+    if (r.ok && r.value[0].grade === 4) { same++; if (r.value[0].id === 'c26') hit++; }
+  }
+  expect(hit / same).toBeGreaterThan(0.85);
+  expect(hit / same).toBeLessThan(0.88);
+});

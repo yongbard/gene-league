@@ -160,8 +160,8 @@ function buildStadium(scene: Scene, path: Path, half: number, S0: number, S1: nu
 
   const end = path.pose(F);
   const board = MeshBuilder.CreatePlane('board', { width: 12, height: 5, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  const [bx, bz] = path.at(F + 20, half + 10);
-  board.position.set(bx, 6, bz); board.rotation.y = -end.a - Math.PI / 2;
+  const [bx, bz] = path.at(F + 20, half + 16); // 관중석(half + 3 ~ 9) 밖
+  board.position.set(bx, 6, bz); board.rotation.y = -end.a + Math.PI / 2; // 검토: 글이 카메라 쪽(거울 글 아님)
   board.material = texMat(scene, 'boardm', 256, 108, (x, w, h) => {
     x.fillStyle = '#10151f'; x.fillRect(0, 0, w, h);
     x.strokeStyle = '#f5c04a'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
@@ -248,7 +248,7 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, path: Path, o
     mark.material = mm; mark.parent = plane; mark.position.y = 1.0;
   }
   // 발밑 먼지 (계획 22 속도감): 작은 원판 6개를 돌려 씀. 걸음마다 하나, 0.45초 동안 커지며 사라짐
-  const dustMat = colorMat(scene, 'dust' + opts.seed, new Color3(0.85, 0.72, 0.6), 0.5);
+  const dustMat = (scene.getMaterialByName('dust') as StandardMaterial | null) ?? colorMat(scene, 'dust', new Color3(0.85, 0.72, 0.6), 0.5); // 선수 모두 한 재질
   const dust = Array.from({ length: 6 }, (_, k) => {
     const d = MeshBuilder.CreateDisc(`d${opts.seed}_${k}`, { radius: 0.16, tessellation: 8 }, scene);
     d.material = dustMat; d.billboardMode = Mesh.BILLBOARDMODE_ALL; d.isVisible = false;

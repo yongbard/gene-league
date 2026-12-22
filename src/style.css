@@ -117,7 +117,8 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .rv-lineup p.me { color: var(--gold-hi); font-weight: 700; }
 .rv-lineup p i { width: 10px; height: 10px; border-radius: 50%; }
 .rv-lineup small { margin-left: auto; color: var(--dim); font-size: var(--fs-xs); }
-.rv-spurt { position: absolute; left: var(--side); right: var(--side); bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: var(--gap-s); }
+.rv-spurt { display: flex; gap: var(--gap-s); pointer-events: auto; } /* 검토: 아래 글줄과 같은 흐름이라 줄이 늘어도 안 겹침 */
+.rv-spurt:empty { display: none; }
 .rv-spurt button { flex: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--gap-s); min-height: 56px; padding: var(--gap-s) var(--gap); border-radius: var(--r-btn); cursor: pointer; text-align: left;
   color: var(--ink-dark); background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border: 0; box-shadow: 0 4px 0 var(--gold-edge), 0 0 18px color-mix(in srgb, var(--gold) 50%, transparent); }
 .rv-spurt button b { font-size: var(--fs-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -134,6 +135,8 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 @keyframes lines { 0% { opacity: 0; transform: scale(1.15); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
 @keyframes rush { 0% { transform: scale(1); } 15% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .next-strip .now.soon { animation: rank-pop 1.2s ease-in-out infinite; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .next-strip .now.soon, .race-view.rv-rush canvas { animation: none; } .race-view.rv-rush::after { display: none; } }
+.still .race-view.rv-rush::after { display: none; }
 .rv-banner { position: absolute; left: 16px; right: 16px; top: 42%; text-align: center; font-size: 30px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; }
 .rv-banner.win { color: var(--accent); font-size: 38px; }
 .rv-banner.win::after { content: ""; position: absolute; inset: -120px -16px; pointer-events: none;

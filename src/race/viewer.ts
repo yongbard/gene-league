@@ -5,6 +5,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SKILLS } from '../data/skills';
 import type { TurnReport } from '../core/turn';
 import { esc } from '../ui/app';
+import { stillMotion } from '../ui/prefs';
 import { cardHtml, mountCards } from '../ui/card';
 import { APT_NAMES, gradeColor, gradeName } from '../ui/format';
 import { commentary } from './commentary';
@@ -32,8 +33,8 @@ function overlay(): HTMLDivElement {
     <div class="rv-top"><b class="rv-name"></b><button class="rv-skip" type="button">건너뛰기</button></div>
     <div class="rv-hud"></div><div class="rv-shot" hidden></div>
     <div class="rv-cut"><div class="rv-pic"></div><div><strong></strong><span></span></div></div>
-    <div class="rv-bottom"><div class="rv-team"></div><div class="rv-say"></div></div>
-    <div class="rv-banner" hidden></div><div class="rv-lineup" hidden></div><div class="rv-spurt"></div><div class="rv-result" hidden></div>`;
+    <div class="rv-bottom"><div class="rv-spurt"></div><div class="rv-team"></div><div class="rv-say"></div></div>
+    <div class="rv-banner" hidden></div><div class="rv-lineup" hidden></div><div class="rv-result" hidden></div>`;
   document.body.append(el);
   return el;
 }
@@ -113,7 +114,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   const spurtBtns = [...spurtEl.querySelectorAll<HTMLButtonElement>('button')];
   // 스퍼트·고유 기술 (계획 22): 시야를 잠깐 넓히고 화면 가장자리에 속도선
   let kickUntil = 0;
-  const rush = () => { kickUntil = realT + 0.9; el.classList.add('rv-rush'); setTimeout(() => el.classList.remove('rv-rush'), 900); };
+  const rush = () => { if (stillMotion()) return; kickUntil = realT + 0.9; el.classList.add('rv-rush'); setTimeout(() => el.classList.remove('rv-rush'), 900); };
   let focus: { i: number; name: string; until: number } | null = null, nextCut = 0, done = false, ending = false;
   const camPos = new Vector3(), camTgt = new Vector3(), curTgt = new Vector3();
 
@@ -153,7 +154,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
     for (const b of spurtBtns) b.onclick = () => {
       const i = Number(b.dataset.i);
       if (b.disabled || simT <= 0 || simT >= rp.finish[i]) return;
-      const next = live!.spurt(rp.ids[i], Math.round(simT * 10) / 10);
+      const next = live!.spurt(rp.ids[i], Math.ceil(simT * 10) / 10); // 올림: 누른 뒤 프레임부터 바뀜 (내리면 화면이 살짝 튐)
       b.disabled = true; b.classList.add('on');
       if (!next) return;
       race = next; rp = next.show.replay;
@@ -230,7 +231,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       const q = path.pose(fx), c = Math.cos(q.a), sn = Math.sin(q.a);
       for (const v of [camPos, camTgt]) { const d = v.x - fx, side = v.z - cz; v.set(q.x + c * d - sn * side, v.y, q.z + sn * d + c * side); }
       if (shot.view !== 'close') {
-        const off = camPos.subtract(camTgt), half = off.length() * Math.tan(cam.fov / 2);
+        const off = camPos.subtract(camTgt), half = off.length() * Math.tan(0.5); // 시야 넓힘(fov)은 빼고: 넣으면 줌이 되돌려 버림
         camPos.copyFrom(camTgt.add(off.scale(zoom(shot.spread, half))));
       }
       camTgt.copyFrom(Vector3.Lerp(curTgt, camTgt, snap ? 1 : Math.min(1, rdt * 3)));

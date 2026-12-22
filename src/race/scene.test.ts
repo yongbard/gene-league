@@ -85,3 +85,10 @@ test('속도감: 옆 카메라는 낮고 가깝게', async () => {
   expect(y).toBeLessThanOrEqual(1.4);
   expect(z).toBeGreaterThanOrEqual(-9);
 });
+
+test('검토: 전광판 글이 카메라 쪽을 봄 (거울 글 아님)', () => {
+  const scene = new Scene(new NullEngine());
+  const path = makePath(COURSE_SHAPES.run, TRACK_UNITS, 2.5);
+  buildCourse(scene, 'run', 6, 1, path);
+  expect(scene.getMeshByName('board')!.rotation.y).toBeCloseTo(-path.pose(TRACK_UNITS).a + Math.PI / 2);
+});

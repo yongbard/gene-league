@@ -81,7 +81,7 @@ export interface GameState {
 
 export interface HallEntry { id: string; grade: Grade; characterId?: string; look: Look; wins: number; races: number; seasons: number; season: number; legacy?: string[] }
 
-export interface RaceLive { season: number; turn: number; strategies: Record<string, Strategy> }
+export interface RaceLive { season: number; turn: number; strategies: Record<string, Strategy>; spurts?: Record<string, number> }
 
 export interface Board { season: number; turn: number; spots: Partial<Record<Stat, string[]>> }
 

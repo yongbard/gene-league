@@ -306,17 +306,17 @@ const revealSamples = (s: GameState) => {
 };
 
 // 경기 (계획 21): "경기 시작"을 누르면 고른 작전을 저장에 적어 두고(앱을 닫아도 스퍼트 없이 결과), 경기 화면에서 스퍼트를 받은 뒤 턴을 넘김
-let spurts: Record<string, number> = {};
 const liveActions = (s: GameState): Record<string, Action> => {
   const race = raceToday(s);
   return race && s.raceLive ? Object.fromEntries(Object.entries(s.raceLive.strategies).map(([id, strategy]) => [id, { kind: 'race', raceId: race.id, strategy }])) : {};
 };
+const liveNow = (s: GameState) => s.raceLive?.season === s.season && s.raceLive.turn === s.turn;
 
 function startRace(s: GameState, race: RaceDef): string | void {
   if (s.pending.length) return '먼저 사건을 골라야 함';
+  if (playing && liveNow(s)) return; // 검토: 경기 화면을 받는 동안 두 번 누름
   const runners = s.athletes.filter(canAct);
   s.raceLive = { season: s.season, turn: s.turn, strategies: Object.fromEntries(runners.map((a) => [a.id, pickedStrategy(a, race)])) };
-  spurts = {};
   if (!runners.length) return finishRace(s); // 모두 다쳐 볼 경기가 없음
   void runLive(s);
 }
@@ -328,6 +328,8 @@ async function runLive(s: GameState): Promise<void> {
     try {
       const { watch } = await import('../race/viewer');
       await watch([first], (id) => nameOf(s, id), { ids: Object.keys(s.raceLive?.strategies ?? {}), spurt: (id, t) => liveSpurt(s, id, t) });
+    } catch {
+      // 검토: 경기 화면 조각을 못 받거나(배포 뒤 옛 탭) 그리다 멈추면 화면 없이 결과
     } finally {
       playing = false;
     }
@@ -337,11 +339,14 @@ async function runLive(s: GameState): Promise<void> {
   revealSamples(s);
 }
 
-// 경기 중 스퍼트 버튼: 그 스퍼트까지 넣어 다시 계산한 경기 (누른 시각 전까지는 같음). 한 선수는 한 번
+// 경기 중 스퍼트 버튼: 그 스퍼트까지 넣어 다시 계산한 경기 (누른 시각 전까지는 같음). 한 선수는 한 번.
+// 누른 스퍼트는 진행 중 경기에 저장 (검토: 앱을 닫았다 열어 무리한 스퍼트를 무르지 못하게)
 export function liveSpurt(s: GameState, id: string, t: number): TurnReport['races'][number] | null {
-  if (!s.raceLive || spurts[id] !== undefined) return null;
-  spurts[id] = t;
-  return previewRace(s, liveActions(s), spurts);
+  const live = s.raceLive;
+  if (!live || live.spurts?.[id] !== undefined) return null;
+  live.spurts = { ...live.spurts, [id]: t };
+  if (getState() === s) commit();
+  return previewRace(s, liveActions(s), live.spurts);
 }
 
 // 경기 화면이 끝나면(또는 다시 열었을 때) 실제로 턴을 넘김
@@ -351,17 +356,15 @@ export function finishRace(s: GameState): string | void {
   const actions = liveActions(s);
   delete s.raceLive;
   if (live.season !== s.season || live.turn !== s.turn) return;
-  const r = endTurn(s, actions, spurts);
-  spurts = {};
+  const r = endTurn(s, actions, live.spurts ?? {});
   if (!r.ok) return r.reason;
   afterTurn(s, r.value);
 }
 
-// 앱을 다시 열었을 때 끝나지 않은 경기: 같은 턴이면 스퍼트 없이 결과. 턴을 넘겼으면 true
+// 앱을 다시 열었을 때 끝나지 않은 경기: 같은 턴이면 그때까지 누른 스퍼트로 결과. 턴을 넘겼으면 true
 export function resumeRace(s: GameState): boolean {
   if (!s.raceLive) return false;
   const turn = s.turn;
-  spurts = {};
   finishRace(s);
   return s.turn !== turn;
 }

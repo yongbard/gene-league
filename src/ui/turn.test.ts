@@ -260,3 +260,38 @@ test('시즌이 끝나면 시즌 결과: 큰 승격·잔류·강등 글과 순�
   expect(h).toContain('class="season-end down"');
   expect(h.match(/<tr class="(me)?"><td>\d/g)?.length).toBe(6);
 });
+
+// 계획 21·22 검토
+test('검토: 경기 화면을 못 띄우면(조각 받기 실패 등) 바로 결과를 내고 턴이 넘어감', async () => {
+  const s = lab2();
+  s.turn = 3;
+  watch.mockImplementationOnce(() => Promise.reject(new Error('chunk 404')));
+  turnAct(s, 'end', {});
+  await vi.waitFor(() => expect(s.turn).toBe(4));
+  expect(s.raceLive).toBeUndefined();
+});
+
+test('검토: 경기 시작을 두 번 눌러도 경기 화면은 하나', async () => {
+  const s = lab2();
+  s.turn = 3;
+  const n = watch.mock.calls.length;
+  turnAct(s, 'end', {});
+  turnAct(s, 'end', {});
+  await vi.waitFor(() => expect(watch.mock.calls.length).toBe(n + 1));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(watch.mock.calls.length).toBe(n + 1);
+  release();
+  await vi.waitFor(() => expect(s.turn).toBe(4));
+});
+
+test('검토: 누른 스퍼트는 진행 중 경기에 적어 둠 (앱을 닫았다 열어도 무른 스퍼트가 지워지지 않게)', () => {
+  const s = lab2();
+  s.turn = 3;
+  turnAct(s, 'end', {});
+  liveSpurt(s, s.athletes[0].id, 40);
+  expect(s.raceLive!.spurts).toEqual({ [s.athletes[0].id]: 40 });
+  const copy = structuredClone(s);
+  finishRace(s);
+  expect(resumeRace(copy)).toBe(true);
+  expect(copy.turn).toBe(4);
+});

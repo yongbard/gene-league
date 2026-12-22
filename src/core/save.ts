@@ -61,6 +61,7 @@ const MUTANTS = new Set(LOCI.flatMap((l) => l.pool.filter((a) => a.mutationOnly)
 function validRaceLive(r: unknown): boolean {
   if (!isObj(r) || !isInt(r.season, 1, 1e6) || !isInt(r.turn, 1, 24) || !isObj(r.strategies)) return false;
   const e = Object.entries(r.strategies);
+  if (r.spurts !== undefined && !(isObj(r.spurts) && Object.keys(r.spurts).length <= 8 && Object.values(r.spurts).every((t) => isNum(t) && (t as number) >= 0 && (t as number) <= 600))) return false;
   return e.length <= 8 && e.every(([, v]) => STRATEGIES.includes(v as never));
 }
 

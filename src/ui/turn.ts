@@ -2,6 +2,7 @@
 import { coachesAt } from '../core/coaching';
 import type { ExploreResult } from '../core/explore';
 import { EVENTS } from '../data/events';
+import { lineOf, NEMESIS_LEADER, NEMESIS_LINES } from '../data/nemesis';
 import { COACHES } from '../data/coaches';
 import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import { TRAIT_RACE } from '../data/raceEffects';
@@ -12,8 +13,9 @@ import { entrantOf, fitMark, fitScore, keyStats, score, statWeight, STRATEGIES, 
 import { RIVAL_STYLES, rivalEntrants } from '../core/rivals';
 import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { failChance } from '../core/training';
-import { endTurn, raceToday, resolveEvent, upcomingRace, type Action, type TurnReport } from '../core/turn';
-import { esc, getState, register } from './app';
+import { NEMESIS_ID } from '../core/nemesis';
+import { endTurn, previewRace, raceToday, resolveEvent, upcomingRace, type Action, type TurnReport } from '../core/turn';
+import { commit, esc, getState, register } from './app';
 import { athleteCard, defCard } from './card';
 import { recordTurn, today } from './missions';
 import { icon } from './icons';
@@ -53,7 +55,7 @@ export function recommend(s: GameState, a: Athlete): Action {
 function nextRaceHtml(s: GameState): string {
   const r = upcomingRace(s);
   if (!r) return '<div class="next-strip"><small>이번 시즌 경기는 끝났어요</small></div>';
-  const when = r.turn === s.turn ? '<b class="now">이번 턴 경기!</b>' : `다음 경기까지 ${r.turn - s.turn}턴`;
+  const when = r.turn === s.turn ? '<b class="now">이번 턴 경기!</b>' : r.turn === s.turn + 1 ? '<b class="now soon">다음 턴 경기!</b>' : `다음 경기까지 ${r.turn - s.turn}턴`;
   return `<div class="next-strip">${icon(r.event as never)}<div><small>${when} · ${r.kind === 'cup' ? '컵 대회' : '정규전'} · ${DIST[r.distance]}</small>
     <b class="t">${esc(r.name)}</b></div><small class="key">중요 ${keyStats(r).map((k) => `<b>${STAT_NAMES[k]}</b>`).join(' ')}</small></div>`;
 }
@@ -128,10 +130,17 @@ function raceControls(s: GameState, race: RaceDef): string {
     `<p class="sub"><span class="grade" style="--grade:${gradeColor(grade as never)}">${gradeName(grade as never)}</span> <b>${esc(name)}</b>
       · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${race.event === 'mixed' ? apt.run + apt.swim + apt.fly : apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
       ${traits.filter((k) => TRAIT_RACE[k]).map((k) => `· ${TRAIT_NAMES[k]}`).join(' ')}${word ? ` · <b>${word}</b>` : ''}</p>`;
-  return `<div class="race-panel">${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}
+  return `<div class="race-panel">${nemesisBubble(s, lineOf(NEMESIS_LINES.race, s.season, s.turn))}${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}
     <p class="sub">${STRATEGIES.map((k) => `${SHORT[k]} ${counts[k]}`).join(' · ')}${note ? ` · <b>${note}</b>` : ''}</p>
     <button class="link" data-act="preview">상대 ${open ? '접기' : `보기 (${others.length}명)`}</button>
     ${open ? others.map((e) => row(raceLabel(s, e.id, e.owner), e.grade, e.strategy, e.personality, e.aptitude, e.traits, strengthWord(score(e, race) / me))).join('') : ''}</div>`;
+}
+
+// 숙적 말풍선 (계획 24): 얼굴, 말, 전적
+export function nemesisBubble(s: GameState, line: string): string {
+  const n = s.nemesis ?? { w: 0, l: 0 };
+  return `<div class="nemesis"><span class="nemesis-face">${defCard(NEMESIS_LEADER.characterId, 'small')}</span>
+    <p><small>${esc(NEMESIS_LEADER.title)} ${esc(NEMESIS_LEADER.name)}</small>"${esc(line)}"<em>숙적 전적 ${n.w}승 ${n.l}패</em></p></div>`;
 }
 
 // 경기 화면은 따로 떨어진 조각(Babylon)이라 볼 때만 받음. 조각을 받는 동안 다시 보기를 눌러도 두 번 돌지 않게
@@ -201,17 +210,28 @@ function reportView(s: GameState, r: TurnReport): string {
   for (const race of r.races) {
     const label = (id: string) => race.labels[id] || nameOf(s, id);
     parts.push(`<b>${esc(race.name)}</b> <button class="link" data-act="replay" data-race="${esc(race.raceId)}">다시 보기</button> — ${race.order.slice(0, 5).map((id, i) => `${i + 1}. ${esc(label(id))}`).join(' · ')}`);
+    if (race.nemesis) parts.push(race.nemesis === 'win' ? `<b>숙적 ${esc(NEMESIS_LEADER.name)}의 연구소를 앞섰어요!</b>` : `숙적 ${esc(NEMESIS_LEADER.name)}의 연구소에 졌어요`);
     for (const m of race.mine) parts.push(`${esc(nameOf(s, m.athleteId))} ${m.place}등 · 자금 +${m.funds}${m.gems ? ` · 재화 +${m.gems}` : ''}${m.sample ? ' · 표본 획득!' : ''}`);
   }
   for (const h of r.hints) parts.push(`${esc(nameOf(s, h.athleteId))}: 코치에게서 "${esc(SKILLS.find((k) => k.id === h.skillId)?.name)}" 힌트`);
   if (r.seasonEnd) {
-    const lg = r.seasonEnd.league;
-    parts.push(`<b>시즌 끝</b> · 리그 ${lg.rank}위 · ${lg.to > lg.from ? `${LEAGUE_NAMES[lg.to]} 승격!` : lg.to < lg.from ? `${LEAGUE_NAMES[lg.to]} 강등` : `${LEAGUE_NAMES[lg.to]} 잔류`} · 재화 +${r.seasonEnd.gems}`);
     for (const t of r.seasonEnd.targets) parts.push(`${esc(nameOf(s, t.athleteId))}: 목표 ${t.met ? '달성!' : '실패… 다음 시즌은 슬럼프'}`);
-    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남겼어요`);
+    for (const id of r.seasonEnd.retired) parts.push(`${esc(nameOf(s, id))} 은퇴! 유전자와 코치를 남겼어요${s.hall?.some((h) => h.id === id) ? ' · <a href="#hall">명예의 전당</a>에 올랐어요' : ''}`);
   }
   for (const e of r.explores) parts.push(`${esc(nameOf(s, e.athleteId))}: 시즌 사이 ${esc(e.place)} 탐험에서 ${exploreText(e)}`);
-  return parts.length ? `<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+  const list = parts.length ? `<div class="panel">${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
+  return r.seasonEnd ? seasonView(s, r.seasonEnd) + list : list;
+}
+
+// 시즌 결과 (계획 24): 승격·잔류·강등 큰 글(강등은 크게 붉게), 순위표, 숙적 말
+function seasonView(s: GameState, e: NonNullable<TurnReport['seasonEnd']>): string {
+  const lg = e.league, kind = lg.to > lg.from ? 'up' : lg.to < lg.from ? 'down' : 'stay';
+  const word = { up: `${LEAGUE_NAMES[lg.to]} 승격!`, down: `${LEAGUE_NAMES[lg.to]}로 강등`, stay: `${LEAGUE_NAMES[lg.to]} 잔류` }[kind];
+  const name = (k: string) => (k === 'me' ? '우리 연구소' : s.rivals.find((l) => l.id === k)?.name ?? '');
+  const theirRank = e.table.findIndex(([k]) => k === NEMESIS_ID) + 1, myRank = e.table.findIndex(([k]) => k === 'me') + 1;
+  return `<div class="season-end ${kind}"><small>시즌 ${s.season - 1} 결과 · ${lg.rank}위</small><strong class="t">${word}</strong><span>재화 +${e.gems}</span></div>
+    <table class="season-table">${e.table.map(([k, v], i) => `<tr class="${k === 'me' ? 'me' : ''}"><td>${i + 1}</td><td>${esc(name(k))}${k === NEMESIS_ID ? ' <small>숙적</small>' : ''}</td><td>${v}점</td></tr>`).join('')}</table>
+    ${theirRank ? nemesisBubble(s, lineOf(theirRank < myRank ? NEMESIS_LINES.won : NEMESIS_LINES.season, s.season, s.turn)) : ''}`;
 }
 
 const focusedOf = (s: GameState): Athlete | undefined =>
@@ -232,7 +252,7 @@ export function turnHtml(s: GameState): string {
     : who ? `<button class="btn-main" data-act="nextWho" disabled>턴 넘기기 <small>${esc(athleteName(who))} 훈련을 골라 주세요</small></button>`
     : `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>턴 넘기기</button>`;
   const sheets = s.pending.length ? `<div class="sheet">${eventsView(s)}</div>`
-    : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">지난 턴 결과</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
+    : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">${last.seasonEnd ? '시즌 결과' : '지난 턴 결과'}</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
   return `${head}${duo}${controls}${main}
     ${last && sheet !== 'report' && reportView(s, last) ? '<button class="link last-report" data-act="openReport">지난 턴 결과 보기</button>' : ''}${sheets}`;
 }
@@ -257,20 +277,97 @@ export function turnAct(s: GameState, act: string, data: DOMStringMap): string |
   if (act === 'replay' && last) void play(last.races.filter((r) => r.raceId === data.race));
   if (act === 'event') { const r = resolveEvent(s, data.athlete!, Number(data.opt) as 0 | 1); if (!r.ok) return r.reason; }
   if (act === 'end') {
-    const race = raceToday(s); // 불러오기 등으로 턴이 바뀌어 남은 다른 종류 선택은 버림
-    const r = endTurn(s, Object.fromEntries(Object.entries(choices).filter(([, c]) => (c.kind === 'race') === !!race)));
+    const race = raceToday(s);
+    if (race) return startRace(s, race);
+    // 불러오기 등으로 턴이 바뀌어 남은 경기 선택은 버림
+    const r = endTurn(s, Object.fromEntries(Object.entries(choices).filter(([, c]) => c.kind !== 'race')));
     if (!r.ok) return r.reason;
-    last = r.value;
-    recordTurn(s, today(), last);
-    for (const t of last.trained) if (!t.outcome.failed) grew[t.athleteId] = t.outcome.gains;
-    choices = {};
-    focus = undefined;
-    sheet = reportView(s, last) ? 'report' : null; // 훈련만 한 턴은 막대로 보여 줌
-    openPreview.clear();
-    // 경기를 다 본 뒤 표본 상자
-    const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);
-    void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
+    afterTurn(s, r.value);
+    void play(last!.races).then(() => revealSamples(s));
+    const next = upcomingRace(s);
+    if (next?.turn === s.turn + 1) return `다음 턴은 ${next.name} 경기! 체력을 챙겨 두세요`;
+    if (next?.turn === s.turn) return `이번 턴은 ${next.name}! 작전을 골라 주세요`;
   }
+}
+
+// 턴이 넘어간 뒤: 결과 판, 막대 연출, 임무 기록
+function afterTurn(s: GameState, r: TurnReport): void {
+  last = r;
+  recordTurn(s, today(), last);
+  for (const t of last.trained) if (!t.outcome.failed) grew[t.athleteId] = t.outcome.gains;
+  choices = {};
+  focus = undefined;
+  sheet = reportView(s, last) ? 'report' : null; // 훈련만 한 턴은 막대로 보여 줌
+  openPreview.clear();
+}
+
+const revealSamples = (s: GameState) => {
+  const boxes = last ? reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null) : [];
+  if (boxes.length) void reveal(boxes);
+};
+
+// 경기 (계획 21): "경기 시작"을 누르면 고른 작전을 저장에 적어 두고(앱을 닫아도 스퍼트 없이 결과), 경기 화면에서 스퍼트를 받은 뒤 턴을 넘김
+const liveActions = (s: GameState): Record<string, Action> => {
+  const race = raceToday(s);
+  return race && s.raceLive ? Object.fromEntries(Object.entries(s.raceLive.strategies).map(([id, strategy]) => [id, { kind: 'race', raceId: race.id, strategy }])) : {};
+};
+const liveNow = (s: GameState) => s.raceLive?.season === s.season && s.raceLive.turn === s.turn;
+
+function startRace(s: GameState, race: RaceDef): string | void {
+  if (s.pending.length) return '먼저 사건을 골라야 함';
+  if (playing && liveNow(s)) return; // 검토: 경기 화면을 받는 동안 두 번 누름
+  const runners = s.athletes.filter(canAct);
+  s.raceLive = { season: s.season, turn: s.turn, strategies: Object.fromEntries(runners.map((a) => [a.id, pickedStrategy(a, race)])) };
+  if (!runners.length) return finishRace(s); // 모두 다쳐 볼 경기가 없음
+  void runLive(s);
+}
+
+async function runLive(s: GameState): Promise<void> {
+  const first = previewRace(s, liveActions(s), {});
+  if (first) {
+    playing = true;
+    try {
+      const { watch } = await import('../race/viewer');
+      await watch([first], (id) => nameOf(s, id), { ids: Object.keys(s.raceLive?.strategies ?? {}), spurt: (id, t) => liveSpurt(s, id, t) });
+    } catch {
+      // 검토: 경기 화면 조각을 못 받거나(배포 뒤 옛 탭) 그리다 멈추면 화면 없이 결과
+    } finally {
+      playing = false;
+    }
+  }
+  finishRace(s);
+  if (getState() === s) commit(); // 시험에서는 앱 상태가 없음
+  revealSamples(s);
+}
+
+// 경기 중 스퍼트 버튼: 그 스퍼트까지 넣어 다시 계산한 경기 (누른 시각 전까지는 같음). 한 선수는 한 번.
+// 누른 스퍼트는 진행 중 경기에 저장 (검토: 앱을 닫았다 열어 무리한 스퍼트를 무르지 못하게)
+export function liveSpurt(s: GameState, id: string, t: number): TurnReport['races'][number] | null {
+  const live = s.raceLive;
+  if (!live || live.spurts?.[id] !== undefined) return null;
+  live.spurts = { ...live.spurts, [id]: t };
+  if (getState() === s) commit();
+  return previewRace(s, liveActions(s), live.spurts);
+}
+
+// 경기 화면이 끝나면(또는 다시 열었을 때) 실제로 턴을 넘김
+export function finishRace(s: GameState): string | void {
+  const live = s.raceLive;
+  if (!live) return;
+  const actions = liveActions(s);
+  delete s.raceLive;
+  if (live.season !== s.season || live.turn !== s.turn) return;
+  const r = endTurn(s, actions, live.spurts ?? {});
+  if (!r.ok) return r.reason;
+  afterTurn(s, r.value);
+}
+
+// 앱을 다시 열었을 때 끝나지 않은 경기: 같은 턴이면 그때까지 누른 스퍼트로 결과. 턴을 넘겼으면 true
+export function resumeRace(s: GameState): boolean {
+  if (!s.raceLive) return false;
+  const turn = s.turn;
+  finishRace(s);
+  return s.turn !== turn;
 }
 
 register('turn', { title: '훈련', fit: true, render: turnHtml, act: turnAct });

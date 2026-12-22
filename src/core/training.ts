@@ -1,5 +1,6 @@
 // 훈련, 휴식, 체력, 컨디션, 부상 (설계 6-6, 계획 2 시작값)
 import { growthMult, statCap } from './career';
+import { growMult, ironHeal } from './legacy';
 import { express } from './genome';
 import { rand, randInt } from './rng';
 import type { Athlete, GameState, Stat } from './state';
@@ -39,7 +40,7 @@ export function train(s: GameState, a: Athlete, stat: Stat, coachBonus: number):
     c.injured = 3 + randInt(s.rng, 4); // 계획 20: 3 ~ 6턴 (경기 1 ~ 2번 빠짐)
     return { gains: { [stat]: -5 }, failed, hpAfter: c.hp, injured: c.injured };
   }
-  const cap = statCap(a, breakLevelOf(s, a)), m = trainMult(a, coachBonus);
+  const cap = statCap(a, breakLevelOf(s, a)), m = trainMult(a, coachBonus) * growMult(a, stat);
   const gains: Partial<Record<Stat, number>> = {};
   for (const [st, base] of [[stat, TRAIN_MAIN], [SUB_STAT[stat], TRAIN_SUB]] as const) {
     const before = c.stats[st];
@@ -52,7 +53,7 @@ export function train(s: GameState, a: Athlete, stat: Stat, coachBonus: number):
 
 export function rest(s: GameState, a: Athlete, recoveryBonus: number): void {
   const p = express(a.genome);
-  const heal = 50 * (p.personality === 'lazy' ? 1.3 : 1) + (p.traits.includes('quickRecovery') ? 20 : 0) + recoveryBonus;
+  const heal = 50 * (p.personality === 'lazy' ? 1.3 : 1) + (p.traits.includes('quickRecovery') ? 20 : 0) + recoveryBonus + ironHeal(a);
   a.career.hp = Math.min(100, a.career.hp + heal);
   if (rand(s.rng) < 0.3) a.career.condition = Math.min(4, a.career.condition + 1);
 }

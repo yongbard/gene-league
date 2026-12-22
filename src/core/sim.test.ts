@@ -363,3 +363,29 @@ test('검토: 불러온 저장의 이상한 체력(1e6, -50)은 0 ~ 100 으로 �
   expect(at(1e6)).toEqual(at(100));
   expect(at(-50)).toEqual(at(0));
 });
+
+// 계획 21: 스퍼트 버튼. 누른 시각(경기 초) 전까지는 똑같고, 그 뒤만 달라짐
+test('스퍼트: 없거나 결승 뒤에 누르면 그대로, 누른 시각 전 위치는 같음', () => {
+  const LONG: RaceDef = { ...RACE, distance: 'long' };
+  const base = simulateRace(makeRng(5), LONG, field(6));
+  expect(simulateRace(makeRng(5), LONG, field(6), {})).toEqual(base);
+  expect(simulateRace(makeRng(5), LONG, field(6), { e0: 9999 })).toEqual(base);
+  const early = simulateRace(makeRng(5), LONG, field(6), { e0: 20 });
+  expect(early.replay.x.slice(0, 40)).toEqual(base.replay.x.slice(0, 40)); // 0.5초 프레임, 20초 = 40번째
+  expect(early.replay.x).not.toEqual(base.replay.x);
+});
+
+test('스퍼트: 절반 전에 누르면 무리해서 늦고, 남은 지구력이 넉넉할 때(마일 70%) 누르면 빨라짐', () => {
+  const MILE: RaceDef = { ...RACE, distance: 'mile' };
+  const base = simulateRace(makeRng(5), MILE, field(6));
+  const f0 = base.replay.finish[0];
+  expect(simulateRace(makeRng(5), MILE, field(6), { e0: 5 }).replay.finish[0]).toBeGreaterThan(f0);
+  expect(simulateRace(makeRng(5), MILE, field(6), { e0: Math.round(f0 * 0.7) }).replay.finish[0]).toBeLessThan(f0);
+});
+
+test('재생 기록에 프레임마다 남은 지구력 비율(0 ~ 1)', () => {
+  const r = simulateRace(makeRng(5), RACE, field(6)).replay;
+  expect(r.hp).toHaveLength(r.x.length);
+  expect(r.hp![0]).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(r.hp!.flat().every((v) => v >= 0 && v <= 1)).toBe(true);
+});

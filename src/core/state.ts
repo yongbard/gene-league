@@ -5,7 +5,7 @@ import type { Genome } from './genome';
 import type { Grade } from './grades';
 import { makeRng, type Rng } from './rng';
 import { newRivals, type RivalLab } from './rivals';
-import type { Look } from './race';
+import type { Look, Strategy } from './race';
 
 export type Stat = 'speed' | 'stamina' | 'power' | 'guts' | 'wits';
 export const STATS: readonly Stat[] = ['speed', 'stamina', 'power', 'guts', 'wits'];
@@ -40,13 +40,14 @@ export interface Athlete {
   parents?: [string, string];
   kin?: [Kin, Kin]; // 가계도: 엄마·아빠 (그 부모까지)
   gear?: string; // 신발 id (계획 10, src/data/gear.ts)
+  legacy?: string[]; // 부모에게 물려받은 것 (계획 23, src/core/legacy.ts)
   career: Career;
 }
 
 // 가계도 한 칸 (계획 5). 부모 유전자가 다 쓰여 지워져도 남게 모습까지 적어 둠. 2대까지만
 export interface Kin { id: string; grade: Grade; characterId?: string; sample?: true; look: Look; parents?: [Kin, Kin] }
 
-export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[]; kin?: Kin }
+export interface GeneRecord { id: string; grade: Grade; genome: Genome; usesLeft: number; source: 'retired' | 'sample'; characterId?: string; skills: string[]; kin?: Kin; legacy?: string[] }
 export interface RetiredCoach { id: string; grade: Grade; athleteId: string; characterId?: string; focus: Stat } // 은퇴 때 가장 높던 능력을 맡는 훈련형
 
 export interface GameState {
@@ -72,7 +73,15 @@ export interface GameState {
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
   daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
   board?: Board; // 이번 턴 훈련 칸에 놓인 코치 (계획 20). 지난 턴 것이면 새로 뽑음
+  nemesis?: { w: number; l: number }; // 숙적과의 전적, 내 쪽에서 (계획 24)
+  hall?: HallEntry[]; // 명예의 전당: 은퇴한 선수 기록 (계획 24)
+  found?: string[]; // 처음 본 돌연변이 전용 유전자 (계획 23, 도감)
+  raceLive?: RaceLive; // "경기 시작"을 누르고 아직 끝나지 않은 경기 (계획 21). 다시 열면 스퍼트 없이 결과
 }
+
+export interface HallEntry { id: string; grade: Grade; characterId?: string; look: Look; wins: number; races: number; seasons: number; season: number; legacy?: string[] }
+
+export interface RaceLive { season: number; turn: number; strategies: Record<string, Strategy>; spurts?: Record<string, number> }
 
 export interface Board { season: number; turn: number; spots: Partial<Record<Stat, string[]>> }
 

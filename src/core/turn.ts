@@ -11,6 +11,7 @@ import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, sco
 import { simulateRace, type Replay } from './sim';
 import { rand, randInt } from './rng';
 import { newRivals, rivalEntrants, rivalSeasonEnd, rivalTurn } from './rivals';
+import { recordNemesis } from './nemesis';
 import { newId, resetStandings, STATS, type Athlete, type GameState, type Result, type Stat, type Target } from './state';
 import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './training';
 
@@ -32,11 +33,11 @@ export interface RaceMine { athleteId: string; place: number; funds: number; gem
 export interface TurnReport {
   trained: { athleteId: string; outcome: TrainOutcome }[];
   // name·labels 를 담아 둠: 시즌 끝에 리그가 바뀌거나 컵 손님이라도 결과 화면이 이름을 찾을 수 있게 (내 선수 이름표는 빈 글)
-  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow }[];
+  races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow; nemesis?: 'win' | 'lose' }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
   explores: ExploreResult[]; // 탐험 (계획 11). 계획 20 부터 시즌이 바뀔 때만
-  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
+  seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number }; table: [string, number][] };
 }
 
 // 이번 턴 경기 (계획 20: 3턴마다, 다치지 않은 선수는 반드시 나감)
@@ -106,10 +107,10 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
   return null;
 }
 
-function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Record<string, Strategy | undefined>, report: TurnReport): void {
+function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Record<string, Strategy | undefined>, report: TurnReport, spurts: Record<string, number>): void {
   const rivals = rivalEntrants(s, race);
   const entrants = [...mine.map((a) => entrantOf(s, a, race, 'me', strategies[a.id])), ...rivals];
-  const res = simulateRace(s.rng, race, entrants);
+  const res = simulateRace(s.rng, race, entrants, spurts);
   const labels: Record<string, string> = Object.fromEntries(mine.map((a) => [a.id, '']));
   for (const lab of s.rivals) {
     for (const a of lab.athletes) labels[a.id] = `${lab.name} 선수`;
@@ -157,6 +158,8 @@ function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Recor
     ra.career.condition = placeCondition(ra.career.condition, res.order.indexOf(e.id) + 1);
   }
   if (race.kind === 'league') addPoints(s, res.order);
+  const nem = recordNemesis(s, res.order, mine.map((a) => a.id));
+  if (nem) out.nemesis = nem;
   report.races.push(out);
 }
 
@@ -170,6 +173,8 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   for (const a of s.athletes) a.career.season++;
   // 승강: 6곳 중 1위 승격, 6위 강등 (맨 위·맨 아래 리그는 그대로)
   const rank = leagueRank(s), from = s.league;
+  // 점수를 지우기 전 순위표 (계획 24 시즌 끝 화면). 같은 점수면 내가 아래 (leagueRank 와 같게)
+  const table = Object.entries(s.standings).sort((a, b) => b[1] - a[1] || Number(a[0] === 'me') - Number(b[0] === 'me'));
   if (rank === 1) s.league = Math.min(LEAGUE_COUNT - 1, s.league + 1);
   if (rank === s.rivals.length + 1) s.league = Math.max(0, s.league - 1);
   s.season++;
@@ -179,10 +184,11 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   s.standings = resetStandings(s);
   s.gems += 300;
   setTargets(s);
-  return { retired, targets, gems: 300, league: { rank, from, to: s.league } };
+  return { retired, targets, gems: 300, league: { rank, from, to: s.league }, table };
 }
 
-export function endTurn(s: GameState, actions: Record<string, Action>): Result<TurnReport> {
+// spurts: 내 선수 id → 스퍼트 버튼을 누른 경기 시각 (계획 21)
+export function endTurn(s: GameState, actions: Record<string, Action>, spurts: Record<string, number> = {}): Result<TurnReport> {
   const bad = validate(s, actions);
   if (bad) return { ok: false, reason: bad };
 
@@ -203,7 +209,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
     } else racers.push(a);
   }
   const picked = Object.fromEntries(Object.entries(actions).map(([id, act]) => [id, act.kind === 'race' ? act.strategy : undefined]));
-  if (race && racers.length) runRace(s, race, racers, picked, report);
+  if (race && racers.length) runRace(s, race, racers, picked, report, spurts);
   rivalTurn(s);
 
   for (const a of s.athletes) {
@@ -222,6 +228,13 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   }
   boardOf(s); // 다음 턴 훈련 칸 코치를 지금 뽑아 저장에 남김 (검토: 화면을 그릴 때 뽑으면 다시 열어 새로 뽑을 수 있음)
   return { ok: true, value: report };
+}
+
+// 경기 미리보기 (계획 21): 상태를 복사해 턴을 넘겨 본 경기. 같은 행동·스퍼트로 endTurn 하면 같은 결과 (시드 난수)
+export function previewRace(s: GameState, actions: Record<string, Action>, spurts: Record<string, number>): TurnReport['races'][number] | null {
+  if (!raceToday(s)) return null;
+  const r = endTurn(structuredClone(s), actions, spurts);
+  return r.ok ? r.value.races[0] ?? null : null;
 }
 
 export function resolveEvent(s: GameState, athleteId: string, option: 0 | 1): Result<void> {

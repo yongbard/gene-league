@@ -110,6 +110,33 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .rv-team { font-size: 13px; color: var(--accent); text-shadow: 0 1px 3px #000; overflow-wrap: anywhere; }
 .rv-say { min-height: 36px; padding: 6px 10px; background: rgba(16,21,31,.8); border-radius: 8px; font-weight: 600; }
 .rv-say:empty { visibility: hidden; }
+/* 계획 21: 출전표(처음 2.5초), 스퍼트 버튼(내 선수마다, 남은 지구력 막대) */
+.rv-lineup { position: absolute; left: var(--side); right: var(--side); top: 18%; z-index: 4; padding: var(--gap) var(--gap-l); border-radius: var(--r-card); background: color-mix(in srgb, var(--bg-deep) 88%, transparent); border: 1px solid var(--gold); animation: sheet-in var(--t-screen) ease-out; }
+.rv-lineup b.t { display: block; margin-bottom: var(--gap-xs); font-weight: 400; color: var(--gold); }
+.rv-lineup p { display: flex; align-items: center; gap: var(--gap-s); margin: 2px 0; font-size: var(--fs-s); }
+.rv-lineup p.me { color: var(--gold-hi); font-weight: 700; }
+.rv-lineup p i { width: 10px; height: 10px; border-radius: 50%; }
+.rv-lineup small { margin-left: auto; color: var(--dim); font-size: var(--fs-xs); }
+.rv-spurt { display: flex; gap: var(--gap-s); pointer-events: auto; } /* 검토: 아래 글줄과 같은 흐름이라 줄이 늘어도 안 겹침 */
+.rv-spurt:empty { display: none; }
+.rv-spurt button { flex: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--gap-s); min-height: 56px; padding: var(--gap-s) var(--gap); border-radius: var(--r-btn); cursor: pointer; text-align: left;
+  color: var(--ink-dark); background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border: 0; box-shadow: 0 4px 0 var(--gold-edge), 0 0 18px color-mix(in srgb, var(--gold) 50%, transparent); }
+.rv-spurt button b { font-size: var(--fs-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-spurt button span { grid-row: 1 / 3; grid-column: 2; font: var(--fs-l) var(--font-title); }
+.rv-spurt .rv-stam { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink-dark) 35%, transparent); overflow: hidden; }
+.rv-spurt .rv-stam u { display: block; height: 100%; background: var(--ok); }
+.rv-spurt button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-edge); }
+.rv-spurt button:disabled { filter: grayscale(.8) brightness(.7); box-shadow: none; }
+.rv-spurt button.on { filter: none; background: linear-gradient(180deg, var(--ok-hi), var(--ok)); }
+.race-view.rv-rush canvas { animation: rush .9s ease-out; }
+.race-view.rv-rush::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: lines .9s linear;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, transparent 0 5deg, color-mix(in srgb, var(--text) 40%, transparent) 5deg 6deg);
+  mask-image: radial-gradient(ellipse at 50% 45%, transparent 40%, var(--bg) 85%); }
+@keyframes lines { 0% { opacity: 0; transform: scale(1.15); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
+@keyframes rush { 0% { transform: scale(1); } 15% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.next-strip .now.soon { animation: rank-pop 1.2s ease-in-out infinite; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .next-strip .now.soon, .race-view.rv-rush canvas { animation: none; } .race-view.rv-rush::after { display: none; } }
+.still .race-view.rv-rush::after { display: none; }
 .rv-banner { position: absolute; left: 16px; right: 16px; top: 42%; text-align: center; font-size: 30px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; }
 .rv-banner.win { color: var(--accent); font-size: 38px; }
 .rv-banner.win::after { content: ""; position: absolute; inset: -120px -16px; pointer-events: none;
@@ -422,3 +449,48 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
 .sheet-x { position: absolute; top: 6px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-hi); background: var(--bg-deep); color: var(--dim); font-size: 18px; line-height: 1; cursor: pointer; }
 .box-sheet { padding-top: var(--gap-l); }
+
+/* 합성 (계획 23): 부모 두 칸 → 예측표 → 유전자 격자 */
+.parents { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--gap-s); }
+.parent { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 120px; padding: var(--gap-s); border-radius: var(--r-card); text-align: center;
+  background: var(--panel); border: 1px dashed var(--line-hi); }
+.parent.on { border: 1px solid var(--grade, var(--gold)); box-shadow: 0 0 14px color-mix(in srgb, var(--grade, var(--gold)) 35%, transparent); cursor: pointer; }
+.parent .gcard.small { width: 64px; margin: 0; }
+.parent b { font-size: var(--fs-s); }
+.parent small { font-size: var(--fs-xs); color: var(--dim); }
+.parent-empty { font: var(--fs-hero) var(--font-title); color: var(--dim); line-height: 1; }
+.parent-x { font: var(--fs-title) var(--font-title); color: var(--gold); }
+.predict { flex: none; margin-top: var(--gap-s); padding: var(--gap-s) var(--gap); border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); font-size: var(--fs-xs); }
+.predict p { margin: 2px 0; }
+.predict small { display: inline-block; min-width: 64px; color: var(--gold); }
+.apt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px var(--gap-s); }
+.apt-grid span { color: var(--dim); }
+.apt-grid b { color: var(--text); }
+.predict-hint { flex: none; margin: var(--gap-s) 0; }
+.synth-grid { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--gap-s); padding-bottom: var(--gap-s); }
+.box-legacy { position: absolute; top: 2px; left: 4px; color: var(--gold-hi); font-size: var(--fs-s); }
+/* 숙적·시즌 결과·명예의 전당 (계획 24) */
+.nemesis { display: flex; gap: var(--gap-s); align-items: center; margin-bottom: var(--gap-s); padding: var(--gap-s); border-radius: var(--r-card); background: color-mix(in srgb, var(--danger) 14%, var(--bg-deep)); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); }
+.nemesis-face { flex: none; width: 44px; }
+.nemesis-face .gcard.small { width: 44px; margin: 0; }
+.nemesis p { margin: 0; font-size: var(--fs-s); }
+.nemesis small { display: block; color: var(--danger); font-size: var(--fs-xs); }
+.nemesis em { display: block; font-style: normal; color: var(--dim); font-size: var(--fs-xs); }
+.season-end { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: var(--gap-s); padding: var(--gap) var(--gap-s); border-radius: var(--r-card); text-align: center; background: var(--panel); border: 1px solid var(--line-hi); animation: rank-in-stay .6s ease-out both; }
+.season-end small { color: var(--dim); font-size: var(--fs-xs); }
+.season-end strong { font-size: var(--fs-hero); font-weight: 400; line-height: 1.1; }
+.season-end span { color: var(--gold); font-size: var(--fs-s); }
+.season-end.up strong { color: var(--gold-hi); text-shadow: 0 0 18px var(--gold); }
+.season-end.down { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--bg-deep)); }
+.season-end.down strong { color: var(--danger); font-size: calc(var(--fs-hero) * 1.2); }
+@keyframes rank-in-stay { from { opacity: 0; transform: scale(.7); } 60% { transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.season-table { width: 100%; margin-bottom: var(--gap-s); font-size: var(--fs-s); border-collapse: collapse; }
+.season-table td { padding: 3px var(--gap-xs); border-bottom: 1px solid var(--line); }
+.season-table tr.me td { color: var(--gold); font-weight: 700; }
+.season-table small { color: var(--danger); }
+.hall { display: flex; flex-direction: column; gap: var(--gap-s); }
+.hall-row { display: grid; grid-template-columns: 28px 56px 1fr; align-items: center; gap: var(--gap-s); padding: var(--gap-s); border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--grade); }
+.hall-row .gcard.small { width: 56px; margin: 0; }
+.hall-rank { font-size: var(--fs-l); font-weight: 400; color: var(--gold); text-align: center; }
+.hall-row small { display: block; color: var(--dim); font-size: var(--fs-xs); }
+.rvl-extra { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--gold-hi); line-height: 1.2; }

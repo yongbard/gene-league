@@ -16,7 +16,7 @@
 - 2026-12-21 ~ 12-22 계획 9 ~ 15(docs/plans/2026-12-21-plan9 ~ plan15): 6명 경기, 경기장 이름(스프린트·원형·코너·허들·복합), 체형 이름, 도감 기술 탭, 신발, 탐험, 거래소, 고유 캐릭터 300명(직접 만든 36명 + src/tools/gen_roster.py 가 만든 264명, 카드 그림은 src/tools/run_batches.ps1 로 묶음마다 자동 생성 후 사람이 고름). 이번 버전은 혼자 하는 판(대전 없음)
 - 2026-12-22 계획 18(docs/plans/2026-12-22-plan18-ui1.md): 화면 새 단장 1차. 어두운 무대 + 등급 빛줄기·입자(src/ui/stage.ts), 글꼴 Black Han Sans·Gowun Dodum, 디자인 값 src/tokens.css, 아이콘 src/ui/icons.ts, 연구소·훈련·뽑기와 뽑기 연출. 2차(선수·합성·경기·시즌 끝)는 사용자 확인 뒤
 - 2026-12-22 계획 19(docs/plans/2026-12-22-plan19-ui2.md): 스크롤 없는 한 화면, 대표 2명, 카드 뒷면 뽑기, 보관함 탭(#box), 메뉴 화면(#menu), 일일·주간 임무·7일 출석(src/core/daily.ts), 처음 안내, 연출 설정. 픽업 30%
-- 2026-12-22 대규모 패치 검토 docs/2026-12-22-big-patch-review.md (사용자 답과 계획 20 ~ 24 순서). 계획 20(docs/plans/2026-12-22-plan20-training-frame.md): 연구소 2칸, 3턴마다 반드시 나가는 경기(정규 6 + 컵 2), 체력이 경기 지구력 게이지에(0 이면 0.7배), 훈련 칸 코치 배치(저장 선택 칸 board), 두 선수 한 화면 훈련·추천대로·막대·승급 연출, 탐험은 시즌이 바뀔 때 자동 한 번, 부상 3 ~ 6턴, 선수 생활 3 ~ 5시즌. 다음 계획 21(출전표·스퍼트), 22(경기장), 23(유전 깊게), 24(라이벌·시즌 끝)
+- 2026-12-22 대규모 패치 검토 docs/2026-12-22-big-patch-review.md (사용자 답과 계획 20 ~ 24 순서). 계획 20(docs/plans/2026-12-22-plan20-training-frame.md): 연구소 2칸, 3턴마다 반드시 나가는 경기(정규 6 + 컵 2), 체력이 경기 지구력 게이지에(0 이면 0.7배), 훈련 칸 코치 배치(저장 선택 칸 board), 두 선수 한 화면 훈련·추천대로·막대·승급 연출, 탐험은 시즌이 바뀔 때 자동 한 번, 부상 3 ~ 6턴, 선수 생활 3 ~ 5시즌. 계획 21(경기 예고·출전표·스퍼트 버튼, 저장 선택 칸 raceLive), 22(큰 경기장·낮·노을·밤·속도감), 23(물려줄 것 src/core/legacy.ts·적성 예측표·돌연변이 발견·합성 한 화면), 24(숙적 src/core/nemesis.ts·시즌 결과·명예의 전당 #hall). 다음: 업적·도감 수집 보상·연구소 레벨, 기능 단계적 열림
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -58,6 +58,8 @@ gene_league_261216/
 │   ├── save.ts              저장·불러오기·내보내기
 │   ├── career.ts            능력 상한, 커리어 단계(신인 ~ 하락기)
 │   ├── training.ts          훈련·휴식·체력·컨디션·부상
+│   ├── legacy.ts            물려줄 것(은퇴 성적 → 아이)
+│   ├── nemesis.ts           숙적 연구소 전적·세기
 │   ├── coaching.ts          코치 칸 3, 턴마다 훈련 칸 코치 배치(boardOf), 코치 효과, 친밀도·코치 사건
 │   ├── skills.ts            기술 배우기, 힌트, 부모 기술 힌트
 │   ├── race.ts              경기 출전 정보(작전·성격·특성·기술·모습), 맞춤 점수, 세기 추정(score), 상금
@@ -69,7 +71,7 @@ gene_league_261216/
 ├── src/race/            경기 화면: viewer.ts (덮개·재생·컷인·결과), scene.ts (Babylon.js 코스 3종·선수 판·시점), director.ts (중계 카메라), commentary.ts (실황), playback.ts (보간·빠르기), sprites.ts (LPC 부품 겹치기·다시 칠하기)
 ├── src/assets/lpc/      경기 선수 그림 39장(2줄만, 장식 6장 포함), meta.json (공식 팔레트·원래 팔레트), credits.json (출처)
 ├── src/assets/cards/    카드 그림 webp (고유 24 + 코치 30, 작은 그림 {id}_s, 유니크 이상은 감은 눈·날개 조각), meta.json (감은 눈 상자·날개 축), picks.json (고른 후보 번호)
-├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), reveal.ts (뽑기·탄생·표본 연출), book.ts (도감), lab, athlete, turn, races, league, synth, genes, gacha, shop, coaches, settings, more, credits (만든 사람)
+├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), reveal.ts (뽑기·탄생·표본 연출), book.ts (도감), lab, athlete, turn, races, league, synth, genes(보관함), gacha, shop, coaches, settings, menu, missions, hall(명예의 전당), credits (만든 사람)
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
 ├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (카드 마무리, --thumbs 작은 그림만)
 ├── src/spike_look/      선수 그림 비교 시험판

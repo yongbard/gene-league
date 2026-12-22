@@ -44,7 +44,7 @@ test('표본 상자(계획 13): 경기 표본과 탐험 표본을 모두', async
 });
 
 // 계획 20: 두 선수를 한 화면에서, 경기 턴은 경기 판
-const { turnHtml, turnAct, recommend } = await import('./turn');
+const { turnHtml, turnAct, recommend, finishRace, liveSpurt, resumeRace } = await import('./turn');
 const { makeAthlete, newGame } = await import('../core/state');
 const { baseGenome } = await import('../core/testGenomes');
 const { assignCoach } = await import('../core/coaching');
@@ -173,6 +173,7 @@ test('검토: 경기 턴에 예전에 고른 훈련이 남아 있어도 경기 �
   turnAct(s, 'pick', { athlete: s.athletes[0].id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
   s.turn = 3; // 저장 불러오기 등으로 턴이 바뀜
   expect(turnAct(s, 'end', {})).toBeUndefined();
+  finishRace(s);
   expect(s.turn).toBe(4);
 });
 
@@ -183,4 +184,114 @@ test('검토: 경기 턴에 둘 다 다쳤으면 경기 시작 대신 턴 넘기
   const h = turnHtml(s);
   expect(h).not.toContain('경기 시작');
   expect(h).toContain('모두 다쳐서 이번 경기는 쉬어요');
+});
+
+// 계획 21: 경기 시작을 누르면 진행 중 경기(raceLive)를 적어 두고, 경기 화면이 끝나면 그때 턴을 넘김
+test('경기 시작: 진행 중 경기를 적고 턴은 그대로, 끝나면 턴이 넘어가고 결과', () => {
+  const s = lab2();
+  s.turn = 3;
+  turnAct(s, 'strategy', { athlete: s.athletes[0].id, strategy: 'closer' });
+  turnAct(s, 'end', {});
+  expect(s.turn).toBe(3);
+  expect(s.raceLive).toMatchObject({ season: 1, turn: 3, strategies: { [s.athletes[0].id]: 'closer' } });
+  finishRace(s);
+  expect(s.turn).toBe(4);
+  expect(s.raceLive).toBeUndefined();
+  expect(turnHtml(s)).toContain('지난 턴 결과');
+});
+
+test('스퍼트: 누르면 그 스퍼트로 다시 계산한 경기, 한 선수는 한 번만, 끝난 경기는 그 결과 그대로', async () => {
+  const { endTurn } = await import('../core/turn');
+  const s = lab2();
+  s.turn = 3;
+  turnAct(s, 'end', {});
+  const [a] = s.athletes;
+  const p = liveSpurt(s, a.id, 40)!;
+  expect(p.show.replay.ids).toContain(a.id);
+  expect(liveSpurt(s, a.id, 50)).toBeNull();
+  const twin = structuredClone(s);
+  delete twin.raceLive;
+  const want = endTurn(twin, Object.fromEntries(Object.entries(s.raceLive!.strategies).map(([id, st]) => [id, { kind: 'race', raceId: 'L0-3', strategy: st }])), { [a.id]: 40 });
+  finishRace(s);
+  expect(want.ok && want.value.races[0].order).toEqual(p.order);
+});
+
+test('다시 열었을 때 진행 중 경기: 같은 턴이면 스퍼트 없이 결과, 지난 것이면 지움', () => {
+  const s = lab2();
+  s.turn = 3;
+  s.raceLive = { season: 1, turn: 3, strategies: {} };
+  expect(resumeRace(s)).toBe(true);
+  expect(s.turn).toBe(4);
+  s.raceLive = { season: 1, turn: 3, strategies: {} };
+  expect(resumeRace(s)).toBe(false);
+  expect(s.raceLive).toBeUndefined();
+  expect(s.turn).toBe(4);
+});
+
+test('한 턴 전 예고: 다음 턴이 경기면 위에 크게, 턴을 넘기면 알림', () => {
+  const s = lab2();
+  turnAct(s, 'recommend', {});
+  expect(turnAct(s, 'end', {})).toMatch(/^다음 턴은 .+ 경기! 체력을 챙겨 두세요$/);
+  expect(turnHtml(s)).toContain('다음 턴 경기!');
+  turnAct(s, 'recommend', {});
+  expect(turnAct(s, 'end', {})).toMatch(/^이번 턴은 .+! 작전을 골라 주세요$/);
+});
+
+// 계획 24: 숙적 말풍선, 시즌 결과 화면
+test('경기 턴: 숙적 소장 얼굴과 말, 전적', () => {
+  const s = lab2();
+  s.turn = 3;
+  s.nemesis = { w: 2, l: 1 };
+  const h = turnHtml(s);
+  expect(h).toContain('class="nemesis"');
+  expect(h).toContain('가렉');
+  expect(h).toContain('숙적 전적 2승 1패');
+});
+
+test('시즌이 끝나면 시즌 결과: 큰 승격·잔류·강등 글과 순위표', () => {
+  const s = lab2();
+  s.turn = 24;
+  s.standings = { me: 0, lab1: 30, lab2: 25, lab3: 20, lab4: 15, lab5: 10 };
+  s.league = 1;
+  turnAct(s, 'end', {});
+  finishRace(s);
+  const h = turnHtml(s);
+  expect(h).toContain('시즌 결과');
+  expect(h).toContain('class="season-end down"');
+  expect(h.match(/<tr class="(me)?"><td>\d/g)?.length).toBe(6);
+});
+
+// 계획 21·22 검토
+test('검토: 경기 화면을 못 띄우면(조각 받기 실패 등) 바로 결과를 내고 턴이 넘어감', async () => {
+  const s = lab2();
+  s.turn = 3;
+  watch.mockImplementationOnce(() => Promise.reject(new Error('chunk 404')));
+  turnAct(s, 'end', {});
+  await vi.waitFor(() => expect(s.turn).toBe(4));
+  expect(s.raceLive).toBeUndefined();
+});
+
+test('검토: 경기 시작을 두 번 눌러도 경기 화면은 하나', async () => {
+  const s = lab2();
+  s.turn = 3;
+  const n = watch.mock.calls.length;
+  turnAct(s, 'end', {});
+  turnAct(s, 'end', {});
+  await vi.waitFor(() => expect(watch.mock.calls.length).toBe(n + 1));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(watch.mock.calls.length).toBe(n + 1);
+  release();
+  await vi.waitFor(() => expect(s.turn).toBe(4));
+});
+
+test('검토: 누른 스퍼트는 진행 중 경기에 적어 둠 (앱을 닫았다 열어도 무른 스퍼트가 지워지지 않게)', () => {
+  const s = lab2();
+  s.turn = 3;
+  turnAct(s, 'end', {});
+  liveSpurt(s, s.athletes[0].id, 40);
+  expect(s.raceLive!.spurts).toEqual({ [s.athletes[0].id]: 40 });
+  const copy = structuredClone(s);
+  finishRace(s);
+  expect(resumeRace(copy)).toBe(true);
+  expect(copy.turn).toBe(4);
 });

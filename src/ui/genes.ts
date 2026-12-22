@@ -1,15 +1,13 @@
 // 보관함 (계획 2 작업 11, 계획 19 새 단장): 탭(대기 선수 / 유전자) + 거르기 + 카드 격자, 고르면 아래 판에 할 일
-import { CHARACTERS } from '../data/characters';
 import { TRAIT_NAMES } from '../data/loci';
 import { toGene } from '../core/birth';
 import { lowBreak, lowBreakCap } from '../core/breakthrough';
 import { express } from '../core/genome';
 import { UNIQUE_MIN } from '../core/grades';
-import { lookOf } from '../core/race';
 import { LAB_SLOTS, moveToLab, swapIn, WAITING_MAX, type Athlete, type GameState, type GeneRecord } from '../core/state';
 import { esc, register } from './app';
-import { athleteCard, cardHtml } from './card';
-import { athleteName, genericName, gradeColor, gradeName, SPECIES_NAMES } from './format';
+import { athleteCard, geneCard } from './card';
+import { athleteName, geneName, gradeColor, gradeName, SPECIES_NAMES } from './format';
 import { markBoxSeen } from './seen';
 import { preselect } from './synth';
 
@@ -18,9 +16,6 @@ let filter: 'all' | 'rare' | 'sample' = 'all';
 let selected: string | undefined;
 const CLOSE = '<button class="sheet-x" data-act="unsel" aria-label="닫기">×</button>';
 
-const geneName = (g: GeneRecord) =>
-  g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name ?? '' : g.source === 'sample' ? '표본' : g.kin ? genericName(g.kin.id) : '은퇴 선수';
-const geneCard = (g: GeneRecord) => cardHtml({ grade: g.grade, characterId: g.characterId, look: lookOf({ id: g.id, genome: g.genome } as Athlete, 'me') }, 'small');
 
 const cell = (id: string, card: string, name: string, grade: number, corner: string) =>
   `<button class="box-card${selected === id ? ' on' : ''}" data-act="sel" data-id="${esc(id)}" style="--grade:${gradeColor(grade as never)}">${card}

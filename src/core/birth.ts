@@ -1,4 +1,5 @@
 // 탄생(합성), 탄생 천장, 은퇴 (설계 6-1, 6-2, 6-3, 8)
+import { inheritLegacy, legacyOf } from './legacy';
 import { CHARACTERS, type CharacterDef } from '../data/characters';
 import { addDuplicate } from './breakthrough';
 import { express, inherit, type Genome, type Species } from './genome';
@@ -16,7 +17,7 @@ export const BIRTH_PITY: readonly { at: number; grade: Grade }[] = [
   { at: 20, grade: 4 }, { at: 30, grade: 5 }, { at: 40, grade: 6 }, { at: 50, grade: 7 }, { at: 60, grade: 8 }, { at: 80, grade: 9 },
 ];
 
-export interface BirthOutcome { grade: Grade; character?: string; dup?: 'break' | 'coins'; athlete?: Athlete; pityHit: boolean }
+export interface BirthOutcome { grade: Grade; character?: string; dup?: 'break' | 'coins'; athlete?: Athlete; pityHit: boolean; found?: string[] }
 
 // 대표 성격·특성을 두 유전자 모두 그 값으로: 하나만 바꾸면 목록 앞쪽 우성에 가려질 수 있음. 종족 부위도 명단 모습대로
 export function applyCharacter(g: Genome, c: CharacterDef): Genome {
@@ -79,15 +80,22 @@ export function breed(s: GameState, momGeneId: string, dadGeneId: string): Resul
     addDuplicate(s, 'char', c.id, grade);
     genome = applyCharacter(genome, c);
   }
+  // 돌연변이 전용 유전자를 처음 보면 발견 기록 (계획 23)
+  const found = LOCI.flatMap((l) => genome[l.id].filter((x) => l.pool.find((p) => p.id === x.id)?.mutationOnly).map((x) => x.id));
+  const fresh = [...new Set(found)].filter((id) => !(s.found ?? []).includes(id));
+  if (fresh.length) { s.found = [...(s.found ?? []), ...fresh]; out.found = fresh; }
   out.athlete = makeAthlete(s, { grade, genome, characterId: out.character, origin: 'birth', parents: [mom.id, dad.id] });
   out.athlete.kin = [geneKin(mom), geneKin(dad)];
   inheritHints(s.rng, out.athlete, [mom, dad]);
+  const legacy = inheritLegacy(s.rng, mom.legacy ?? [], dad.legacy ?? []);
+  if (legacy.length) out.athlete.legacy = legacy;
   placeAthlete(s, out.athlete);
   return { ok: true, value: out };
 }
 
 function storeGene(s: GameState, a: Athlete): GeneRecord {
-  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId, skills: a.career.skills, kin: kinOf(a) };
+  const legacy = legacyOf(a);
+  const g: GeneRecord = { id: newId(s, 'g'), grade: a.grade, genome: a.genome, usesLeft: RETIRED_USES, source: 'retired', characterId: a.characterId, skills: a.career.skills, kin: kinOf(a), ...(legacy.length && { legacy }) };
   s.genes.push(g);
   return g;
 }
@@ -100,6 +108,12 @@ export function retire(s: GameState, athleteId: string): Result<GeneRecord> {
   s.pending = s.pending.filter((p) => p.athleteId !== a.id); // 남은 사건이 있으면 턴이 영영 막힘
   const focus = STATS.reduce((best, k) => (a.career.stats[k] > a.career.stats[best] ? k : best), STATS[0]);
   s.retiredCoaches.push({ id: newId(s, 'rc'), grade: a.grade, athleteId: a.id, characterId: a.characterId, focus });
+  // 명예의 전당 (계획 24): 경기에 나간 적 있는 선수만, 우승 많은 순 60명
+  if (a.career.races > 0) {
+    const legacy = legacyOf(a);
+    s.hall = [...(s.hall ?? []), { id: a.id, grade: a.grade, ...(a.characterId && { characterId: a.characterId }), look: lookOf(a, 'me'), wins: a.career.wins, races: a.career.races,
+      seasons: a.career.season, season: s.season, ...(legacy.length && { legacy }) }].sort((x, y) => y.wins - x.wins || y.races - x.races).slice(0, 60);
+  }
   return { ok: true, value: storeGene(s, a) };
 }
 

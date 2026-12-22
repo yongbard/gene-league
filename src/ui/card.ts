@@ -2,7 +2,7 @@
 // 유니크 이상은 CSS 만으로 숨쉬기·깜빡임·날개 (자바스크립트 타이머 없음). 등급 빛·반짝이도 코드로
 import type { Grade } from '../core/grades';
 import { lookFromChar, lookOf, type Look } from '../core/race';
-import type { Athlete } from '../core/state';
+import type { Athlete, GeneRecord } from '../core/state';
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
 import { runnerSheet } from '../race/sprites';
@@ -54,6 +54,8 @@ export function cardHtml(s: CardSubject, size: 'small' | 'large'): string {
 
 export const athleteCard = (a: Athlete, size: 'small' | 'large') =>
   cardHtml({ grade: a.grade, characterId: a.characterId, look: lookOf(a, 'me'), name: athleteName(a) }, size);
+
+export const geneCard = (g: GeneRecord) => cardHtml({ grade: g.grade, characterId: g.characterId, look: lookOf({ id: g.id, genome: g.genome } as Athlete, 'me') }, 'small');
 
 // 고유 캐릭터·코치 id 로 (은퇴 코치처럼 명단에 없으면 빈 글)
 export function defCard(id: string | undefined, size: 'small' | 'large'): string {

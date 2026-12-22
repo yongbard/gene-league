@@ -1,5 +1,6 @@
 // 도감 (계획 5, 설계 12): 고유 캐릭터 24명, 뽑기 코치 30명. 못 가진 것은 실루엣과 등급만 (이름·기술은 숨김)
 // 기술 탭(12-21 사용자): 일반 기술 설명을 갈래별로, 고유 기술은 가진 캐릭터 것만
+import { LOCI } from '../data/loci';
 import { GACHA_MAX, type Grade } from '../core/grades';
 import { lookFromChar } from '../core/race';
 import type { GameState } from '../core/state';
@@ -63,10 +64,12 @@ export function bookHtml(s: GameState, kind: Kind | 'skill', id?: string): strin
   if (kind === 'skill') return `${tabs}<div class="skills">${skillsHtml(s)}</div>`;
   const es = bookEntries(s, kind);
   return `${tabs}
-    <p class="sub">${es.filter((e) => e.owned).length} / ${es.length}</p>
+    <p class="sub">${es.filter((e) => e.owned).length} / ${es.length}${kind === 'char' ? ` · 돌연변이 발견 ${(s.found ?? []).length} / ${MUTANT_COUNT}` : ''}</p>
     <div class="book">${es.map((e) => `<a href="#book/${esc(e.id)}">${card(kind, e.id, e.owned, 'small')}
       <b>${e.owned ? esc(defs(kind).find((d) => d.id === e.id)!.name) : '???'}</b><small>${gradeName(e.grade)}${e.owned ? ` · ${e.breakLevel}돌` : ''}</small></a>`).join('')}</div>`;
 }
+
+const MUTANT_COUNT = LOCI.flatMap((l) => l.pool.filter((a) => a.mutationOnly)).length;
 
 register('book', {
   title: '도감',

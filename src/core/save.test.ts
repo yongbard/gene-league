@@ -197,3 +197,50 @@ test('계획 20: 훈련 칸 코치(board)는 모양이 맞으면 그대로, 이�
     expect(l!.board).toBeUndefined();
   }
 });
+
+test('계획 21: 진행 중인 경기(raceLive)는 모양이 맞으면 그대로, 이상하면 그 칸만 버림', () => {
+  const st = memStore(), s = newGame(1);
+  s.raceLive = { season: 1, turn: 3, strategies: { a1: 'closer' } };
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  expect(load(st)!.raceLive).toEqual(s.raceLive);
+  for (const bad of [{ season: 1, turn: 3, strategies: { a1: 'fly' } }, { season: 1, turn: 99, strategies: {} }, 'x']) {
+    st.data[SAVE_KEY] = JSON.stringify({ ...s, raceLive: bad });
+    expect(load(st)!.raceLive).toBeUndefined();
+  }
+});
+
+test('계획 23: 물려줄 것·발견 기록은 아는 것만, 모르는 것은 그 칸만 버리고 열림', () => {
+  const st = memStore(), s = newGame(1);
+  const a = makeAthlete(s, { grade: 0, genome: baseGenome(), origin: 'gacha' });
+  a.legacy = ['grow:speed', 'champ'];
+  s.athletes.push(a);
+  s.genes.push({ id: 'g1', grade: 0, genome: baseGenome(), usesLeft: 1, source: 'retired', skills: [], legacy: ['iron'] });
+  s.found = [];
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  const l = load(st)!;
+  expect(l.athletes[0].legacy).toEqual(['grow:speed', 'champ']);
+  expect(l.genes[0].legacy).toEqual(['iron']);
+  const bad = JSON.parse(JSON.stringify(s));
+  bad.athletes[0].legacy = ['<img>'];
+  bad.genes[0].legacy = 'champ';
+  bad.found = ['nope', 1];
+  st.data[SAVE_KEY] = JSON.stringify(bad);
+  const b = load(st)!;
+  expect(b.athletes[0].legacy).toBeUndefined();
+  expect(b.genes[0].legacy).toBeUndefined();
+  expect(b.found).toBeUndefined();
+});
+
+test('계획 24: 숙적 전적·명예의 전당은 모양이 맞으면 그대로, 아니면 그 칸만 버림', () => {
+  const st = memStore(), s = newGame(1);
+  s.nemesis = { w: 2, l: 3 };
+  s.hall = [{ id: 'a1', grade: 2, wins: 3, races: 10, seasons: 4, season: 5, look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false } }];
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  const l = load(st)!;
+  expect(l.nemesis).toEqual({ w: 2, l: 3 });
+  expect(l.hall).toHaveLength(1);
+  st.data[SAVE_KEY] = JSON.stringify({ ...s, nemesis: { w: -1, l: 'x' }, hall: [{ id: '<b>', wins: 'x' }] });
+  const b = load(st)!;
+  expect(b.nemesis).toBeUndefined();
+  expect(b.hall).toBeUndefined();
+});

@@ -85,3 +85,15 @@ test('카드 뒷면 연출 (계획 19, 사용자: 도형 캡슐은 AI 같음): �
   expect(h).not.toContain('rvl-cap');
   expect(revealHtml([{ ...items[0], name: '<i>' }])).not.toContain('<i>');
 });
+
+test('검토(계획 23): 물려받은 것·새 돌연변이는 따로 적혀 보통 등급 카드 앞면에도 보이고, NEW 표시는 그대로', () => {
+  const s = newGame(1);
+  const a = makeAthlete(s, { grade: 1, genome: randomGenome(makeRng(3)), origin: 'birth' });
+  a.legacy = ['champ'];
+  const it = birthReveal(s, { grade: 1, athlete: a, pityHit: false, found: ['x'] });
+  expect(it.note).toBe('NEW');
+  expect(it.extra).toBe('물려받음: 우승 혈통 · 새 돌연변이 발견!');
+  const h = revealHtml([it]);
+  expect(h).toContain('>NEW<');
+  expect(h).toContain('물려받음: 우승 혈통');
+});

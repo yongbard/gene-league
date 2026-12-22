@@ -18,6 +18,7 @@ export interface Replay {
   skills: { t: number; i: number; skillId: string }[];
   photo: boolean;
   hits?: { t: number; i: number }[]; // 장애물에 걸림 (장애물 경기만)
+  hp?: number[][]; // 프레임마다 남은 지구력 비율 0 ~ 1 (계획 21: 스퍼트 버튼 옆 막대)
 }
 
 export const COURSE_M: Record<RaceDef['distance'], number> = { short: 1200, mile: 1600, middle: 2000, long: 2600 };
@@ -79,10 +80,14 @@ interface Runner {
   x: number; v: number; done: boolean; finish: number; tired: boolean; wound: boolean;
   blockedUntil: number; blockRolled: [boolean, boolean];
   active: { id: string; when: string; from: number; used: boolean }[];
-  uniqueAt: number; boosts: Boost[]; hurdle: number; nextH: number;
+  uniqueAt: number; boosts: Boost[]; hurdle: number; nextH: number; spurtAt: number; spurtMul: number;
 }
 
-export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { order: string[]; replay: Replay; hpLeft: number[] } {
+// spurts: 선수 id → 스퍼트 버튼을 누른 경기 시각(초, 계획 21). 누른 순간 경기 절반 이후이고 남은 지구력이 결승까지
+// 버틸 만큼(SPURT_NEED 배)이면 그때부터 2% 더, 아니면 무리해서 10% 덜·두 배로 닳음. 막판 속도로 바꾸지는 않음
+// (계획 21 검토: 막판 속도까지 열면 "절반 넘으면 누름" 하나로 단거리·마일 대부분을 이김)
+export const SPURT_GOOD = 1.02, SPURT_BAD = 0.9, SPURT_NEED = 1.3, SPURT_EMPTY = 0.85;
+export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[], spurts: Record<string, number> = {}): { order: string[]; replay: Replay; hpLeft: number[] } {
   const L = COURSE_M[race.distance];
   const D = drainPerMeter(race.distance);
   const n = entrants.length;
@@ -134,11 +139,11 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       e, rel, mods, top, tops, drains, bends, acc: 0.8 * Math.sqrt(rel.power) * mods.accel, hpMax, hp: hpMax, drain: mods.drain * pDrain,
       skillChance: Math.min(0.9, 0.45 * Math.sqrt(rel.wits) + mods.skill),
       x: 0, v: 0, done: false, finish: Infinity, tired: false, wound: false,
-      blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [], hurdle: mods.hurdle * pHurdle, nextH: 100,
+      blockedUntil: -1, blockRolled: [false, false], active, uniqueAt, boosts: [], hurdle: mods.hurdle * pHurdle, nextH: 100, spurtAt: spurts[e.id] ?? Infinity, spurtMul: 0,
     };
   });
 
-  const replay: Replay = { length: L, step: FRAME, ids: entrants.map((e) => e.id), x: [runners.map(() => 0)], finish: [], skills: [], photo: false, hits: [] };
+  const replay: Replay = { length: L, step: FRAME, ids: entrants.map((e) => e.id), x: [runners.map(() => 0)], finish: [], skills: [], photo: false, hits: [], hp: [runners.map(() => 1)] };
   const fire = (ru: Runner, i: number, t: number, id: string, speed = 0, dur = 0, accel = 1, heal = 0) => {
     replay.skills.push({ t: Math.round(t * 10) / 10, i, skillId: id });
     if (dur) ru.boosts.push({ speed, accel, until: t + dur });
@@ -187,14 +192,18 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
         if (rand(r) < UNIQUE_RACE.chance) fire(ru, i, t, ru.e.skills.find((k) => k.startsWith('u:'))!, UNIQUE_RACE.speed, UNIQUE_RACE.dur, 1, UNIQUE_RACE.heal);
       }
 
+      const spurting = t >= ru.spurtAt;
       let target = ru.top * STRATEGY_PACE[ru.e.strategy][phase];
+      if (late) target *= (1 + BALANCE.gutsLate * Math.sqrt(ru.rel.guts)) * ru.mods.late * (1 + BALANCE.spurt * Math.max(0, Math.min(1, ru.hp / ru.hpMax)));
+      if (spurting && !ru.spurtMul) ru.spurtMul = p >= 0.5 && ru.hp >= (L - ru.x) * D * ru.drain * SPURT_NEED ? SPURT_GOOD : SPURT_BAD; // 절반 전은 늘 무리
+      if (spurting) target *= ru.spurtMul;
       if (late) {
-        target *= (1 + BALANCE.gutsLate * Math.sqrt(ru.rel.guts)) * ru.mods.late * (1 + BALANCE.spurt * Math.max(0, Math.min(1, ru.hp / ru.hpMax)));
         if (rankOf(i) > 4) target *= ru.mods.behind;
         if (ru.e.personality === 'competitive' && near(i, 2) > 0) target *= 1.015;
       }
       if (ru.e.personality === 'timid' && phase >= 1 && near(i, 3) >= (crowd ? 2 : 3)) target *= 0.98;
       if (ru.hp <= 0) target *= 0.92 + 0.04 * Math.min(1.5, ru.rel.guts);
+      if (spurting && ru.hp <= 0) target *= SPURT_EMPTY; // 스퍼트 중 바닥나면 크게 처짐
       if (t < ru.blockedUntil) target *= ru.mods.blockSoft ? 0.95 : 0.9;
       const bend = curveAt(race.event, p);
       if (bend) target *= 1 - BALANCE.curve * bend * ru.bends[ru.tops ? legOf(p) : 0];
@@ -207,7 +216,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
       const dx = ru.v * DT;
       // 선두 다툼: 선두형은 다 지치고, 바로 뒤 선행형도 빠른 흐름에 끌려 반만큼
       const war = !paceWar || phase === 2 ? 1 : ru.e.strategy === 'front' ? BALANCE.paceWar : ru.e.strategy === 'stalker' ? 1 + (BALANCE.paceWar - 1) / 2 : 1;
-      ru.hp -= dx * (ru.v / ru.top) ** 2 * D * ru.drain * (phase === 1 ? ru.mods.midDrain : 1) * war;
+      ru.hp -= dx * (ru.v / ru.top) ** 2 * D * ru.drain * (phase === 1 ? ru.mods.midDrain : 1) * war * (ru.spurtMul === SPURT_BAD ? 2 : 1); // 무리한 스퍼트는 두 배로 닳음
       if (ru.hp <= 0 && !ru.wound) {
         ru.wound = true;
         if (ru.mods.secondWind) ru.hp += ru.mods.secondWind * ru.hpMax;
@@ -225,6 +234,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     t = Math.round((t + DT) * 10) / 10;
     if (++tick % (FRAME / DT) === 0) {
       replay.x.push(runners.map((ru) => Math.round(ru.x * 10) / 10));
+      replay.hp!.push(runners.map((ru) => Math.round(Math.max(0, Math.min(1, ru.hp / ru.hpMax)) * 100) / 100));
       if (runners.every((ru) => ru.done)) break;
     }
   }

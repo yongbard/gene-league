@@ -131,7 +131,7 @@ test('오늘의 픽업 3명 (12-22 사용자): 유니크·전설·신화 한 명
   expect(dailyPickups('athlete', day + n)[0]).toBe(dailyPickups('athlete', day)[0]);
 });
 
-test('픽업 3명이면 나온 등급의 픽업이 80% 남짓 (선수 전설)', () => {
+test('픽업 3명이면 나온 등급의 픽업이 30% 남짓 (선수 전설, 12-22 사용자: 조금만 확률 업)', () => {
   const s = newGame(11); s.gems = 1e9;
   const ids = dailyPickups('athlete', 0);
   let same = 0, hit = 0;
@@ -141,7 +141,8 @@ test('픽업 3명이면 나온 등급의 픽업이 80% 남짓 (선수 전설)', 
     for (const it of r.ok ? r.value : []) if (it.grade === 5) { same++; if (it.id === ids[1]) hit++; }
   }
   expect(same).toBeGreaterThan(150); // 전설 0.8% x 3만 번
-  expect(hit / same).toBeGreaterThan(0.72);
+  expect(hit / same).toBeGreaterThan(0.18);
+  expect(hit / same).toBeLessThan(0.45);
 }, 30000); // 3만 번 뽑기라 전체 시험과 같이 돌면 5초를 넘기기도 함
 
 test('픽업 3명일 때 천장은 셋 중 하나', () => {
@@ -177,7 +178,7 @@ test('오늘 픽업 배너로 뽑기가 됨', () => {
   expect(pull(s, { kind: 'coach', pickupIds: dailyPickups('coach', day) }, 1).ok).toBe(true);
 });
 
-test('픽업과 같은 등급이 나오면 80% 는 픽업, 나머지 20% 는 그 등급에서 고르게 (코치 유니크 3명이면 0.8 + 0.2/3) (12-22 사용자: 고유 캐릭터 300명이라 픽업을 노릴 수 있게)', () => {
+test('픽업과 같은 등급이 나오면 30% 는 픽업, 나머지 70% 는 그 등급에서 고르게 (코치 유니크 3명이면 0.3 + 0.7/3)', () => {
   const s = newGame(8); s.gems = 1e9;
   const b: Banner = { kind: 'coach', pickupIds: ['c26'] }; // 유니크 코치 3명 중 하나
   let same = 0, hit = 0;
@@ -186,6 +187,6 @@ test('픽업과 같은 등급이 나오면 80% 는 픽업, 나머지 20% 는 그
     const r = pull(s, b, 1);
     if (r.ok && r.value[0].grade === 4) { same++; if (r.value[0].id === 'c26') hit++; }
   }
-  expect(hit / same).toBeGreaterThan(0.85);
-  expect(hit / same).toBeLessThan(0.88);
+  expect(hit / same).toBeGreaterThan(0.51);
+  expect(hit / same).toBeLessThan(0.56);
 });

@@ -76,12 +76,27 @@ test('훈련 화면: 모두 부상이면 훈련 버튼 없이 다음 턴으로�
   expect(h).toMatch(/data-act="end"(?![^>]*disabled)/);
 });
 
-test('훈련 화면 글: 화살표 없음, 나머지는 쉬게 하기, 다음 턴으로', () => {
-  const h = turnHtml(lab3());
+test('훈련 화면 글 (계획 19): 화살표 없음, 모두 휴식, 다 고르기 전엔 다음 선수로, 다 고르면 다음 턴으로', () => {
+  const s = lab3();
+  let h = turnHtml(s);
   expect(h).not.toContain('→');
-  expect(h).toContain('나머지는 쉬게 하기');
-  expect(h).toContain('다음 턴으로');
-  expect(h).toContain('아직 3명 안 골랐어요');
+  expect(h).toContain('모두 휴식');
+  expect(h).toContain('data-act="nextWho"');
+  expect(h).toContain('아직 3명 남았어요');
+  turnAct(s, 'restAll', {});
+  h = turnHtml(s);
+  expect(h).toMatch(/data-act="end"(?![^>]*disabled)[^>]*>다음 턴으로/);
+});
+
+test('훈련 화면: 능력 5칸(숫자와 등급 글자), 경기는 아래 판에서 고름', () => {
+  const s = lab3();
+  s.turn = 3;
+  const h = turnHtml(s);
+  expect(h.match(/class="stat-cell"/g)).toHaveLength(5);
+  expect(h).toContain('data-act="raceSheet"');
+  turnAct(s, 'raceSheet', {});
+  expect(turnHtml(s)).toContain('class="sheet"');
+  expect(turnHtml(s)).toMatch(/data-action='{&#34;kind&#34;:&#34;race&#34;/);
 });
 
 test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {

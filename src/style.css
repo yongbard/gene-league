@@ -250,37 +250,67 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .mini-name { font-size: var(--fs-xs); white-space: nowrap; }
 a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: center; }
 .screen.fit .notice { flex: none; margin: var(--gap-xs) 0; padding: 6px var(--gap); }
-/* 훈련 (계획 18): 선수 고르기 줄 → 한 명 판 → 큰 훈련 버튼 */
-.pick-row { display: flex; gap: var(--gap-xs); overflow-x: auto; padding: var(--gap-s) 2px; scrollbar-width: none; }
-.pick-row .mini { position: relative; }
-.pick-state { position: absolute; top: 2px; right: 0; padding: 0 6px; border-radius: var(--r-chip); font: var(--fs-xs) var(--font-title); line-height: 18px; }
+/* 훈련 (계획 18, 계획 19 한 화면): 위 턴·체력 → 선수 줄 → 큰 선수 → 능력 5칸 → 훈련 5개 → 휴식·탐험·경기 → 주 버튼 */
+.tr-head { flex: none; display: flex; align-items: center; gap: var(--gap-s); }
+.turnbox { flex: none; width: 60px; padding: 4px 0; text-align: center; border-radius: var(--r-s); background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line); }
+.turnbox b { display: block; font-size: var(--fs-title); line-height: 1; color: var(--gold); font-weight: 400; }
+.turnbox small { font-size: var(--fs-xs); color: var(--dim); }
+.energy { flex: 1; min-width: 0; }
+.energy small { font-size: var(--fs-xs); color: var(--dim); }
+.energy-bar { height: 14px; margin-top: 3px; border-radius: 7px; background: var(--bg-deep); border: 1px solid var(--line); overflow: hidden; }
+.energy-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--danger), var(--gold), var(--ok-hi), var(--ok)); }
+.who-row { flex: none; display: flex; gap: var(--gap-xs); margin: var(--gap-s) 0 0; align-items: center; }
+.who { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.who .gcard.small { width: 100%; max-width: 60px; margin: 0 auto; }
+.who.on .gcard.small { outline: 2px solid var(--text); outline-offset: 1px; }
+.who-rest { flex: none; height: 40px; padding: 0 10px; border-radius: var(--r-s); background: var(--panel-hi); border: 1px solid var(--line-hi); font-size: var(--fs-xs); }
+.pick-state { position: absolute; bottom: -2px; left: 50%; translate: -50% 0; padding: 0 6px; border-radius: var(--r-chip); font: 10px/16px var(--font-title); white-space: nowrap; }
 .pick-state.done { background: var(--ok); color: var(--bg-deep); }
 .pick-state.hurt { background: var(--danger); color: var(--bg-deep); }
-.focus { padding: var(--gap); }
-.focus-head { display: flex; gap: var(--gap); align-items: center; margin-bottom: var(--gap); }
-.focus-head .gcard.small { width: 100px; padding: 2px; } /* 안쪽 96: 도트 1.5배는 흐려 보여 아래 줄로 128 맞춤 */
-.focus-head .gcard.small:has(> canvas) { width: 132px; }
-.focus-body { flex: 1; min-width: 0; }
-.focus-name { font-size: var(--fs-title); line-height: 1.2; }
-.focus-body .hp { height: 8px; }
-.train-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-s); }
-.train { position: relative; display: grid; grid-template-columns: 30px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: var(--gap-s); min-height: 60px; padding: var(--gap-s) 10px; text-align: left;
-  background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); border-radius: var(--r-btn); box-shadow: 0 3px 0 var(--bg-deep); cursor: pointer; transition: transform var(--t-fast), box-shadow var(--t-fast); }
-.train > .ico { grid-row: 1 / 3; width: 28px; height: 28px; color: var(--gold); }
-.train b { font-family: var(--font-title); font-weight: 400; font-size: var(--fs-m); }
-.train .gain { justify-self: end; color: var(--ok-hi); font-size: var(--fs-l); }
-.train small { grid-column: 2 / 4; color: var(--dim); font-size: var(--fs-xs); }
-.train small.fail { color: var(--danger); grid-column: 2 / 3; }
-.train .bar { grid-column: 2 / 4; margin-top: 4px; height: 4px; }
-.train .bar i { background: linear-gradient(90deg, var(--ok), var(--ok-hi)); }
-.train:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--bg-deep); }
-.train.on { border-color: var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 30%, var(--panel-hi)), var(--panel-solid)); box-shadow: 0 0 0 1px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 45%, transparent); }
-.race-pick { display: grid; gap: var(--gap-s); }
-.train.race { grid-template-columns: 30px 1fr; }
-.turn-actions { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: var(--gap-s); margin: var(--gap-l) calc(-1 * var(--side)) 0; padding: var(--gap-s) var(--side); background: linear-gradient(180deg, transparent, var(--bg) 35%); }
-.turn-actions .btn-sub { flex: 0 0 38%; font-size: var(--fs-s); white-space: nowrap; padding: var(--gap-s) 6px; }
-.train.wide { grid-column: 1 / 3; }
-.turn-actions .btn-main { flex: 1; flex-direction: column; gap: 0; }
+.trainee { position: relative; flex: 1; min-height: 120px; container-type: size; display: flex; justify-content: center; align-items: flex-end; }
+.trainee .gcard.large { width: min(78cqw, 100cqh); margin: 0; padding: 0; background: none; overflow: visible; filter: drop-shadow(0 8px 12px var(--shadow)); }
+.trainee .gcard > .art, .trainee .gcard > canvas { background: none; }
+.trainee .gcard .spark { display: none; }
+.trainee-plate { position: absolute; left: 0; top: var(--gap-s); z-index: 2; text-shadow: 0 2px 0 var(--bg-deep), 0 0 10px var(--bg-deep); max-width: 60%; }
+.trainee-name { font-size: 24px; line-height: 1.1; }
+.trainee-plate .sub { font-size: var(--fs-xs); color: var(--text); }
+.cond-chip { position: absolute; right: 0; top: var(--gap-s); z-index: 2; padding: 2px 10px; border-radius: var(--r-chip); font: var(--fs-s) var(--font-title); background: var(--bg-deep); border: 1px solid currentColor; }
+.stat-row { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: var(--gap-xs); }
+.stat-cell { text-align: center; padding: 2px 0; border-radius: var(--r-s); background: var(--bg-deep); border: 1px solid var(--line); }
+.stat-cell small { display: block; font-size: 10px; color: var(--dim); }
+.stat-cell b { display: block; font-size: var(--fs-m); font-weight: 400; line-height: 1.1; }
+.stat-cell i { font: 10px var(--font-title); font-style: normal; color: var(--gold); }
+.facil-row { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: var(--gap-s); }
+.facil-row.hurt { display: block; text-align: center; }
+.facil { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 84px; padding: 4px 2px; border-radius: var(--r-btn); cursor: pointer;
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); box-shadow: 0 4px 0 var(--bg-deep); transition: transform var(--t-fast), box-shadow var(--t-fast); }
+.facil .ico { width: 26px; height: 26px; color: var(--gold); }
+.facil b { font: var(--fs-s) var(--font-title); font-weight: 400; }
+.facil .gain { color: var(--ok-hi); font-size: var(--fs-m); }
+.facil small.fail { font-size: 9px; color: var(--danger); }
+.facil.on { border-color: var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 35%, var(--panel-hi)), var(--panel-solid)); box-shadow: 0 0 0 1px var(--gold), 0 0 16px color-mix(in srgb, var(--gold) 50%, transparent), 0 4px 0 var(--bg-deep); transform: translateY(-3px); }
+.facil:active:not(:disabled), .act:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--bg-deep); }
+.act-row { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: var(--gap-s); }
+.act { display: flex; align-items: center; justify-content: center; gap: 5px; height: 42px; border-radius: var(--r-btn); cursor: pointer; font: var(--fs-s) var(--font-title);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); box-shadow: 0 3px 0 var(--bg-deep); }
+.act .ico { width: 18px; height: 18px; color: var(--gold); }
+.act small { font: 10px var(--font-body); color: var(--dim); }
+.act.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 3px 0 var(--bg-deep); }
+.screen.fit > .btn-main { flex: none; width: 100%; margin-top: var(--gap-s); flex-direction: column; gap: 0; }
+.last-report { flex: none; padding: 4px; font-size: var(--fs-xs); }
+/* 아래에서 올라오는 판 (경기 고르기·사건·지난 결과) */
+.sheet { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 25; max-height: 62dvh; overflow-y: auto; padding: var(--gap) var(--side); border-radius: 18px 18px 0 0;
+  background: linear-gradient(180deg, var(--panel-solid), var(--bg-deep)); border-top: 1px solid var(--gold); box-shadow: 0 -10px 30px var(--shadow); animation: sheet-in var(--t-screen) ease-out; }
+@keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--gap-s); }
+.sheet-head .btn-sub { flex: none; min-height: 36px; padding: 0 16px; }
+.train { position: relative; display: grid; grid-template-columns: 30px 1fr; align-items: center; column-gap: var(--gap-s); width: 100%; min-height: 54px; margin: 4px 0; padding: var(--gap-s) 10px; text-align: left;
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); border-radius: var(--r-btn); cursor: pointer; }
+.train > .ico { grid-row: 1 / 3; width: 26px; height: 26px; color: var(--gold); }
+.train b { font-family: var(--font-title); font-weight: 400; }
+.train small { color: var(--dim); font-size: var(--fs-xs); }
+.train.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .facil, .act { transition: none; } }
 /* 뽑기 (계획 18): 무대 위 픽업 3명, 가운데가 가장 높은 등급 */
 .pickup { position: relative; height: 300px; margin: var(--gap-s) calc(-1 * var(--side)) 0; overflow: hidden; }
 .pickup-cards { position: absolute; left: 0; right: 0; top: 40px; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: var(--gap-s); }

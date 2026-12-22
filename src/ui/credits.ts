@@ -5,6 +5,8 @@ import { esc, register } from './app';
 // 카드 그림은 LPC 그림을 참고해 다시 그린 것이라 LPC 와 같은 CC-BY-SA 3.0 (계획 4)
 export const CARD_ART_CREDIT = '고유 캐릭터·코치 카드: 아래 LPC 그림을 참고해 FLUX.2-klein-4B(Apache 2.0)로 다시 그림, 부위 나누기 SAM 2.1(Apache 2.0). 카드 그림은 LPC 를 바탕으로 하므로 CC-BY-SA 3.0';
 
+export const FONT_CREDIT = '글꼴: Black Han Sans (Zess Type), Gowun Dodum (Yanghee Ryu). 둘 다 SIL Open Font License 1.1 (OFL)';
+
 type Credit = { file: string; path: string; authors: string[]; licenses: string[]; urls: string[] };
 
 export function creditSummary(list: Credit[]): { authors: string[]; licenses: string[]; files: number } {
@@ -23,6 +25,8 @@ register('credits', {
     <p class="sub">그린 사람: ${sum.authors.map(esc).join(', ')}</p>
     <h2>카드 그림</h2>
     <p>${esc(CARD_ART_CREDIT)}</p>
+    <h2>글꼴</h2>
+    <p class="sub">${esc(FONT_CREDIT)}</p>
     <h2>3D 엔진</h2>
     <p class="sub">Babylon.js (Apache License 2.0)</p>
     <h2>그림 파일마다</h2>

@@ -21,6 +21,7 @@ export const APT_NAMES: Record<string, string> = {
 const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e', '#e5484d', '#f4f4f5', '#b8962e',
   'linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)'];
 
+export const ORIGIN_GLOW = '#a78bfa'; // 기원 테두리 그라데이션 중 보라 (빛·글 색은 한 색이어야 함)
 export const gradeName = (g: Grade): string => GRADE_NAMES[g];
 export const gradeColor = (g: Grade): string => COLORS[g];
 

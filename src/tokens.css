@@ -1,0 +1,48 @@
+/* 디자인 값 한 곳 (계획 18, 12-22 사용자 규칙): 색·여백·글자 크기·둥근 모서리. 화면 코드와 style.css 는 이 변수만 씀 */
+:root {
+  color-scheme: dark;
+  /* 색 */
+  --bg: #0d1424;
+  --bg-deep: #070b16;
+  --panel: rgba(23, 33, 58, .82);
+  --panel-solid: #17213a;
+  --panel-hi: rgba(38, 52, 86, .9);
+  --line: rgba(255, 255, 255, .12);
+  --line-hi: rgba(255, 255, 255, .28);
+  --text: #f3efe4;
+  --dim: #9aa6bf;
+  --gold: #f5c04a;
+  --gold-hi: #ffe08a;
+  --gold-lo: #d98a12;
+  --gold-edge: #8a5608;
+  --accent: var(--gold);
+  --danger: #ff6b6e;
+  --ok: #3ddc84;
+  --ok-hi: #a7f070;
+  --ink-dark: #2a1a02;
+  --shadow: rgba(0, 0, 0, .45);
+  /* 글꼴 */
+  --font-title: 'Black Han Sans', 'Malgun Gothic', sans-serif;
+  --font-body: 'Gowun Dodum', system-ui, 'Malgun Gothic', sans-serif;
+  /* 글자 크기 */
+  --fs-xs: 11px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 18px;
+  --fs-title: 22px;
+  --fs-hero: 34px;
+  /* 여백 */
+  --gap-xs: 4px;
+  --gap-s: 8px;
+  --gap: 12px;
+  --gap-l: 16px;
+  --side: 16px;
+  /* 둥근 모서리 */
+  --r-chip: 999px;
+  --r-btn: 14px;
+  --r-card: 12px;
+  --r-s: 8px;
+  /* 움직임 */
+  --t-fast: .12s;
+  --t-screen: .22s;
+}

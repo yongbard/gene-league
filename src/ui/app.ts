@@ -51,7 +51,7 @@ function demoState(): GameState {
 }
 
 // 예전 주소 (계획 19): 더보기 → 메뉴
-const ALIAS: Record<string, string> = { more: 'menu' };
+const ALIAS: Record<string, string> = { more: 'menu', genes: 'box' };
 const route = (): [string, string] => { const [n, arg = ''] = location.hash.slice(1).split('/'); return [ALIAS[n] ?? n, arg]; };
 
 function render(): void {

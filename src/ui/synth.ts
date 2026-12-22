@@ -12,6 +12,9 @@ import { birthReveal, reveal } from './reveal';
 import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
 
 let sel: string[] = [];
+
+// 보관함에서 "합성에 쓰기" (계획 19): 그 유전자를 골라 둔 채로 합성 화면
+export const preselect = (id: string): void => { sel = [...sel.filter((x) => x !== id), id].slice(-2); };
 let result: BirthOutcome | null = null;
 
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;

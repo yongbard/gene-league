@@ -2,19 +2,23 @@
 import type { GameState } from '../core/state';
 
 const KEY = 'gl-seen';
-let seen: Set<string> | null = null;
+let mem: string[] = []; // 기기 저장소를 못 쓸 때
 
 function load(): Set<string> {
-  if (seen) return seen;
-  try { seen = new Set(JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '[]') as string[]); } catch { seen = new Set(); }
-  return seen;
+  try {
+    const st = globalThis.localStorage;
+    return new Set(st ? (JSON.parse(st.getItem(KEY) ?? '[]') as string[]) : mem);
+  } catch { return new Set(mem); }
 }
 
 export const boxItems = (s: GameState): string[] => [...s.waiting.map((a) => a.id), ...s.genes.map((g) => g.id)];
-export const newBoxCount = (s: GameState): number => boxItems(s).filter((id) => !load().has(id)).length;
+export function newBoxCount(s: GameState): number {
+  const seen = load();
+  return boxItems(s).filter((id) => !seen.has(id)).length;
+}
 
 // 지금 보관함에 있는 것만 남겨 저장이 끝없이 커지지 않게
 export function markBoxSeen(s: GameState): void {
-  seen = new Set(boxItems(s));
-  try { globalThis.localStorage?.setItem(KEY, JSON.stringify([...seen])); } catch { /* 이번 실행만 */ }
+  mem = boxItems(s);
+  try { globalThis.localStorage?.setItem(KEY, JSON.stringify(mem)); } catch { /* 이번 실행만 */ }
 }

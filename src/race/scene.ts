@@ -42,13 +42,28 @@ const colorMat = (scene: Scene, name: string, c: Color3, alpha = 1) => {
   return m;
 };
 
-export function makeScene(engine: Engine): { scene: Scene; cam: UniversalCamera } {
-  const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.42, 0.62, 0.86, 1);
+// 시간대 (계획 22, 12-22 사용자 답 6 나·다): 앞쪽 정규전 낮, 15턴부터 노을, 컵·라이벌 도전전은 밤 조명 경기
+export type Sky = 'day' | 'dusk' | 'night';
+export function skyOf(raceId: string): Sky {
+  const turn = Number(raceId.split('-')[1]);
+  return raceId.startsWith('C') || turn === 9 || turn === 18 ? 'night' : turn >= 15 ? 'dusk' : 'day';
+}
+const SKY: Record<Sky, { clear: [number, number, number]; fog: [number, number, number]; light: number; ground: [number, number, number] }> = {
+  day: { clear: [0.42, 0.62, 0.86], fog: [0.62, 0.76, 0.92], light: 1.05, ground: [0.6, 0.6, 0.6] },
+  dusk: { clear: [0.86, 0.5, 0.36], fog: [0.92, 0.62, 0.46], light: 0.9, ground: [0.45, 0.3, 0.35] },
+  night: { clear: [0.03, 0.05, 0.12], fog: [0.05, 0.07, 0.15], light: 0.55, ground: [0.15, 0.15, 0.25] },
+};
+
+export function makeScene(engine: Engine, sky: Sky = 'day'): { scene: Scene; cam: UniversalCamera } {
+  const scene = new Scene(engine), k = SKY[sky];
+  scene.clearColor = new Color4(...k.clear, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogStart = 40; scene.fogEnd = 90;
-  scene.fogColor = new Color3(0.62, 0.76, 0.92);
-  new HemisphericLight('h', new Vector3(0.3, 1, -0.4), scene).intensity = 1.05;
+  scene.fogStart = 40; scene.fogEnd = 120;
+  scene.fogColor = new Color3(...k.fog);
+  const light = new HemisphericLight('h', new Vector3(0.3, 1, -0.4), scene);
+  light.intensity = k.light;
+  light.groundColor = new Color3(...k.ground);
+  if (sky === 'dusk') light.diffuse = new Color3(1, 0.82, 0.68);
   const cam = new UniversalCamera('cam', new Vector3(-8, 7, -11), scene);
   cam.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED; // 폰 세로 화면에서도 좌우가 좁아지지 않게
   cam.fov = 1.0; cam.minZ = 0.1;
@@ -81,6 +96,8 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   track.material = texMat(scene, 'trackm', 256, 256, (x, w, h) => {
     x.fillStyle = '#b8503b'; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { x.fillStyle = hash01(i) < 0.5 ? '#a9462f' : '#c45a44'; x.fillRect(hash01(i + 7) * w, hash01(i + 13) * h, 2, 2); }
+    x.fillStyle = 'rgba(255,255,255,0.18)'; // 2.5 단위마다 가로 줄: 흘러가며 속도감 (계획 22)
+    for (let i = 0; i < 4; i++) x.fillRect(i * w / 4, 0, 3, h);
     x.fillStyle = '#f2efe8';
     for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
   }, (S1 - S0) / 10, 1);
@@ -113,7 +130,61 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   fin.material = texMat(scene, 'finm', 32, 64, (x, w, h) => {
     for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(j * w / 2, i * h / 8, w / 2, h / 8); }
   });
+  buildStadium(scene, path, half, S0, S1);
   if (event === 'hurdle') buildHurdles(scene, hurdles, lanes, laneW, path);
+}
+
+// 큰 경기장 (계획 22): 카메라 쪽 낮은 광고판 울타리(가까이서 빠르게 흘러가 속도감), 바깥쪽 조명탑 4개, 결승 뒤 전광판, 먼 도시
+function buildStadium(scene: Scene, path: Path, half: number, S0: number, S1: number): void {
+  const F = TRACK_UNITS;
+  const wall = (side: number, y: number) => { const pts: Vector3[] = []; for (let s = S0; s <= S1; s++) { const [x, z] = path.at(s, side); pts.push(new Vector3(x, y, z)); } return pts; };
+  const fence = MeshBuilder.CreateRibbon('fence', { pathArray: [wall(-half - 1.5, 0), wall(-half - 1.5, 0.55)], sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const ads = ['#e94f4f', '#3f86e0', '#f2b544', '#4fb06b', '#9a5ce0'];
+  fence.material = texMat(scene, 'fencem', 512, 32, (x, w, h) => {
+    ads.forEach((c, i) => { x.fillStyle = c; x.fillRect(i * w / 5, 0, w / 5 - 4, h); });
+    x.fillStyle = '#ffffff'; x.font = 'bold 18px sans-serif'; x.textBaseline = 'middle';
+    ['GENE', 'LEAGUE', 'SPEED', 'RUN', 'LAB'].forEach((t, i) => x.fillText(t, i * w / 5 + 14, h / 2));
+  }, (S1 - S0) / 12, 1);
+  (fence.material as StandardMaterial).emissiveColor = new Color3(0.35, 0.35, 0.35); // 밤에도 보이게
+
+  const towerMat = colorMat(scene, 'towerm', new Color3(0.3, 0.32, 0.38));
+  const lampMat = colorMat(scene, 'lampm', new Color3(1, 0.97, 0.85));
+  lampMat.emissiveColor = new Color3(1, 0.95, 0.8);
+  [0.1, 0.37, 0.63, 0.9].forEach((p, k) => {
+    const [x, z] = path.at(p * F, half + 16);
+    const t = MeshBuilder.CreateBox('tower' + k, { width: 0.5, height: 16, depth: 0.5 }, scene);
+    t.position.set(x, 8, z); t.material = towerMat;
+    const lamp = MeshBuilder.CreateBox('lamp' + k, { width: 3, height: 1.6, depth: 0.4 }, scene);
+    lamp.position.set(x, 16.5, z); lamp.rotation.y = -path.pose(p * F).a; lamp.material = lampMat;
+  });
+
+  const end = path.pose(F);
+  const board = MeshBuilder.CreatePlane('board', { width: 12, height: 5, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const [bx, bz] = path.at(F + 20, half + 10);
+  board.position.set(bx, 6, bz); board.rotation.y = -end.a - Math.PI / 2;
+  board.material = texMat(scene, 'boardm', 256, 108, (x, w, h) => {
+    x.fillStyle = '#10151f'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#f5c04a'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
+    x.fillStyle = '#f5c04a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('GENE LEAGUE', w / 2, h * 0.38); x.fillStyle = '#ff6b6e'; x.font = 'bold 26px sans-serif'; x.fillText('● LIVE', w / 2, h * 0.72);
+  });
+  (board.material as StandardMaterial).emissiveColor = new Color3(0.8, 0.8, 0.8);
+
+  // 먼 도시: 관중석 너머 큰 판 하나 (건물 실루엣 + 창 불빛)
+  const mid = path.pose(F / 2);
+  const city = MeshBuilder.CreatePlane('city', { width: 400, height: 40, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const [cx, cz] = path.at(F / 2, half + 90);
+  city.position.set(cx, 14, cz); city.rotation.y = -mid.a;
+  city.material = texMat(scene, 'citym', 1024, 128, (x, w, h) => {
+    for (let i = 0; i < 90; i++) {
+      const bw = 8 + hash01(i) * 22, bh = 30 + hash01(i + 50) * 90, bxx = hash01(i + 99) * w;
+      x.fillStyle = i % 3 ? '#2a3550' : '#222b42'; x.fillRect(bxx, h - bh, bw, bh);
+      x.fillStyle = 'rgba(255,220,140,0.8)';
+      for (let j = 0; j < 6; j++) x.fillRect(bxx + 2 + hash01(i * 7 + j) * (bw - 4), h - bh + 4 + hash01(i * 11 + j) * (bh - 8), 2, 2);
+    }
+  });
+  const cm = city.material as StandardMaterial;
+  cm.diffuseTexture!.hasAlpha = true; cm.useAlphaFromDiffuseTexture = true; cm.emissiveColor = new Color3(0.5, 0.5, 0.55);
 }
 
 // 트랙을 깔 범위: 보통은 출발 앞 40·결승 뒤 60 더. 한 바퀴 닫히는 길(원형)은 늘리면 제 위에 겹치므로 코스만
@@ -176,15 +247,37 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, path: Path, o
     const mark = MeshBuilder.CreatePlane('mk' + opts.seed, { size: 0.4 }, scene);
     mark.material = mm; mark.parent = plane; mark.position.y = 1.0;
   }
+  // 발밑 먼지 (계획 22 속도감): 작은 원판 6개를 돌려 씀. 걸음마다 하나, 0.45초 동안 커지며 사라짐
+  const dustMat = colorMat(scene, 'dust' + opts.seed, new Color3(0.85, 0.72, 0.6), 0.5);
+  const dust = Array.from({ length: 6 }, (_, k) => {
+    const d = MeshBuilder.CreateDisc(`d${opts.seed}_${k}`, { radius: 0.16, tessellation: 8 }, scene);
+    d.material = dustMat; d.billboardMode = Mesh.BILLBOARDMODE_ALL; d.isVisible = false;
+    return { d, born: -9 };
+  });
+  let lastFrame = -1, nextDust = 0, lastX = 0;
   return {
-    setPos(x, side, _t, frame) {
+    setPos(x, side, t, frame) {
       // 장애물 앞뒤 1.2 단위 안에서 포물선으로 뜀
       const d = opts.hurdles?.length ? Math.min(...opts.hurdles.map((h) => Math.abs(x - h))) : Infinity;
       const hop = d < 1.2 ? 0.8 * (1 - (d / 1.2) ** 2) : 0;
       const [wx, wz] = path.at(x, side);
-      plane.position.set(wx, BASE_Y + hop, wz);
+      const bob = Math.abs(Math.sin((frame / 8) * Math.PI * 2)) * 0.07; // 걸음마다 위아래
+      plane.position.set(wx, BASE_Y + hop + bob, wz);
       blob.position.set(wx, 0.02, wz);
       dt.uOffset = frame / 8;
+      const moving = x - lastX > 0.001;
+      lastX = x;
+      if (frame !== lastFrame && frame % 4 === 0 && moving && !hop) {
+        const p = dust[nextDust++ % dust.length];
+        const [dx, dz] = path.at(x - 0.3, side);
+        p.d.position.set(dx, 0.15, dz); p.born = t;
+      }
+      lastFrame = frame;
+      for (const p of dust) {
+        const age = (t - p.born) / 0.45;
+        p.d.isVisible = age >= 0 && age < 1;
+        if (p.d.isVisible) { p.d.scaling.setAll(0.6 + age * 1.4); p.d.visibility = 1 - age; }
+      }
     },
     setBillboard(mode) { plane.billboardMode = mode; },
   };
@@ -193,7 +286,7 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, path: Path, o
 // 중계 시점 (시험판 VIEWS). fx = 비출 곳(선두나 무리 가운데), cz = 레인 가운데
 export const VIEWS: Record<Shot['view'], { pos: (fx: number, cz: number) => [number, number, number]; tgt: (fx: number, cz: number) => [number, number, number]; bb: number }> = {
   close: { pos: (fx) => [fx - 1.5, 2.4, -4.8], tgt: (fx) => [fx + 1.5, 1.2, 2], bb: Mesh.BILLBOARDMODE_Y },
-  side: { pos: (fx) => [fx + 1, 1.8, -12], tgt: (fx) => [fx + 1, 1.2, 3], bb: Mesh.BILLBOARDMODE_Y },
+  side: { pos: (fx) => [fx + 1, 1.3, -9], tgt: (fx) => [fx + 1, 1.1, 3], bb: Mesh.BILLBOARDMODE_Y }, // 계획 22: 낮고 가깝게 (속도감)
   top: { pos: (fx, cz) => [fx + 1, 22, cz - 4], tgt: (fx, cz) => [fx + 1, 0, cz], bb: Mesh.BILLBOARDMODE_ALL },
   sideTop: { pos: (fx) => [fx + 1, 9, -8], tgt: (fx, cz) => [fx + 1, 0.5, cz], bb: Mesh.BILLBOARDMODE_ALL },
 };

@@ -12,7 +12,8 @@ import { makeDirector, zoom } from './director';
 import { hurdleUnits, laneWidth, playRate, positionsAt, TRACK_UNITS } from './playback';
 import { COURSE_SHAPES } from '../data/courses';
 import { makePath } from './path';
-import { buildCourse, makeRunner, makeScene, VIEWS, type RunnerMesh } from './scene';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
+import { buildCourse, makeRunner, makeScene, skyOf, VIEWS, type RunnerMesh } from './scene';
 import { runnerSheet } from './sprites';
 
 type RaceItem = TurnReport['races'][number];
@@ -70,10 +71,17 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   const mine = rp.ids.map((id) => race.labels[id] === '');
   const laneW = laneWidth(n), cz = (n - 1) * laneW / 2;
 
-  const { scene, cam } = makeScene(engine);
+  const sky = skyOf(race.raceId);
+  const { scene, cam } = makeScene(engine, sky);
+
   const hurdles = show.event === 'hurdle' ? hurdleUnits(rp) : [];
   const path = makePath(COURSE_SHAPES[show.event], TRACK_UNITS, cz);
   buildCourse(scene, show.event, n, laneW, path, hurdles);
+  if (sky === 'night') { // 조명탑·전광판만 빛 번짐 (선수 그림은 빼야 하얗게 뜨지 않음)
+    const glow = new GlowLayer('glow', scene, { mainTextureRatio: 0.25 });
+    glow.intensity = 0.9;
+    for (const m of scene.meshes) if (/^(lamp\d|board)$/.test(m.name)) glow.addIncludedOnlyMesh(m as never);
+  }
   const sheets = await Promise.all(rp.ids.map((_, i) => runnerSheet(runnerOf(i).look, 1)));
   const meshes: RunnerMesh[] = sheets.map((sh, i) => makeRunner(scene, sh, path, { mine: mine[i], seed: i, hurdles }));
 
@@ -103,13 +111,16 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   const liveIdx = live ? rp.ids.flatMap((id, i) => (live.ids.includes(id) ? [i] : [])) : [];
   spurtEl.innerHTML = liveIdx.map((i) => `<button type="button" data-i="${i}"><b>${esc(label(rp.ids[i]))}</b><i class="rv-stam"><u></u></i><span>스퍼트</span></button>`).join('');
   const spurtBtns = [...spurtEl.querySelectorAll<HTMLButtonElement>('button')];
+  // 스퍼트·고유 기술 (계획 22): 시야를 잠깐 넓히고 화면 가장자리에 속도선
+  let kickUntil = 0;
+  const rush = () => { kickUntil = realT + 0.9; el.classList.add('rv-rush'); setTimeout(() => el.classList.remove('rv-rush'), 900); };
   let focus: { i: number; name: string; until: number } | null = null, nextCut = 0, done = false, ending = false;
   const camPos = new Vector3(), camTgt = new Vector3(), curTgt = new Vector3();
 
   const showCut = (k: { i: number; skillId: string }) => {
     const r = runnerOf(k.i), unique = k.skillId.startsWith('u:');
     focus = { i: k.i, name: label(rp.ids[k.i]), until: realT + CUT_SECONDS };
-    if (unique) slowUntil = realT + UNIQUE_SLOW;
+    if (unique) { slowUntil = realT + UNIQUE_SLOW; rush(); }
     cut.style.setProperty('--grade', gradeColor(r.grade));
     cut.classList.toggle('unique', unique);
     cut.querySelector('strong')!.textContent = skillName(k.skillId);
@@ -152,7 +163,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       photoDone = !rp.photo || simT >= winT;
       focus = { i, name: label(rp.ids[i]), until: realT + 1.2 };
       say.textContent = `${label(rp.ids[i])} 스퍼트!`; sayUntil = realT + 1.5;
-      el.classList.add('rv-rush'); setTimeout(() => el.classList.remove('rv-rush'), 900);
+      rush();
     };
 
     engine.runRenderLoop(() => {
@@ -227,6 +238,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       cam.position = snap ? camPos.clone() : Vector3.Lerp(cam.position, camPos, Math.min(1, rdt * 4));
       snap = false;
       cam.setTarget(camTgt);
+      cam.fov = 1.0 + (realT < kickUntil ? 0.18 * Math.sin(Math.PI * (kickUntil - realT) / 0.9) : 0);
       scene.render();
       if (simT >= endT && !ending) { ending = true; setTimeout(finish, 600); }
     });

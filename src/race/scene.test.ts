@@ -53,3 +53,35 @@ test('트랙 길이(계획 8 검토): 한 바퀴 닫히는 원형은 출발 앞�
   expect(trackRange(makePath(COURSE_SHAPES.swim, F, 0), F)).toEqual([0, F]);
   for (const ev of ['run', 'fly', 'hurdle', 'mixed'] as const) expect(trackRange(makePath(COURSE_SHAPES[ev], F, 0), F)).toEqual([-40, F + 60]);
 });
+
+// 계획 22: 큰 경기장과 시간대, 속도감
+test('시간대: 앞쪽 정규전 낮, 뒤쪽(15턴부터) 노을, 컵·라이벌 도전전은 밤', async () => {
+  const { skyOf } = await import('./scene');
+  expect(['L0-3', 'L2-6', 'L1-15', 'L0-21', 'L0-9', 'L3-18', 'C0-12', 'C4-24'].map(skyOf)).toEqual(['day', 'day', 'dusk', 'dusk', 'night', 'night', 'night', 'night']);
+});
+
+test('경기장: 카메라 쪽 광고판 울타리, 조명탑 4개, 전광판, 먼 도시, 관중석은 바깥쪽 모든 곧은 구간', () => {
+  for (const ev of ['run', 'swim', 'fly', 'hurdle', 'mixed'] as const) {
+    const scene = new Scene(new NullEngine());
+    buildCourse(scene, ev, 6, 1, makePath(COURSE_SHAPES[ev], TRACK_UNITS, 2.5));
+    expect(scene.getMeshByName('fence')).not.toBeNull();
+    expect(scene.meshes.filter((m) => /^tower\d$/.test(m.name))).toHaveLength(4);
+    expect(scene.getMeshByName('board')).not.toBeNull();
+    expect(scene.getMeshByName('city')).not.toBeNull();
+  }
+});
+
+test('하늘색: 밤은 어둡고 노을은 붉음', async () => {
+  const { makeScene } = await import('./scene');
+  const c = (sky: 'day' | 'dusk' | 'night') => makeScene(new NullEngine(), sky).scene.clearColor;
+  expect(c('night').r + c('night').g + c('night').b).toBeLessThan(0.5);
+  expect(c('dusk').r).toBeGreaterThan(c('dusk').b);
+  expect(c('day').b).toBeGreaterThan(c('day').r);
+});
+
+test('속도감: 옆 카메라는 낮고 가깝게', async () => {
+  const { VIEWS } = await import('./scene');
+  const [, y, z] = VIEWS.side.pos(0, 0);
+  expect(y).toBeLessThanOrEqual(1.4);
+  expect(z).toBeGreaterThanOrEqual(-9);
+});

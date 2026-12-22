@@ -128,6 +128,10 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .rv-spurt button:disabled { filter: grayscale(.8) brightness(.7); box-shadow: none; }
 .rv-spurt button.on { filter: none; background: linear-gradient(180deg, var(--ok-hi), var(--ok)); }
 .race-view.rv-rush canvas { animation: rush .9s ease-out; }
+.race-view.rv-rush::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: lines .9s linear;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, transparent 0 5deg, color-mix(in srgb, var(--text) 40%, transparent) 5deg 6deg);
+  mask-image: radial-gradient(ellipse at 50% 45%, transparent 40%, var(--bg) 85%); }
+@keyframes lines { 0% { opacity: 0; transform: scale(1.15); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
 @keyframes rush { 0% { transform: scale(1); } 15% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .next-strip .now.soon { animation: rank-pop 1.2s ease-in-out infinite; display: inline-block; }
 .rv-banner { position: absolute; left: 16px; right: 16px; top: 42%; text-align: center; font-size: 30px; font-weight: 800; text-shadow: 0 2px 8px #000; pointer-events: none; }

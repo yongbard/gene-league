@@ -105,7 +105,9 @@ export function reveal(items: RevealItem[]): Promise<void> {
     };
     const end = () => {
       phase = 'end';
-      el.querySelector<HTMLElement>('.rvl-big')!.hidden = true;
+      const box = el.querySelector<HTMLElement>('.rvl-big')!;
+      box.hidden = true;
+      box.innerHTML = ''; // 숨긴 무대 canvas 가 계속 그리지 않게
       el.querySelector<HTMLElement>('.rvl-skip')!.hidden = true;
       el.querySelector<HTMLElement>('.rvl-ok')!.hidden = false;
     };

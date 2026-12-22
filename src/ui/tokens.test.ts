@@ -21,3 +21,13 @@ test('규칙·데이터·경기 코드에 Math.random, Date.now 없음', () => {
   const bad = ['src/core', 'src/data', 'src/race'].flatMap(files).filter((f) => /Math\.random|Date\.now/.test(readFileSync(f, 'utf-8')));
   expect(bad).toEqual([]);
 });
+
+// 계획 18 검토: 아이폰 홈 막대(안전 영역)만큼 하단 메뉴가 높아져도 고정 버튼·알림·마지막 줄이 가리지 않게
+test('하단 메뉴 위에 붙는 것들은 안전 영역 높이를 더함', () => {
+  const css = readFileSync('src/style.css', 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel: string) => css.split('}').map((r) => r.trim()).find((r) => r.startsWith(`${sel} {`)) ?? '';
+  expect(rule('.turn-actions')).toMatch(/bottom: calc\([^;]*env\(safe-area-inset-bottom\)/);
+  expect(rule('.toast')).toMatch(/bottom: calc\([^;]*env\(safe-area-inset-bottom\)/);
+  expect(rule('.screen')).toMatch(/padding: [^;]*env\(safe-area-inset-bottom\)/);
+  expect(rule('.hud, .money')).toContain('flex-wrap: wrap');
+});

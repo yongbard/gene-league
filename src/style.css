@@ -5,7 +5,7 @@ html, body { margin: 0; color: var(--text); font: var(--fs-m)/1.5 var(--font-bod
 body { background: radial-gradient(ellipse 120% 50% at 50% 0, var(--panel-solid), transparent 70%), var(--bg); min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
-.screen { padding: var(--gap) var(--side) 96px; max-width: 560px; margin: 0 auto; overflow-wrap: anywhere; }
+.screen { padding: var(--gap) var(--side) calc(96px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; overflow-wrap: anywhere; }
 .screen-in { animation: screen-in var(--t-screen) ease-out; }
 @keyframes screen-in { from { opacity: 0; transform: translateX(14px); } }
 h1, .t { font-family: var(--font-title); font-weight: 400; letter-spacing: .3px; }
@@ -16,8 +16,8 @@ p { margin: 6px 0; }
 .sub { color: var(--dim); font-size: var(--fs-s); }
 .back { color: var(--dim); font-size: var(--fs-s); }
 /* 돈 칸 */
-.hud, .money { display: flex; gap: 6px; margin: 0 0 var(--gap-s); }
-.hud-chip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 4px; border-radius: var(--r-chip); background: var(--bg-deep); border: 1px solid var(--line); font-size: var(--fs-s); }
+.hud, .money { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--gap-s); }
+.hud-chip { flex: 1 1 0; min-width: 96px; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 4px; border-radius: var(--r-chip); background: var(--bg-deep); border: 1px solid var(--line); font-size: var(--fs-s); }
 .hud-chip .ico { width: 22px; height: 22px; flex: none; }
 .hud-chip b { margin-left: auto; font: var(--fs-m) var(--font-title); }
 .money { color: var(--dim); font-size: var(--fs-s); }
@@ -68,7 +68,7 @@ th, td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: lef
 .notice { display: flex; align-items: center; gap: var(--gap-s); background: color-mix(in srgb, var(--danger) 18%, var(--panel-solid)); border: 1px solid var(--danger); border-radius: var(--r-card); padding: var(--gap-s) var(--gap); margin: 10px 0; font-family: var(--font-title); }
 .link { display: block; color: var(--dim); text-align: center; padding: var(--gap); }
 .empty { color: var(--dim); text-align: center; padding: 24px 0; }
-.toast { position: fixed; left: var(--side); right: var(--side); bottom: 88px; background: var(--bg-deep); border: 1px solid var(--gold); border-radius: var(--r-card); padding: 10px 14px; text-align: center; z-index: 30; box-shadow: 0 6px 20px var(--shadow); animation: screen-in var(--t-screen) ease-out; }
+.toast { position: fixed; left: var(--side); right: var(--side); bottom: calc(88px + env(safe-area-inset-bottom)); background: var(--bg-deep); border: 1px solid var(--gold); border-radius: var(--r-card); padding: 10px 14px; text-align: center; z-index: 30; box-shadow: 0 6px 20px var(--shadow); animation: screen-in var(--t-screen) ease-out; }
 /* 하단 메뉴: 아이콘 + 글, 지금 탭은 금색과 위 빛 */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; background: linear-gradient(180deg, var(--panel-solid), var(--bg-deep)); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 8px; font-size: var(--fs-xs); color: var(--dim); }
@@ -256,7 +256,7 @@ a.btn-main { width: 100%; margin: var(--gap) 0 var(--gap-xs); text-align: center
 .train.on { border-color: var(--gold); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 30%, var(--panel-hi)), var(--panel-solid)); box-shadow: 0 0 0 1px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 45%, transparent); }
 .race-pick { display: grid; gap: var(--gap-s); }
 .train.race { grid-template-columns: 30px 1fr; }
-.turn-actions { position: sticky; bottom: 76px; z-index: 5; display: flex; gap: var(--gap-s); margin: var(--gap-l) calc(-1 * var(--side)) 0; padding: var(--gap-s) var(--side); background: linear-gradient(180deg, transparent, var(--bg) 35%); }
+.turn-actions { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: var(--gap-s); margin: var(--gap-l) calc(-1 * var(--side)) 0; padding: var(--gap-s) var(--side); background: linear-gradient(180deg, transparent, var(--bg) 35%); }
 .turn-actions .btn-sub { flex: 0 0 38%; font-size: var(--fs-s); white-space: nowrap; padding: var(--gap-s) 6px; }
 .train.wide { grid-column: 1 / 3; }
 .turn-actions .btn-main { flex: 1; flex-direction: column; gap: 0; }

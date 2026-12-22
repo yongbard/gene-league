@@ -205,7 +205,7 @@ export function turnHtml(s: GameState): string {
     <header class="top"><h1>훈련</h1><div class="sub">시즌 ${s.season} · 24턴 중 ${s.turn}턴</div></header>
     ${eventsView(s)}
     ${last ? reportView(s, last) : ''}
-    ${f ? pickRow(s, f) + focusPanel(s, f) : '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.</p>'}
+    ${f ? pickRow(s, f) + focusPanel(s, f) : '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.<br><a class="btn-sub" href="#gacha">뽑기로 선수 데려오기</a></p>'}
     <div class="turn-actions">
       <button class="btn-sub" data-act="restAll">나머지는 쉬게 하기</button>
       <button class="btn-main" data-act="end" ${s.pending.length || missing ? 'disabled' : ''}>다음 턴으로${missing ? ` <small>아직 ${missing}명 안 골랐어요</small>` : ''}</button>

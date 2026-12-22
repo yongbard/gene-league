@@ -5,6 +5,10 @@ import { glowOf } from './card';
 
 export interface StageParams { rays: number; particles: number; bolts: boolean; glow: string }
 
+// 폰 성능 (계획 18 검토): 흐린 빛이라 화소 비율 1 로 충분, 초당 30번만 그림, 입자 그림자 흐림(shadowBlur) 없이 두 겹 원으로
+export const STAGE_DPR = 1;
+export const STAGE_FPS = 30;
+
 const RAYS = [0, 0, 6, 8, 10, 12, 14, 16, 16, 18];
 const PARTICLES = [8, 12, 18, 24, 32, 40, 48, 54, 58, 60];
 
@@ -23,21 +27,22 @@ function run(cv: HTMLCanvasElement): void {
   const ctx = cv.getContext('2d');
   if (!ctx) return; // 시험 환경(jsdom)
   const p = stageParams(Number(cv.dataset.grade) as Grade);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let w = 0, h = 0;
+  let w = 0, h = 0, drawn = -1e9;
   const embers: Ember[] = Array.from({ length: p.particles }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, v: 0.02 + Math.random() * 0.05, ph: Math.random() * 6.28 }));
   const bolts = p.bolts ? Array.from({ length: 4 }, () => ({ x: 0.15 + Math.random() * 0.7, y: 0.08 + Math.random() * 0.35, seed: Math.random() })) : [];
 
   const frame = (ms: number) => {
     if (!cv.isConnected) return;
     if (document.hidden) { document.addEventListener('visibilitychange', () => requestAnimationFrame(frame), { once: true }); return; }
+    if (ms - drawn < 1000 / STAGE_FPS - 2) { requestAnimationFrame(frame); return; }
+    drawn = ms;
     const t = ms / 1000;
     if (cv.clientWidth !== w || cv.clientHeight !== h) {
       w = cv.clientWidth; h = cv.clientHeight;
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      cv.width = Math.round(w * STAGE_DPR); cv.height = Math.round(h * STAGE_DPR);
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(STAGE_DPR, 0, 0, STAGE_DPR, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h * 0.42, fy = h * 0.88;
     // 빛줄기: 천천히 돎
@@ -64,11 +69,10 @@ function run(cv: HTMLCanvasElement): void {
     ctx.strokeStyle = rgba(p.glow, 0.7 + 0.2 * Math.sin(t * 2)); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(cx, fy, w * 0.3, h * 0.035, 0, 0, Math.PI * 2); ctx.stroke();
     // 불꽃 입자: 위로 떠오르며 깜빡
-    ctx.shadowColor = p.glow; ctx.shadowBlur = 8;
     for (const e of embers) {
-      const y = ((e.y - t * e.v) % 1 + 1) % 1;
-      ctx.fillStyle = rgba(p.glow, 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + e.ph)));
-      ctx.beginPath(); ctx.arc(e.x * w + Math.sin(t + e.ph) * 6, y * h, e.r, 0, Math.PI * 2); ctx.fill();
+      const y = ((e.y - t * e.v) % 1 + 1) % 1, x = e.x * w + Math.sin(t + e.ph) * 6, a = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + e.ph));
+      ctx.fillStyle = rgba(p.glow, a * 0.25); ctx.beginPath(); ctx.arc(x, y * h, e.r * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba(p.glow, a); ctx.beginPath(); ctx.arc(x, y * h, e.r, 0, Math.PI * 2); ctx.fill();
     }
     // 번개: 잠깐씩 번쩍
     for (const b of bolts) {
@@ -79,7 +83,6 @@ function run(cv: HTMLCanvasElement): void {
       for (let k = 0; k < 4; k++) { x += Math.sin(b.seed * 50 + k * 7) * 14; y += 16; ctx.lineTo(x, y); }
       ctx.stroke();
     }
-    ctx.shadowBlur = 0;
     if (!still) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

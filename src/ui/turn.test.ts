@@ -83,3 +83,9 @@ test('훈련 화면 글: 화살표 없음, 나머지는 쉬게 하기, 다음 �
   expect(h).toContain('다음 턴으로');
   expect(h).toContain('아직 3명 안 골랐어요');
 });
+
+test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {
+  const s = newGame(10);
+  turnAct(s, 'reset', {});
+  expect(turnHtml(s)).toContain('href="#gacha"');
+});

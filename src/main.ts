@@ -4,7 +4,7 @@ import './tokens.css';
 import './style.css';
 import './ui/lab';
 import './ui/athlete';
-import './ui/more';
+import './ui/menu';
 import './ui/turn';
 import './ui/races';
 import './ui/synth';

@@ -278,3 +278,12 @@ a.btn-main { width: 100%; margin: var(--gap) 0 var(--gap-xs); text-align: center
 .pull-btns .btn-main { flex: 1; flex-direction: column; gap: 0; }
 .pull-btns small { display: inline-flex; align-items: center; gap: 3px; font: var(--fs-s) var(--font-title); }
 .pull-btns small .ico { width: 16px; height: 16px; }
+/* 스크롤 없는 한 화면 (계획 19): 하단 메뉴를 뺀 높이 안에 세로로 채움 */
+.screen.fit { height: calc(100dvh - 64px - env(safe-area-inset-bottom)); padding-bottom: var(--gap-s); display: flex; flex-direction: column; overflow: hidden; }
+.tabs em.dot, .menu-ico em.dot { position: absolute; top: 4px; right: calc(50% - 22px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: var(--text); font: 10px/17px var(--font-title); font-style: normal; text-align: center; border: 2px solid var(--bg-deep); }
+.menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-top: var(--gap); }
+.menu-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--gap) 0; border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); font-size: var(--fs-s); transition: transform var(--t-fast); }
+.menu-tile:active { transform: scale(.95); }
+.menu-ico { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); color: var(--gold); }
+.menu-ico .ico { width: 28px; height: 28px; }
+.menu-ico em.dot { top: -6px; right: -6px; }

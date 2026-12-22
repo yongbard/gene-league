@@ -7,7 +7,7 @@ let confirmNew = 0;
 
 register('settings', {
   title: '설정',
-  render: (s: GameState) => `<header class="top"><a class="back" href="#more">← 더보기</a><h1>설정 · 백업</h1></header>
+  render: (s: GameState) => `<header class="top"><a class="back" href="#menu">← 메뉴</a><h1>설정 · 백업</h1></header>
     <h2>내보내기</h2><p class="sub">이 글을 메모장 등에 복사해 두면 다른 기기에서 이어서 할 수 있어요.</p>
     <textarea readonly onclick="this.select()">${exportSave(s)}</textarea>
     <h2>가져오기</h2><textarea id="importText" placeholder="내보낸 글을 붙여 넣으세요"></textarea>

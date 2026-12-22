@@ -58,7 +58,7 @@ function skillsHtml(s: GameState): string {
 
 export function bookHtml(s: GameState, kind: Kind | 'skill', id?: string): string {
   if (id && kind !== 'skill') return detail(s, kind, id);
-  const tabs = `<header class="top"><a class="back" href="#more">← 더보기</a><h1>도감</h1></header>
+  const tabs = `<header class="top"><a class="back" href="#menu">← 메뉴</a><h1>도감</h1></header>
     <div class="seg"><a class="btn ${kind === 'char' ? 'primary' : ''}" href="#book">선수</a><a class="btn ${kind === 'coach' ? 'primary' : ''}" href="#book/coach">코치</a><a class="btn ${kind === 'skill' ? 'primary' : ''}" href="#book/skill">기술</a></div>`;
   if (kind === 'skill') return `${tabs}<div class="skills">${skillsHtml(s)}</div>`;
   const es = bookEntries(s, kind);

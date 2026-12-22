@@ -18,7 +18,7 @@ register('credits', {
   title: '만든 사람',
   render() {
     const sum = creditSummary(credits);
-    return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>만든 사람</h1></header>
+    return `<header class="top"><a class="back" href="#menu">← 메뉴</a><h1>만든 사람</h1></header>
     <h2>경기 선수 그림</h2>
     <p>Liberated Pixel Cup(LPC) 캐릭터 그림 ${sum.files}장을 잘라 겹치고 색을 바꿔 씀. 원본: OpenGameArt.org, Universal LPC Spritesheet Character Generator</p>
     <p class="sub">라이선스: ${sum.licenses.map(esc).join(', ')}</p>

@@ -1,81 +1,75 @@
-// 합성: 유전자 둘 고르기 → 예상 확률 → 탄생 결과 (계획 2 작업 11, 연출은 계획 5)
-import { CHARACTERS } from '../data/characters';
-import { PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
+// 합성 (계획 2 작업 11, 연출은 계획 5, 계획 23 한 화면): 부모 두 칸 → 예측표(체형·적성·특성·머리색·물려줄 것) → 유전자 격자 → 합성
+import { TRAIT_NAMES } from '../data/loci';
 import { BIRTH_COST, breed, type BirthOutcome } from '../core/birth';
 import { express, predict } from '../core/genome';
+import { LEGACY_NAMES } from '../core/legacy';
 import type { GameState, GeneRecord } from '../core/state';
 import { esc, register } from './app';
 import { today } from './missions';
 import { record } from '../core/daily';
-import { athleteCard, defCard } from './card';
+import { geneCard } from './card';
 import { birthReveal, reveal } from './reveal';
-import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
+import { alleleName, APT_NAMES, athleteName, geneName, gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
 
 let sel: string[] = [];
+let result: BirthOutcome | null = null;
 
 // 보관함에서 "합성에 쓰기" (계획 19): 그 유전자를 골라 둔 채로 합성 화면
 export const preselect = (id: string): void => { sel = [...sel.filter((x) => x !== id), id].slice(-2); result = null; };
-let result: BirthOutcome | null = null;
 
-const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;
+const pct = (p: number) => `${Math.round(p * 100)}%`;
+const top = (o: Record<string, number>, n: number, name: (k: string) => string) =>
+  Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${name(k)} ${pct(v)}`).join(' · ');
 
-function geneLine(g: GeneRecord, on: boolean): string {
-  const p = express(g.genome);
-  const who = g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name ?? '' : g.source === 'sample' ? '표본' : '은퇴 선수';
-  return `<button class="line" data-act="sel" data-id="${esc(g.id)}" style="${on ? 'border-color:var(--accent)' : ''}">
-    <span><span class="grade" style="--grade:${gradeColor(g.grade)}">${gradeName(g.grade)}</span> ${esc(who)}
-    <small>${SPECIES_NAMES[p.species]} · ${PERSONALITY_NAMES[p.personality]} · ${p.traits.map((t) => TRAIT_NAMES[t]).join(', ') || '특성 없음'}</small></span>
-    <b>${esc(g.usesLeft)}회</b></button>`;
+function parentSlot(g: GeneRecord | undefined, label: string): string {
+  if (!g) return `<div class="parent"><span class="parent-empty">+</span><small>${label}</small></div>`;
+  const hidden = express(g.genome).carried.map((k) => TRAIT_NAMES[k]).filter(Boolean).slice(0, 2).join(', ');
+  return `<button class="parent on" data-act="sel" data-id="${esc(g.id)}" style="--grade:${gradeColor(g.grade)}">${geneCard(g)}
+    <b>${esc(geneName(g))}</b><small>${gradeName(g.grade)}${hidden ? ` · 숨은 ${esc(hidden)}` : ''}</small></button>`;
 }
 
-function predictionView(s: GameState): string {
-  const [m, d] = sel.map((id) => s.genes.find((g) => g.id === id)!);
+function predictionView(m: GeneRecord, d: GeneRecord): string {
   const p = predict(m.genome, d.genome);
-  const species = Object.entries(p.species).filter(([, v]) => v > 0).map(([k, v]) => `${SPECIES_NAMES[k as keyof typeof SPECIES_NAMES]} ${pct(v)}`).join(' · ');
-  const pers = Object.entries(p.personality).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${PERSONALITY_NAMES[k]} ${pct(v)}`).join(' · ');
-  const traits = Object.entries(p.traits).sort((a, b) => b[1].shown - a[1].shown || b[1].carried - a[1].carried)
-    .map(([k, v]) => `<tr><td>${TRAIT_NAMES[k]}</td><td>${pct(v.shown)}</td><td>${pct(v.carried)}</td></tr>`).join('');
-  return `<div class="panel"><b>예상</b>
-    <p class="sub">체형: ${species}</p><p class="sub">성격: ${pers}</p>
-    ${traits ? `<table><tr><th>특성</th><th>드러남</th><th>지니기만</th></tr>${traits}</table>` : ''}
-    <p class="sub">돌연변이는 따로(유전자 하나마다 0.5%). ${pityText(s).birth}</p></div>`;
+  const apt = (keys: string[]) => keys.map((k) => `<span>${APT_NAMES[k]} <b>${pct(p.apt[k])}</b></span>`).join('');
+  const traits = top(Object.fromEntries(Object.entries(p.traits).map(([k, v]) => [k, v.shown])), 3, (k) => TRAIT_NAMES[k]);
+  const legacy = [...new Set([...(m.legacy ?? []), ...(d.legacy ?? [])])];
+  return `<div class="predict">
+    <p><small>체형</small>${top(p.species, 3, (k) => SPECIES_NAMES[k as keyof typeof SPECIES_NAMES])}</p>
+    <p><small>적성 B 이상</small></p><div class="apt-grid">${apt(['run', 'swim', 'fly', 'hurdle'])}${apt(['short', 'mile', 'middle', 'long'])}</div>
+    ${traits ? `<p><small>특성</small>${traits}</p>` : ''}
+    <p><small>머리색</small>${top(p.hair, 3, (k) => alleleName(k, 'hairColor'))}</p>
+    ${legacy.length ? `<p><small>물려줄 것</small>${legacy.map((k) => `${LEGACY_NAMES[k]} 50%`).join(' · ')}</p>` : ''}
+  </div>`;
 }
 
-function resultView(s: GameState, r: BirthOutcome): string {
-  const ch = r.character ? CHARACTERS.find((c) => c.id === r.character) : undefined;
-  return `<div class="panel" style="text-align:center;border:2px solid ${r.grade === 9 ? 'var(--accent)' : gradeColor(r.grade)}">
-    <p class="sub">${r.pityHit ? '탄생 천장!' : '탄생'}</p>
-    <h1 style="color:${r.grade === 9 ? 'var(--accent)' : gradeColor(r.grade)}">${gradeName(r.grade)}</h1>
-    ${r.athlete ? athleteCard(r.athlete, 'large') : defCard(r.character, 'large')}
-    ${ch ? `<p><b>${esc(ch.name)}</b></p>` : ''}
-    ${r.dup === 'break' ? `<p>이미 있는 캐릭터 → 돌파 ${s.charBreak[r.character!]}돌!</p>` : r.dup === 'coins' ? '<p>이미 다 돌파함 → 코인</p>' : ''}
-    ${r.athlete ? `<a class="btn" href="#athlete/${esc(r.athlete.id)}">선수 보기</a>` : ''}</div>`;
+export function synthHtml(s: GameState): string {
+  sel = sel.filter((id) => s.genes.some((g) => g.id === id));
+  const [m, d] = sel.map((id) => s.genes.find((g) => g.id === id));
+  const born = result?.athlete && (s.athletes.includes(result.athlete) || s.waiting.includes(result.athlete)) ? result.athlete : undefined;
+  const grid = s.genes.map((g) => `<button class="box-card${sel.includes(g.id) ? ' on' : ''}" data-act="sel" data-id="${esc(g.id)}" style="--grade:${gradeColor(g.grade)}">${geneCard(g)}
+    <span class="box-uses">${g.usesLeft}회</span>${g.legacy?.length ? '<span class="box-legacy">★</span>' : ''}<b>${esc(geneName(g))}</b><small>${gradeName(g.grade)}</small></button>`).join('');
+  return `<header class="top"><h1>합성</h1><small class="sub">자금 ${Math.round(s.funds)} · ${pityText(s).birth}</small></header>
+    <div class="parents">${parentSlot(m, '엄마 유전자')}<span class="parent-x">×</span>${parentSlot(d, '아빠 유전자')}</div>
+    ${m && d ? predictionView(m, d) : `<p class="sub predict-hint">보관한 유전자 둘을 고르면 아이가 어떻게 나올지 확률로 보여요. 돌연변이는 유전자 하나마다 0.5%.</p>`}
+    ${born ? `<a class="notice" href="#athlete/${esc(born.id)}">새 선수 ${esc(athleteName(born))} 보기</a>` : ''}
+    <div class="box-grid synth-grid">${grid || '<p class="empty">보관한 유전자가 없어요. 선수가 은퇴하거나 보관함에서 대기 선수를 유전자로 바꾸면 생겨요.</p>'}</div>
+    <button class="btn-main" data-act="breed" ${m && d && s.funds >= BIRTH_COST ? '' : 'disabled'}>합성 <small>자금 ${BIRTH_COST}</small></button>`;
 }
 
-register('synth', {
-  title: '합성',
-  render(s: GameState) {
-    sel = sel.filter((id) => s.genes.some((g) => g.id === id));
-    return `<header class="top"><h1>합성</h1><div class="money"><span>자금 ${Math.round(s.funds)}</span><span>${pityText(s).birth}</span></div></header>
-    ${result ? resultView(s, result) : ''}
-    <h2>유전자 둘을 고르세요 (${sel.length}/2)</h2>
-    ${s.genes.map((g) => geneLine(g, sel.includes(g.id))).join('') || '<p class="empty">보관한 유전자가 없어요. 선수를 은퇴시키거나 대기 명단 선수를 유전자로 바꾸세요.</p>'}
-    ${sel.length === 2 ? predictionView(s) : ''}
-    <div class="actions"><button class="primary" data-act="breed" ${sel.length === 2 && s.funds >= BIRTH_COST ? '' : 'disabled'}>합성 (자금 ${BIRTH_COST})</button></div>`;
-  },
-  act(s, act, data) {
-    if (act === 'sel') {
-      const id = data.id!;
-      sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2);
-      result = null;
-    }
-    if (act === 'breed') {
-      const r = breed(s, sel[0], sel[1]);
-      if (!r.ok) return r.reason;
-      result = r.value;
-      record(s, today(), 'birth');
-      window.scrollTo(0, 0);
-      void reveal([birthReveal(s, r.value)]);
-    }
-  },
-});
+export function synthAct(s: GameState, act: string, data: DOMStringMap): string | void {
+  if (act === 'reset') { sel = []; result = null; } // 시험
+  if (act === 'sel') {
+    const id = data.id!;
+    sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2);
+    result = null;
+  }
+  if (act === 'breed') {
+    const r = breed(s, sel[0], sel[1]);
+    if (!r.ok) return r.reason;
+    result = r.value;
+    record(s, today(), 'birth');
+    void reveal([birthReveal(s, r.value)]);
+  }
+}
+
+register('synth', { title: '합성', fit: true, render: synthHtml, act: synthAct });

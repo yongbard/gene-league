@@ -208,3 +208,25 @@ test('계획 21: 진행 중인 경기(raceLive)는 모양이 맞으면 그대로
     expect(load(st)!.raceLive).toBeUndefined();
   }
 });
+
+test('계획 23: 물려줄 것·발견 기록은 아는 것만, 모르는 것은 그 칸만 버리고 열림', () => {
+  const st = memStore(), s = newGame(1);
+  const a = makeAthlete(s, { grade: 0, genome: baseGenome(), origin: 'gacha' });
+  a.legacy = ['grow:speed', 'champ'];
+  s.athletes.push(a);
+  s.genes.push({ id: 'g1', grade: 0, genome: baseGenome(), usesLeft: 1, source: 'retired', skills: [], legacy: ['iron'] });
+  s.found = [];
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  const l = load(st)!;
+  expect(l.athletes[0].legacy).toEqual(['grow:speed', 'champ']);
+  expect(l.genes[0].legacy).toEqual(['iron']);
+  const bad = JSON.parse(JSON.stringify(s));
+  bad.athletes[0].legacy = ['<img>'];
+  bad.genes[0].legacy = 'champ';
+  bad.found = ['nope', 1];
+  st.data[SAVE_KEY] = JSON.stringify(bad);
+  const b = load(st)!;
+  expect(b.athletes[0].legacy).toBeUndefined();
+  expect(b.genes[0].legacy).toBeUndefined();
+  expect(b.found).toBeUndefined();
+});

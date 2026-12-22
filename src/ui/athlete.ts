@@ -1,4 +1,5 @@
 // 선수 상세: 능력, 적성, 성격·특성, 유전자 표, 기술, 코치 칸, 은퇴 (계획 2 작업 9)
+import { LEGACY_NAMES, LEGACY_TEXT, legacyOf } from '../core/legacy';
 import { buyGear } from '../core/gear';
 import { GEAR } from '../data/gear';
 import { SKILLS } from '../data/skills';
@@ -63,6 +64,8 @@ register('athlete', {
       ${athleteCard(a, 'large')}
       <h1>${esc(athleteName(a))} <span class="grade">${gradeName(a.grade)}</span></h1>
       <div class="sub">${SPECIES_NAMES[p.species]} · ${phase(a)} · ${c.season}/${c.length}시즌 · 체력 ${Math.round(c.hp)} · 우승 ${c.wins}/${c.races}${inLab ? '' : ' · 대기 명단'}</div>
+      ${a.legacy?.length ? `<div class="sub">물려받은 것: ${a.legacy.map((k) => `${LEGACY_NAMES[k]}(${LEGACY_TEXT[k]})`).join(' · ')}</div>` : ''}
+      ${legacyOf(a).length ? `<div class="sub">은퇴하면 남길 것: ${legacyOf(a).map((k) => LEGACY_NAMES[k]).join(' · ')}</div>` : ''}
       ${c.target ? `<div class="sub">이번 시즌 목표: ${esc(raceName(s, c.target.raceId))} ${c.target.place === 1 ? '우승' : esc(c.target.place) + '등 안'} ${c.target.met ? '✔' : ''}</div>` : ''}
     </header>
     <h2>능력</h2>

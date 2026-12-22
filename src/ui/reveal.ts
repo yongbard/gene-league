@@ -1,5 +1,6 @@
 // 뽑기·탄생·표본 연출 (계획 5, 설계 6-2·9): 캡슐(표본은 상자) 빛 색으로 등급 예고 → 승급 → 카드
 // 상태는 이미 바뀌어 저장됨. 연출은 보여 주기만
+import { LEGACY_NAMES } from '../core/legacy';
 import type { BirthOutcome } from '../core/birth';
 import type { PullItem } from '../core/gacha';
 import { UNIQUE_MIN, type Grade } from '../core/grades';
@@ -50,7 +51,9 @@ export function pullReveal(s: GameState, items: PullItem[]): RevealItem[] {
 }
 
 export function birthReveal(s: GameState, out: BirthOutcome): RevealItem {
-  const note = RESULT[out.dup ?? 'new'];
+  // 계획 23: 물려받은 것, 처음 본 돌연변이
+  const extra = [out.athlete?.legacy?.length ? `물려받음: ${out.athlete.legacy.map((k) => LEGACY_NAMES[k]).join(', ')}` : '', out.found?.length ? '새 돌연변이 발견!' : ''].filter(Boolean);
+  const note = [RESULT[out.dup ?? 'new'], ...extra].join(' · ');
   return out.athlete ? athleteItem(out.athlete, note) : defItem(out.character!, out.grade, note);
 }
 

@@ -3,6 +3,7 @@ import { CHARACTERS, speciesOf, type CharLook } from '../data/characters';
 import { DISTANCE_FIT, PERSONALITY_FIT, type Strategy } from '../data/raceEffects';
 import type { RaceDef } from '../data/races';
 import { raceMult } from './career';
+import { champMult } from './legacy';
 import { eventCoachMult } from './coaching';
 import { express, type AptLetter, type Species } from './genome';
 import type { Grade } from './grades';
@@ -99,7 +100,7 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
   const p = express(a.genome);
   return {
     id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
-    raceMult: raceMult(a), extraMult: owner !== 'me' ? 1 : race.event === 'mixed' // 혼합은 세 구간 종목 코치의 평균
+    raceMult: raceMult(a) * champMult(a), extraMult: owner !== 'me' ? 1 : race.event === 'mixed' // 혼합은 세 구간 종목 코치의 평균
       ? (['run', 'swim', 'fly'] as const).reduce((m, ev) => m + eventCoachMult(s, a, ev), 0) / 3 : eventCoachMult(s, a, race.event),
     grade: a.grade, characterId: a.characterId, ...(a.gear && { gear: a.gear }), strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner), hp: a.career.hp,
   };

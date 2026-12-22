@@ -106,6 +106,8 @@ export interface Prediction {
   traits: Record<string, { shown: number; carried: number }>;
   personality: Record<string, number>;
   species: Record<Species, number>;
+  apt: Record<string, number>; // 적성이 B 이상일 확률 (계획 23)
+  hair: Record<string, number>; // 머리색 확률 (계획 23)
 }
 
 // 자리마다 엄마 2개 x 아빠 2개 = 4가지 경우를 센다 (돌연변이 빼고)
@@ -132,5 +134,18 @@ export function predict(mom: Genome, dad: Genome): Prediction {
     const n = Number(m) + Number(w) + Number(f);
     species[n > 1 ? 'mix' : m ? 'heavy' : w ? 'wing' : f ? 'ocean' : 'plain'] += 1 / 64;
   }
-  return { traits, personality, species };
+  // 적성 (계획 23): 더하는 자리 4가지 x 체형 보너스(+2)가 붙을 확률. 체형 자리와는 서로 독립
+  const pShown = (id: string) => shownBy(id).filter(Boolean).length / 4;
+  const bonusP: Record<string, number> = { hurdle: pShown('muscle'), fly: pShown('wing'), swim: pShown('fin'), run: (1 - pShown('muscle')) * (1 - pShown('wing')) * (1 - pShown('fin')) };
+  const apt: Record<string, number> = {};
+  for (const l of LOCI.filter((x) => x.kind === 'additive' && x.group !== 'potential')) {
+    const key = l.id.slice(4), b = bonusP[key] ?? 0;
+    apt[key] = combos(mom[l.id], dad[l.id]).reduce((sum, [x, y]) => {
+      const v = valueOf(l, x.id) + valueOf(l, y.id);
+      return sum + 0.25 * (b * Number(v + 2 >= 6) + (1 - b) * Number(v >= 6));
+    }, 0);
+  }
+  const hair: Record<string, number> = {};
+  for (const pair of combos(mom.hairColor, dad.hairColor)) { const id = shownId(LOCUS.get('hairColor')!, pair); hair[id] = (hair[id] ?? 0) + 0.25; }
+  return { traits, personality, species, apt, hair };
 }

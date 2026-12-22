@@ -1,9 +1,10 @@
 // 화면에 보일 글 만들기 (시험 있음). DOM 을 만지지 않는다
+import { growMult } from '../core/legacy';
 import { CHARACTERS } from '../data/characters';
 import { LOCI, PERSONALITY_NAMES, TRAIT_NAMES } from '../data/loci';
 import type { AptLetter, Genome, Phenotype } from '../core/genome';
 import { GRADE_NAMES, type Grade } from '../core/grades';
-import type { Athlete, GameState, Stat } from '../core/state';
+import type { Athlete, GameState, GeneRecord, Stat } from '../core/state';
 import type { Strategy } from '../core/race';
 import { statCap } from '../core/career';
 import { BIRTH_PITY } from '../core/birth';
@@ -106,7 +107,7 @@ export function geneRows(g: Genome): GeneRow[] {
 export const focusName = (f: string): string => (STAT_NAMES as Record<string, string>)[f] ?? APT_NAMES[f] ?? ({ recovery: '회복', events: '사건' } as Record<string, string>)[f] ?? f;
 
 export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: number; sub: number; fail: number } {
-  const m = trainMult(a, trainingBonus(s, a, stat));
+  const m = trainMult(a, trainingBonus(s, a, stat)) * growMult(a, stat);
   const cap = statCap(a, breakLevelOf(s, a));
   return {
     gain: Math.round(Math.min(TRAIN_MAIN * m, cap - a.career.stats[stat])),
@@ -136,3 +137,7 @@ export function fieldNote(counts: Record<Strategy, number>): string {
   if (n >= 5 && (counts.mid + counts.closer) / n >= 0.6) notes.push('혼잡 예상');
   return notes.join(' · ');
 }
+
+// 유전자 이름 (계획 19 보관함, 계획 23 합성에서도)
+export const geneName = (g: GeneRecord): string =>
+  g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name ?? '' : g.source === 'sample' ? '표본' : g.kin ? genericName(g.kin.id) : '은퇴 선수';

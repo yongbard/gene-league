@@ -100,3 +100,17 @@ test('적성(계획 13): 부위 없는 스피드형은 스프린트(run) +2, 부
   g.wing = [{ id: 'wing', dom: true }, { id: 'wing', dom: true }];
   expect(express(g).aptitude.run).toBe('C');
 });
+
+// 계획 23: 예측표에 적성(B 이상 확률)과 머리색
+test('predict: 적성은 B 이상이 될 확률, 머리색 확률 합 1', async () => {
+  const { predict } = await import('./genome');
+  const { baseGenome } = await import('./testGenomes');
+  const m = baseGenome(), d = baseGenome();
+  for (const k of ['apt_run', 'apt_swim', 'apt_fly', 'apt_hurdle', 'apt_short', 'apt_mile', 'apt_middle', 'apt_long']) { m[k] = [{ id: 'v4', dom: false }, { id: 'v4', dom: false }]; d[k] = [{ id: 'v0', dom: false }, { id: 'v0', dom: false }]; }
+  m.apt_mile = [{ id: 'v4', dom: false }, { id: 'v1', dom: false }];
+  d.apt_mile = [{ id: 'v1', dom: false }, { id: 'v2', dom: false }];
+  const p = predict(m, d);
+  expect(p.apt.middle).toBe(0); // 4 + 0 = 4 (D)
+  expect(p.apt.mile).toBeCloseTo(0.25); // 4+1, 4+2, 1+1, 1+2 중 4+2=6(B) 하나
+  expect(Object.values(p.hair).reduce((x, v) => x + v, 0)).toBeCloseTo(1);
+});

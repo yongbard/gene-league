@@ -5,6 +5,7 @@ import { express, randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame, type GameState, type GeneRecord } from './state';
 import type { Grade } from './grades';
+import { LOCI } from '../data/loci';
 
 function gene(s: GameState, usesLeft = 3, source: GeneRecord['source'] = 'retired', grade: Grade = 0): GeneRecord {
   const g: GeneRecord = { id: `g${s.nextId++}`, grade, genome: randomGenome(makeRng(s.nextId)), usesLeft, source, skills: ['lastSpurt'] };
@@ -182,4 +183,17 @@ test('가계도: 표본으로 합성하면 그 칸은 표본', () => {
   const r = breed(s, m.gene.id, 'g900');
   const kid = r.ok ? r.value.athlete! : null!;
   expect(kid.kin![1]).toMatchObject({ sample: true, grade: 1 });
+});
+
+test('계획 23: 돌연변이 전용 유전자가 처음 나오면 발견 기록에 남고 결과에 담김, 두 번째는 아님', () => {
+  const s = newGame(6);
+  s.funds = 1e6;
+  const l = LOCI.find((x) => x.pool.some((a) => a.mutationOnly))!, mid = l.pool.find((a) => a.mutationOnly)!.id;
+  const g = (id: string): GeneRecord => { const genome = randomGenome(makeRng(id.length)); genome[l.id] = [{ id: mid, dom: true }, { id: mid, dom: true }]; return { id, grade: 0, genome, usesLeft: 3, source: 'retired', skills: [] }; };
+  s.genes.push(g('ga'), g('gb'));
+  const r1 = breed(s, 'ga', 'gb');
+  expect(r1.ok && r1.value.found).toContain(mid);
+  expect(s.found).toContain(mid);
+  const r2 = breed(s, 'ga', 'gb');
+  expect(r2.ok && (r2.value.found ?? [])).not.toContain(mid);
 });

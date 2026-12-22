@@ -4,6 +4,7 @@ import { GEAR } from '../data/gear';
 import { EVENTS } from '../data/events';
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
+import { LEGACY_IDS } from './legacy';
 import { STRATEGIES } from './race';
 import { fitLab, STATS, type GameState } from './state';
 
@@ -55,6 +56,8 @@ const ids = (a: unknown) => Array.isArray(a) && a.length <= 32 && a.every((m) =>
 const validDaily = (d: unknown) => isObj(d) && ['day', 'week', 'attendDay'].every((k) => isInt(d[k], -1, 1e7)) && isInt(d.attendN, 0, 7)
   && counts(d.counts) && counts(d.wcounts) && ids(d.claimed) && ids(d.wclaimed);
 
+const MUTANTS = new Set(LOCI.flatMap((l) => l.pool.filter((a) => a.mutationOnly).map((a) => a.id)));
+
 function validRaceLive(r: unknown): boolean {
   if (!isObj(r) || !isInt(r.season, 1, 1e6) || !isInt(r.turn, 1, 24) || !isObj(r.strategies)) return false;
   const e = Object.entries(r.strategies);
@@ -74,6 +77,11 @@ function valid(x: unknown): x is GameState {
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
   if (x.marketBought !== undefined && !(Array.isArray(x.marketBought) && x.marketBought.every((m) => typeof m === 'string' && /^m\d{1,7}-\d{1,2}-\d$/.test(m)))) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
+  // 계획 23: 물려줄 것·발견 기록은 그 칸만 버림
+  for (const e of [...(x.athletes as Record<string, unknown>[]), ...(x.waiting as Record<string, unknown>[]), ...(x.genes as Record<string, unknown>[])]) {
+    if (e.legacy !== undefined && !(Array.isArray(e.legacy) && e.legacy.length <= 4 && e.legacy.every((k) => (LEGACY_IDS as readonly unknown[]).includes(k)))) delete e.legacy;
+  }
+  if (x.found !== undefined && !(Array.isArray(x.found) && x.found.length <= 64 && x.found.every((k) => MUTANTS.has(k as string)))) delete x.found;
   if (x.raceLive !== undefined && !validRaceLive(x.raceLive)) delete x.raceLive; // 진행 중 경기만 버림
   if (x.board !== undefined && !validBoard(x.board)) delete x.board; // 훈련 칸 코치만 버림 (다음에 새로 뽑힘)
   if (x.daily !== undefined && !validDaily(x.daily)) delete x.daily; // 임무 기록만 버림 (계획 19 검토: 저장 전체를 잃지 않게)

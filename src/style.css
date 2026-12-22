@@ -446,3 +446,23 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
 .sheet-x { position: absolute; top: 6px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-hi); background: var(--bg-deep); color: var(--dim); font-size: 18px; line-height: 1; cursor: pointer; }
 .box-sheet { padding-top: var(--gap-l); }
+
+/* 합성 (계획 23): 부모 두 칸 → 예측표 → 유전자 격자 */
+.parents { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--gap-s); }
+.parent { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 120px; padding: var(--gap-s); border-radius: var(--r-card); text-align: center;
+  background: var(--panel); border: 1px dashed var(--line-hi); }
+.parent.on { border: 1px solid var(--grade, var(--gold)); box-shadow: 0 0 14px color-mix(in srgb, var(--grade, var(--gold)) 35%, transparent); cursor: pointer; }
+.parent .gcard.small { width: 64px; margin: 0; }
+.parent b { font-size: var(--fs-s); }
+.parent small { font-size: var(--fs-xs); color: var(--dim); }
+.parent-empty { font: var(--fs-hero) var(--font-title); color: var(--dim); line-height: 1; }
+.parent-x { font: var(--fs-title) var(--font-title); color: var(--gold); }
+.predict { flex: none; margin-top: var(--gap-s); padding: var(--gap-s) var(--gap); border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); font-size: var(--fs-xs); }
+.predict p { margin: 2px 0; }
+.predict small { display: inline-block; min-width: 64px; color: var(--gold); }
+.apt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px var(--gap-s); }
+.apt-grid span { color: var(--dim); }
+.apt-grid b { color: var(--text); }
+.predict-hint { flex: none; margin: var(--gap-s) 0; }
+.synth-grid { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--gap-s); }
+.box-legacy { position: absolute; top: 2px; left: 4px; color: var(--gold-hi); font-size: var(--fs-s); }

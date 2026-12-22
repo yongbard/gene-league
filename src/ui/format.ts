@@ -24,8 +24,18 @@ const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e'
 export const gradeName = (g: Grade): string => GRADE_NAMES[g];
 export const gradeColor = (g: Grade): string => COLORS[g];
 
+// 일반 선수 이름 (12-22 사용자: "선수 a26" 대신): 성 + 두 글자. 고유 캐릭터는 두 글자라 안 겹침. id 해시라 저장에 칸이 필요 없음
+const SURNAMES = [...'김이박최정강조윤장임한오서신권황'];
+const GIVEN1 = [...'서하지도시예유수민주채은윤다아태현승준재'];
+const GIVEN2 = [...'린윤아준우은연원호진서율민희현빈결온성훈'];
+export function genericName(id: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return SURNAMES[h % 16] + GIVEN1[(h >>> 4) % GIVEN1.length] + GIVEN2[(h >>> 12) % GIVEN2.length];
+}
+
 export function athleteName(a: Athlete): string {
-  return a.characterId ? (CHARACTERS.find((c) => c.id === a.characterId)?.name ?? a.characterId) : `선수 ${a.id}`;
+  return a.characterId ? (CHARACTERS.find((c) => c.id === a.characterId)?.name ?? a.characterId) : genericName(a.id);
 }
 
 // id 로 이름: 내 선수(연구소·대기), 은퇴한 내 선수(코치 기록), 라이벌. 시즌 끝에 은퇴한 선수도 마지막 경기 화면에 이름이 나오게
@@ -33,10 +43,10 @@ export function personName(s: GameState, id: string): string {
   const mine = [...s.athletes, ...s.waiting].find((a) => a.id === id);
   if (mine) return athleteName(mine);
   const gone = s.retiredCoaches.find((c) => c.athleteId === id);
-  if (gone) return gone.characterId ? (CHARACTERS.find((c) => c.id === gone.characterId)?.name ?? gone.characterId) : `선수 ${id}`;
+  if (gone) return gone.characterId ? (CHARACTERS.find((c) => c.id === gone.characterId)?.name ?? gone.characterId) : genericName(id);
   for (const lab of s.rivals) {
     if (lab.ace.id === id) return `${lab.name} ${lab.ace.aceName}`;
-    if (lab.athletes.some((a) => a.id === id)) return `${lab.name} 선수`;
+    if (lab.athletes.some((a) => a.id === id)) return `${lab.name} ${genericName(id)}`;
   }
   return '다른 연구소 선수';
 }
@@ -52,7 +62,7 @@ export function aptRow(p: Phenotype): { group: string; items: [string, AptLetter
 }
 
 const LOCUS_NAMES: Record<string, string> = {
-  muscle: '근육형', wing: '날개', fin: '지느러미', hairStyle: '머리 모양', hairColor: '머리색', skin: '피부', personality: '성격',
+  muscle: '근육 (파워형)', wing: '날개 (기교형)', fin: '지느러미 (지구력형)', hairStyle: '머리 모양', hairColor: '머리색', skin: '피부', personality: '성격',
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [`trait${i}`, `특성 ${i}`])),
   ...Object.fromEntries([1, 2, 3].map((i) => [`potential${i}`, `잠재력 ${i}`])),
   ...Object.fromEntries(Object.entries(APT_NAMES).map(([k, v]) => [`apt_${k}`, `${v} 적성`])),
@@ -61,11 +71,24 @@ const ALLELE_NAMES: Record<string, string> = {
   muscle: '근육', noMuscle: '없음', wing: '날개', noWing: '없음', fin: '지느러미', noFin: '없음', none: '없음',
   ...TRAIT_NAMES, ...PERSONALITY_NAMES, ...Object.fromEntries([0, 1, 2, 3, 4].map((v) => [`v${v}`, String(v)])),
 };
-const alleleName = (id: string) => ALLELE_NAMES[id] ?? id;
+// 외모 유전자 한글 이름 (12-22: 유전자 표에 LPC 부품 영어 이름이 그대로 나오던 것). 머리색·피부에 같은 id(black 등)가 있어 자리별로
+const LOOK_NAMES: Record<string, Record<string, string>> = {
+  hairStyle: { buzzcut: '반삭', bob: '단발', pixie: '숏컷', spiked: '삐죽 머리', messy1: '부스스한 머리', curly_short: '짧은 곱슬', afro: '아프로',
+    long: '긴 머리', long_messy: '긴 부스스 머리', pigtails: '양갈래', idol: '아이돌 머리', bangs: '앞머리', swoop: '넘긴 머리' },
+  hairColor: { black: '검정', raven: '칠흑', dark_brown: '진갈색', chestnut: '밤색', dark_gray: '진회색', light_brown: '연갈색', orange: '주황',
+    ash: '애쉬', platinum: '백금', white: '흰색', gray: '회색', blonde: '금발', sandy: '모래색', strawberry: '딸기 금발', gold: '황금색',
+    ginger: '적갈색', carrot: '당근색', redhead: '붉은색', red: '빨강', rose: '장밋빛', pink: '분홍', purple: '보라', violet: '연보라',
+    navy: '남색', blue: '파랑', green: '초록' },
+  skin: { light: '밝은 피부', amber: '호박색', olive: '올리브', taupe: '회갈색', bronze: '구릿빛', brown: '갈색', black: '짙은 갈색',
+    blue: '푸른 피부', bright_green: '연두 피부', dark_green: '짙은 초록 피부', green: '초록 피부', lavender: '연보라 피부', pale_green: '연초록 피부',
+    fur_black: '검은 털', fur_brown: '갈색 털', fur_copper: '구리색 털', fur_gold: '금빛 털', fur_grey: '회색 털', fur_tan: '황갈색 털',
+    fur_white: '흰 털', zombie: '창백한 피부', zombie_green: '창백한 초록 피부' },
+};
+export const alleleName = (id: string, locus = ''): string => LOOK_NAMES[locus]?.[id] ?? ALLELE_NAMES[id] ?? id;
 
 export interface GeneRow { locus: string; group: string; a: string; b: string; shown: string; domA: boolean; domB: boolean }
 
-// 자리마다 두 유전자와 드러난 것 (외모는 LPC 부품 이름 그대로)
+// 자리마다 두 유전자와 드러난 것
 export function geneRows(g: Genome): GeneRow[] {
   return LOCI.map((l) => {
     const [a, b] = g[l.id];
@@ -74,8 +97,8 @@ export function geneRows(g: Genome): GeneRow[] {
       if (a.dom !== b.dom) shown = a.dom ? a.id : b.id;
       else shown = l.pool.findIndex((p) => p.id === a.id) <= l.pool.findIndex((p) => p.id === b.id) ? a.id : b.id;
     }
-    const value = l.kind === 'additive' ? String(Number(alleleName(a.id)) + Number(alleleName(b.id))) : alleleName(shown);
-    return { locus: LOCUS_NAMES[l.id] ?? l.id, group: l.group, a: alleleName(a.id), b: alleleName(b.id), shown: value, domA: a.dom, domB: b.dom };
+    const value = l.kind === 'additive' ? String(Number(alleleName(a.id)) + Number(alleleName(b.id))) : alleleName(shown, l.id);
+    return { locus: LOCUS_NAMES[l.id] ?? l.id, group: l.group, a: alleleName(a.id, l.id), b: alleleName(b.id, l.id), shown: value, domA: a.dom, domB: b.dom };
   });
 }
 

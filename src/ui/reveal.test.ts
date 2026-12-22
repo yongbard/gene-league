@@ -6,6 +6,7 @@ import { makeRng } from '../core/rng';
 import { makeAthlete, newGame } from '../core/state';
 import { CHARACTERS } from '../data/characters';
 import { birthReveal, capsuleSteps, pullReveal, sampleReveal } from './reveal';
+import { genericName } from './format';
 
 test('캡슐 예고: 영웅 이하는 그 색만, 유니크 이상은 반쯤 보라에서 한 단계씩 승급', () => {
   expect(capsuleSteps(2, 0.1)).toEqual([2]);
@@ -22,7 +23,7 @@ test('pullReveal: 고유 캐릭터는 큰 카드·기술 이름, 일반 선수�
   const [u, n] = pullReveal(s, [{ grade: 4, id: 'serin', result: 'new', pity: false }, { grade: 1, result: 'athlete', athleteId: a.id, pity: false }]);
   expect(u).toMatchObject({ grade: 4, shape: 'capsule', name: '세린', note: '새로!', skill: '상승 기류' });
   expect(u.big).toContain('gcard large');
-  expect(n).toMatchObject({ grade: 1, name: `선수 ${a.id}`, note: '연구소·대기 명단' });
+  expect(n).toMatchObject({ grade: 1, name: genericName(a.id), note: '연구소·대기 명단' });
   expect(n.big).toBeUndefined();
 });
 

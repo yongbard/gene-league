@@ -7,6 +7,8 @@ import { mountCards } from './card';
 import { mountStage } from './stage';
 import { navHtml } from './hud';
 import { newBoxCount } from './seen';
+import { guideHtml, markGuide } from './guide';
+import { prefs } from './prefs';
 import { closeReveal } from './reveal';
 
 export interface Screen {
@@ -63,7 +65,9 @@ function render(): void {
   app.innerHTML = `
     <main class="screen${screen.fit ? ' fit' : ''}${name !== shown ? ' screen-in' : ''}">${screen.render(state, decodeURIComponent(arg))}</main>
     ${toast && Date.now() < toastUntil ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
+    ${demo ? '' : guideHtml(name)}
     ${navHtml(tab, { box: newBoxCount(state), turn: state.pending.length })}`;
+  document.documentElement.classList.toggle('still', prefs().still);
   shown = name;
   mountCards(app);
   mountStage(app);
@@ -85,6 +89,7 @@ export function start(): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el) return;
     const [name, arg] = route();
+    if (el.dataset.act === 'guideOk') { markGuide(el.dataset.screen!); return render(); }
     const screen = screens[name] ?? screens.lab;
     const msg = screen.act?.(state, el.dataset.act!, el.dataset, decodeURIComponent(arg));
     if (msg) { toast = msg; toastUntil = Date.now() + 2500; setTimeout(render, 2600); }

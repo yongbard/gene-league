@@ -389,3 +389,10 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .attend-day.got { opacity: .55; }
 .attend-day em { position: absolute; inset: 0; display: grid; place-items: center; font: var(--fs-l) var(--font-title); font-style: normal; color: var(--ok-hi); rotate: -12deg; text-shadow: 0 2px 0 var(--bg-deep); }
 .mission-list > .btn-main { width: 100%; }
+/* 처음 안내 (계획 19): 하단 메뉴 위 말풍선 */
+.guide { position: fixed; left: var(--side); right: var(--side); top: calc(env(safe-area-inset-top) + 100px); z-index: 40; display: flex; align-items: center; gap: var(--gap-s); padding: var(--gap); border-radius: var(--r-card);
+  background: var(--panel-solid); border: 1px solid var(--gold); box-shadow: 0 8px 24px var(--shadow); animation: sheet-in var(--t-screen) ease-out; }
+.guide p { flex: 1; margin: 0; font-size: var(--fs-s); }
+.guide .btn-sub { flex: none; min-height: 40px; padding: 0 12px; }
+/* 연출 설정: 움직임 줄이기 켬 */
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }

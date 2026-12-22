@@ -397,3 +397,22 @@ test('검토: 턴을 넘기면 다음 턴 훈련 칸 코치를 미리 뽑아 둠
   endTurn(s, allRest(s));
   expect(s.board).toMatchObject({ season: s.season, turn: s.turn });
 });
+
+// 계획 21: 경기 결과는 "경기 시작" 뒤에. 미리보기는 상태를 안 바꾸고, 같은 스퍼트면 실제 턴과 같은 결과
+test('previewRace: 상태 그대로, 같은 스퍼트로 endTurn 하면 같은 경기', async () => {
+  const { previewRace } = await import('./turn');
+  const s = setup(2);
+  s.turn = 3;
+  const [a] = s.athletes;
+  const before = structuredClone(s);
+  const p = previewRace(s, {}, { [a.id]: 30 })!;
+  expect(s).toEqual(before);
+  const r = endTurn(s, {}, { [a.id]: 30 });
+  expect(r.ok && r.value.races[0].show.replay).toEqual(p.show.replay);
+  expect(r.ok && r.value.races[0].order).toEqual(p.order);
+});
+
+test('previewRace: 경기 턴이 아니면 null', async () => {
+  const { previewRace } = await import('./turn');
+  expect(previewRace(setup(1), {}, {})).toBeNull();
+});

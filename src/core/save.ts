@@ -4,6 +4,7 @@ import { GEAR } from '../data/gear';
 import { EVENTS } from '../data/events';
 import { LOCI } from '../data/loci';
 import { BIRTH_PITY } from './birth';
+import { STRATEGIES } from './race';
 import { fitLab, STATS, type GameState } from './state';
 
 export const SAVE_KEY = 'geneLeague.save.v1';
@@ -54,6 +55,12 @@ const ids = (a: unknown) => Array.isArray(a) && a.length <= 32 && a.every((m) =>
 const validDaily = (d: unknown) => isObj(d) && ['day', 'week', 'attendDay'].every((k) => isInt(d[k], -1, 1e7)) && isInt(d.attendN, 0, 7)
   && counts(d.counts) && counts(d.wcounts) && ids(d.claimed) && ids(d.wclaimed);
 
+function validRaceLive(r: unknown): boolean {
+  if (!isObj(r) || !isInt(r.season, 1, 1e6) || !isInt(r.turn, 1, 24) || !isObj(r.strategies)) return false;
+  const e = Object.entries(r.strategies);
+  return e.length <= 8 && e.every(([, v]) => STRATEGIES.includes(v as never));
+}
+
 function validBoard(b: unknown): boolean {
   if (!isObj(b) || !isInt(b.season, 1, 1e6) || !isInt(b.turn, 1, 24) || !isObj(b.spots)) return false;
   return Object.entries(b.spots).every(([k, v]) => STATS.includes(k as never) && Array.isArray(v) && v.length <= 32 && v.every(isStr));
@@ -67,6 +74,7 @@ function valid(x: unknown): x is GameState {
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
   if (x.marketBought !== undefined && !(Array.isArray(x.marketBought) && x.marketBought.every((m) => typeof m === 'string' && /^m\d{1,7}-\d{1,2}-\d$/.test(m)))) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
+  if (x.raceLive !== undefined && !validRaceLive(x.raceLive)) delete x.raceLive; // 진행 중 경기만 버림
   if (x.board !== undefined && !validBoard(x.board)) delete x.board; // 훈련 칸 코치만 버림 (다음에 새로 뽑힘)
   if (x.daily !== undefined && !validDaily(x.daily)) delete x.daily; // 임무 기록만 버림 (계획 19 검토: 저장 전체를 잃지 않게)
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;

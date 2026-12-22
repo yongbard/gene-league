@@ -5,7 +5,7 @@ import type { Genome } from './genome';
 import type { Grade } from './grades';
 import { makeRng, type Rng } from './rng';
 import { newRivals, type RivalLab } from './rivals';
-import type { Look } from './race';
+import type { Look, Strategy } from './race';
 
 export type Stat = 'speed' | 'stamina' | 'power' | 'guts' | 'wits';
 export const STATS: readonly Stat[] = ['speed', 'stamina', 'power', 'guts', 'wits'];
@@ -72,7 +72,10 @@ export interface GameState {
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
   daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
   board?: Board; // 이번 턴 훈련 칸에 놓인 코치 (계획 20). 지난 턴 것이면 새로 뽑음
+  raceLive?: RaceLive; // "경기 시작"을 누르고 아직 끝나지 않은 경기 (계획 21). 다시 열면 스퍼트 없이 결과
 }
+
+export interface RaceLive { season: number; turn: number; strategies: Record<string, Strategy> }
 
 export interface Board { season: number; turn: number; spots: Partial<Record<Stat, string[]>> }
 

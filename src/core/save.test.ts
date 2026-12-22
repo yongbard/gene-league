@@ -197,3 +197,14 @@ test('계획 20: 훈련 칸 코치(board)는 모양이 맞으면 그대로, 이�
     expect(l!.board).toBeUndefined();
   }
 });
+
+test('계획 21: 진행 중인 경기(raceLive)는 모양이 맞으면 그대로, 이상하면 그 칸만 버림', () => {
+  const st = memStore(), s = newGame(1);
+  s.raceLive = { season: 1, turn: 3, strategies: { a1: 'closer' } };
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  expect(load(st)!.raceLive).toEqual(s.raceLive);
+  for (const bad of [{ season: 1, turn: 3, strategies: { a1: 'fly' } }, { season: 1, turn: 99, strategies: {} }, 'x']) {
+    st.data[SAVE_KEY] = JSON.stringify({ ...s, raceLive: bad });
+    expect(load(st)!.raceLive).toBeUndefined();
+  }
+});

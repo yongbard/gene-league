@@ -16,6 +16,9 @@ import { buildCourse, makeRunner, makeScene, VIEWS, type RunnerMesh } from './sc
 import { runnerSheet } from './sprites';
 
 type RaceItem = TurnReport['races'][number];
+// 경기 중 스퍼트 (계획 21): 내 선수 id 와, 누르면 그 스퍼트로 다시 계산한 경기를 돌려주는 함수
+export interface Live { ids: string[]; spurt: (id: string, t: number) => RaceItem | null }
+const LINEUP_SECONDS = 2.5;
 const SLOW = 0.3;
 const CUT_SECONDS = 1.4, UNIQUE_SLOW = 1.3, PHOTO_HOLD = 1.2;
 
@@ -29,13 +32,13 @@ function overlay(): HTMLDivElement {
     <div class="rv-hud"></div><div class="rv-shot" hidden></div>
     <div class="rv-cut"><div class="rv-pic"></div><div><strong></strong><span></span></div></div>
     <div class="rv-bottom"><div class="rv-team"></div><div class="rv-say"></div></div>
-    <div class="rv-banner" hidden></div><div class="rv-result" hidden></div>`;
+    <div class="rv-banner" hidden></div><div class="rv-lineup" hidden></div><div class="rv-spurt"></div><div class="rv-result" hidden></div>`;
   document.body.append(el);
   return el;
 }
 
 // 차례로 재생. 덮개를 닫으면 끝남. WebGL 을 못 만들면 바로 끝남(턴 결과는 이미 화면에 있음)
-export async function watch(races: RaceItem[], nameOf: (id: string) => string): Promise<void> {
+export async function watch(races: RaceItem[], nameOf: (id: string) => string, live?: Live): Promise<void> {
   if (!races.length) return;
   const el = overlay();
   const canvas = el.querySelector('canvas')!;
@@ -49,7 +52,7 @@ export async function watch(races: RaceItem[], nameOf: (id: string) => string): 
   const onResize = () => engine.resize();
   addEventListener('resize', onResize);
   try {
-    for (let i = 0; i < races.length; i++) await playOne(engine, el, races[i], nameOf, i === races.length - 1);
+    for (let i = 0; i < races.length; i++) await playOne(engine, el, races[i], nameOf, i === races.length - 1, live);
   } finally {
     removeEventListener('resize', onResize);
     engine.stopRenderLoop();
@@ -58,8 +61,9 @@ export async function watch(races: RaceItem[], nameOf: (id: string) => string): 
   }
 }
 
-async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: (id: string) => string, last: boolean): Promise<void> {
-  const { show } = race, rp = show.replay;
+async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: (id: string) => string, last: boolean, live?: Live): Promise<void> {
+  const { show } = race;
+  let rp = show.replay;
   const n = rp.ids.length, L = rp.length, W = TRACK_UNITS / L;
   const label = (id: string) => race.labels[id] || nameOf(id);
   const runnerOf = (i: number) => show.runners.find((r) => r.id === rp.ids[i])!;
@@ -81,14 +85,24 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   hud.innerHTML = rp.ids.map((_, i) => `<i style="background:${gradeColor(runnerOf(i).grade)}" class="${mine[i] ? 'me' : ''}"></i>`).join('');
   const dots = [...hud.children] as HTMLElement[];
 
-  const lines = commentary(rp, (i) => label(rp.ids[i]), mine, skillName, show.event);
   const rate = playRate(rp, show.distance);
-  const winner = rp.finish.indexOf(Math.min(...rp.finish)), winT = rp.finish[winner];
-  const endT = Math.max(...rp.finish) + 1;
-  // 컷인: 내 선수의 능동 기술 + 누구든 고유 기술, 하나씩
-  const cutQueue = rp.skills.filter((k) => mine[k.i] || k.skillId.startsWith('u:'));
+  // 재생 기록에서 나오는 것: 스퍼트로 경기를 다시 계산하면 바꿔 끼움 (누른 시각 전까지는 같은 기록)
+  const derive = () => {
+    const winner = rp.finish.indexOf(Math.min(...rp.finish));
+    return { lines: commentary(rp, (i) => label(rp.ids[i]), mine, skillName, show.event), winner, winT: rp.finish[winner], endT: Math.max(...rp.finish) + 1,
+      // 컷인: 내 선수의 능동 기술 + 누구든 고유 기술, 하나씩
+      cutQueue: rp.skills.filter((k) => mine[k.i] || k.skillId.startsWith('u:')) };
+  };
+  let { lines, winner, winT, endT, cutQueue } = derive();
   const director = makeDirector();
-  let nextHit = 0, simT = 0, realT = 0, slowUntil = 0, holdUntil = 0, photoDone = !rp.photo, shown = '', snap = true;
+  // 출전표를 먼저 2.5초 (계획 21: 갑자기 시작하지 않게)
+  let nextHit = 0, simT = 0, realT = 0, slowUntil = 0, holdUntil = LINEUP_SECONDS, photoDone = !rp.photo, shown = '', snap = true, sayUntil = 0;
+  const lineup = $('.rv-lineup'), spurtEl = $('.rv-spurt');
+  lineup.innerHTML = `<b class="t">출전 선수</b>${rp.ids.map((id, i) => `<p class="${mine[i] ? 'me' : ''}"><i style="background:${gradeColor(runnerOf(i).grade)}"></i>${i + 1}레인 ${esc(label(id))}<small>${APT_NAMES[show.strategies[id]] ?? ''}</small></p>`).join('')}`;
+  lineup.hidden = false;
+  const liveIdx = live ? rp.ids.flatMap((id, i) => (live.ids.includes(id) ? [i] : [])) : [];
+  spurtEl.innerHTML = liveIdx.map((i) => `<button type="button" data-i="${i}"><b>${esc(label(rp.ids[i]))}</b><i class="rv-stam"><u></u></i><span>스퍼트</span></button>`).join('');
+  const spurtBtns = [...spurtEl.querySelectorAll<HTMLButtonElement>('button')];
   let focus: { i: number; name: string; until: number } | null = null, nextCut = 0, done = false, ending = false;
   const camPos = new Vector3(), camTgt = new Vector3(), curTgt = new Vector3();
 
@@ -111,7 +125,7 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       if (done) return;
       done = true;
       engine.stopRenderLoop();
-      skip.hidden = true; cut.classList.remove('on'); shotEl.hidden = true; banner.hidden = true;
+      skip.hidden = true; cut.classList.remove('on'); shotEl.hidden = true; banner.hidden = true; lineup.hidden = true; spurtEl.innerHTML = '';
       const order = race.order;
       const rows = order.slice(0, 5).map((id, i) => [i + 1, id] as const);
       for (const m of [...race.mine].sort((a, b) => a.place - b.place)) if (m.place > 5) rows.push([m.place, m.athleteId]);
@@ -125,6 +139,21 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       result.querySelector<HTMLButtonElement>('.rv-next')!.onclick = () => { scene.dispose(); resolve(); };
     };
     skip.onclick = finish;
+    for (const b of spurtBtns) b.onclick = () => {
+      const i = Number(b.dataset.i);
+      if (b.disabled || simT <= 0 || simT >= rp.finish[i]) return;
+      const next = live!.spurt(rp.ids[i], Math.round(simT * 10) / 10);
+      b.disabled = true; b.classList.add('on');
+      if (!next) return;
+      race = next; rp = next.show.replay;
+      ({ lines, winner, winT, endT, cutQueue } = derive());
+      nextCut = cutQueue.findIndex((k) => k.t > simT); if (nextCut < 0) nextCut = cutQueue.length;
+      nextHit = (rp.hits ?? []).filter((h) => h.t <= simT).length;
+      photoDone = !rp.photo || simT >= winT;
+      focus = { i, name: label(rp.ids[i]), until: realT + 1.2 };
+      say.textContent = `${label(rp.ids[i])} 스퍼트!`; sayUntil = realT + 1.5;
+      el.classList.add('rv-rush'); setTimeout(() => el.classList.remove('rv-rush'), 900);
+    };
 
     engine.runRenderLoop(() => {
       if (done) return;
@@ -165,7 +194,15 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       const rank = (i: number) => 1 + xs.filter((_, j) => j !== i && ahead(j, i)).length;
       const mineIdx = mine.flatMap((m, i) => (m ? [i] : []));
       team.textContent = `우리 연구소: ${mineIdx.map((i) => `${label(rp.ids[i])} ${rank(i)}위`).join(' · ')}`;
-      say.textContent = [...lines].reverse().find((c) => c.t <= simT)?.text ?? '';
+      if (realT >= sayUntil) say.textContent = [...lines].reverse().find((c) => c.t <= simT)?.text ?? '';
+      if (!lineup.hidden && realT >= LINEUP_SECONDS) lineup.hidden = true;
+      // 스퍼트 버튼 옆 남은 지구력 (기록 프레임)
+      const fr = rp.hp?.[Math.min(rp.hp.length - 1, Math.floor(simT / rp.step))];
+      for (const b of spurtBtns) {
+        const i = Number(b.dataset.i);
+        b.querySelector<HTMLElement>('u')!.style.width = `${Math.round((fr?.[i] ?? 1) * 100)}%`;
+        if (simT >= rp.finish[i] || simT >= winT) b.disabled = true;
+      }
 
       const shot = director.shot(xs, sorted[0] / TRACK_UNITS, rdt, focus);
       const V = VIEWS[shot.view];

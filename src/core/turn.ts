@@ -106,10 +106,10 @@ function validate(s: GameState, actions: Record<string, Action>): string | null 
   return null;
 }
 
-function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Record<string, Strategy | undefined>, report: TurnReport): void {
+function runRace(s: GameState, race: RaceDef, mine: Athlete[], strategies: Record<string, Strategy | undefined>, report: TurnReport, spurts: Record<string, number>): void {
   const rivals = rivalEntrants(s, race);
   const entrants = [...mine.map((a) => entrantOf(s, a, race, 'me', strategies[a.id])), ...rivals];
-  const res = simulateRace(s.rng, race, entrants);
+  const res = simulateRace(s.rng, race, entrants, spurts);
   const labels: Record<string, string> = Object.fromEntries(mine.map((a) => [a.id, '']));
   for (const lab of s.rivals) {
     for (const a of lab.athletes) labels[a.id] = `${lab.name} 선수`;
@@ -182,7 +182,8 @@ function seasonEnd(s: GameState): NonNullable<TurnReport['seasonEnd']> {
   return { retired, targets, gems: 300, league: { rank, from, to: s.league } };
 }
 
-export function endTurn(s: GameState, actions: Record<string, Action>): Result<TurnReport> {
+// spurts: 내 선수 id → 스퍼트 버튼을 누른 경기 시각 (계획 21)
+export function endTurn(s: GameState, actions: Record<string, Action>, spurts: Record<string, number> = {}): Result<TurnReport> {
   const bad = validate(s, actions);
   if (bad) return { ok: false, reason: bad };
 
@@ -203,7 +204,7 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
     } else racers.push(a);
   }
   const picked = Object.fromEntries(Object.entries(actions).map(([id, act]) => [id, act.kind === 'race' ? act.strategy : undefined]));
-  if (race && racers.length) runRace(s, race, racers, picked, report);
+  if (race && racers.length) runRace(s, race, racers, picked, report, spurts);
   rivalTurn(s);
 
   for (const a of s.athletes) {
@@ -222,6 +223,13 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   }
   boardOf(s); // 다음 턴 훈련 칸 코치를 지금 뽑아 저장에 남김 (검토: 화면을 그릴 때 뽑으면 다시 열어 새로 뽑을 수 있음)
   return { ok: true, value: report };
+}
+
+// 경기 미리보기 (계획 21): 상태를 복사해 턴을 넘겨 본 경기. 같은 행동·스퍼트로 endTurn 하면 같은 결과 (시드 난수)
+export function previewRace(s: GameState, actions: Record<string, Action>, spurts: Record<string, number>): TurnReport['races'][number] | null {
+  if (!raceToday(s)) return null;
+  const r = endTurn(structuredClone(s), actions, spurts);
+  return r.ok ? r.value.races[0] ?? null : null;
 }
 
 export function resolveEvent(s: GameState, athleteId: string, option: 0 | 1): Result<void> {

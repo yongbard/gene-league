@@ -30,7 +30,7 @@ function playTurn(s: GameState): { wins: number; rank?: number } {
 function manage(s: GameState, stat: { births: number; pulls: number; top: Grade }): void {
   while (s.gems >= 1000) {
     while (freeSeats(s) < 10 && s.waiting.length) toGene(s, s.waiting[0].id);
-    const r = pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+    const r = pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
     if (!r.ok) break;
     stat.pulls += 10;
   }

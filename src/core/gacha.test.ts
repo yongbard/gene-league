@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
-import { buy, dailyPickup, dayNumber, pull, type Banner } from './gacha';
+import { buy, dailyPickups, dayNumber, pull, type Banner } from './gacha';
 import { express, randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame } from './state';
 
-const ATH: Banner = { kind: 'athlete', pickupId: 'serin' };
-const COACH: Banner = { kind: 'coach', pickupId: 'c30' };
+const ATH: Banner = { kind: 'athlete', pickupIds: ['serin'] };
+const COACH: Banner = { kind: 'coach', pickupIds: ['c30'] };
 
 test('재화 부족 → 거절, 상태 그대로', () => {
   const s = newGame(1); s.gems = 999;
@@ -28,8 +28,8 @@ test('대기 명단이 넘칠 10연차 → 거절, 상태 그대로', () => {
 
 test('픽업이 그 배너 종류가 아니면 거절', () => {
   const s = newGame(1);
-  expect(pull(s, { kind: 'athlete', pickupId: 'c01' }, 1).ok).toBe(false);
-  expect(pull(s, { kind: 'coach', pickupId: 'serin' }, 1).ok).toBe(false);
+  expect(pull(s, { kind: 'athlete', pickupIds: ['c01'] }, 1).ok).toBe(false);
+  expect(pull(s, { kind: 'coach', pickupIds: ['serin'] }, 1).ok).toBe(false);
 });
 
 test('1회: 재화 100 빠지고, 낮은 등급이면 선수가 생김', () => {
@@ -103,7 +103,7 @@ test('상점: 코인 부족 거절, 초월 이상은 팔지 않음, 사면 결�
 
 test('픽업은 유니크 이상만 (낮은 등급 코치 픽업 거절)', () => {
   const s = newGame(9);
-  expect(pull(s, { kind: 'coach', pickupId: 'c01' }, 10).ok).toBe(false);
+  expect(pull(s, { kind: 'coach', pickupIds: ['c01'] }, 10).ok).toBe(false);
 });
 
 test('10연차 도중 천장: 게이지 190 이면 10번째, 195 면 5번째가 픽업, 이어서 계속 셈', () => {
@@ -119,19 +119,49 @@ test('10연차 도중 천장: 게이지 190 이면 10번째, 195 면 5번째가 
   expect(s.pity.athlete).toBe(5);
 });
 
-test('오늘의 픽업: 하루에 한 번 바뀌고, 후보를 다 돌면 처음으로, 모두 유니크 ~ 신화', () => {
+test('오늘의 픽업 3명 (12-22 사용자): 유니크·전설·신화 한 명씩, 등급마다 하루에 한 번 바뀌고 다 돌면 처음으로', () => {
   const day = dayNumber(new Date(2026, 11, 21, 12));
-  expect(dailyPickup('athlete', day)).toBe(dailyPickup('athlete', day));
-  expect(dailyPickup('athlete', day + 1)).not.toBe(dailyPickup('athlete', day));
-  const n = CHARACTERS.filter((c) => c.grade >= 4 && c.grade <= 6).length;
-  expect(dailyPickup('athlete', day + n)).toBe(dailyPickup('athlete', day));
-  expect(dailyPickup('coach', day + 5)).toBe(dailyPickup('coach', day));
-  for (let d = 0; d < 30; d++) {
-    for (const [kind, pool] of [['athlete', CHARACTERS], ['coach', COACHES]] as const) {
-      const g = pool.find((x) => x.id === dailyPickup(kind, day + d))!.grade;
-      expect(g >= 4 && g <= 6).toBe(true);
-    }
+  const grade = (id: string) => [...CHARACTERS, ...COACHES].find((x) => x.id === id)!.grade;
+  for (const kind of ['athlete', 'coach'] as const) {
+    for (let d = 0; d < 30; d++) expect(dailyPickups(kind, day + d).map(grade)).toEqual([4, 5, 6]);
   }
+  expect(dailyPickups('athlete', day)).toEqual(dailyPickups('athlete', day));
+  const n = CHARACTERS.filter((c) => c.grade === 4).length;
+  expect(dailyPickups('athlete', day + 1)[0]).not.toBe(dailyPickups('athlete', day)[0]);
+  expect(dailyPickups('athlete', day + n)[0]).toBe(dailyPickups('athlete', day)[0]);
+});
+
+test('픽업 3명이면 나온 등급의 픽업이 80% 남짓 (선수 전설)', () => {
+  const s = newGame(11); s.gems = 1e9;
+  const ids = dailyPickups('athlete', 0);
+  let same = 0, hit = 0;
+  for (let i = 0; i < 3000; i++) {
+    s.athletes = []; s.waiting = []; s.charBreak = {}; s.pity.athlete = 0;
+    const r = pull(s, { kind: 'athlete', pickupIds: ids }, 10);
+    for (const it of r.ok ? r.value : []) if (it.grade === 5) { same++; if (it.id === ids[1]) hit++; }
+  }
+  expect(same).toBeGreaterThan(150); // 전설 0.8% x 3만 번
+  expect(hit / same).toBeGreaterThan(0.72);
+});
+
+test('픽업 3명일 때 천장은 셋 중 하나', () => {
+  const s = newGame(12); s.gems = 1e9;
+  const ids = dailyPickups('athlete', 0);
+  const got = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    s.athletes = []; s.waiting = []; s.pity.athlete = 199;
+    const r = pull(s, { kind: 'athlete', pickupIds: ids }, 1);
+    expect(r.ok && r.value[0].pity).toBe(true);
+    if (r.ok) got.add(r.value[0].id!);
+  }
+  expect([...got].every((id) => ids.includes(id))).toBe(true);
+  expect(got.size).toBe(3);
+});
+
+test('픽업 중 하나라도 뽑기 대상이 아니면 거절', () => {
+  const s = newGame(13); s.gems = 1e9;
+  expect(pull(s, { kind: 'athlete', pickupIds: ['serin', 'c01'] }, 1).ok).toBe(false);
+  expect(pull(s, { kind: 'athlete', pickupIds: [] }, 1).ok).toBe(false);
 });
 
 test('날 번호: 그 기기의 0시에 바뀜', () => {
@@ -143,13 +173,13 @@ test('오늘 픽업 배너로 뽑기가 됨', () => {
   const s = newGame(3);
   s.gems = 1100;
   const day = dayNumber(new Date());
-  expect(pull(s, { kind: 'athlete', pickupId: dailyPickup('athlete', day) }, 10).ok).toBe(true);
-  expect(pull(s, { kind: 'coach', pickupId: dailyPickup('coach', day) }, 1).ok).toBe(true);
+  expect(pull(s, { kind: 'athlete', pickupIds: dailyPickups('athlete', day) }, 10).ok).toBe(true);
+  expect(pull(s, { kind: 'coach', pickupIds: dailyPickups('coach', day) }, 1).ok).toBe(true);
 });
 
 test('픽업과 같은 등급이 나오면 80% 는 픽업, 나머지 20% 는 그 등급에서 고르게 (코치 유니크 3명이면 0.8 + 0.2/3) (12-22 사용자: 고유 캐릭터 300명이라 픽업을 노릴 수 있게)', () => {
   const s = newGame(8); s.gems = 1e9;
-  const b: Banner = { kind: 'coach', pickupId: 'c26' }; // 유니크 코치 3명 중 하나
+  const b: Banner = { kind: 'coach', pickupIds: ['c26'] }; // 유니크 코치 3명 중 하나
   let same = 0, hit = 0;
   for (let i = 0; i < 400000; i++) {
     s.pity.coach = 0;

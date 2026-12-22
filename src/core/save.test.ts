@@ -12,7 +12,7 @@ function memStore(): Store & { data: Record<string, string> } {
 
 test('저장 → 불러오기 하면 같은 상태, 같은 다음 난수', () => {
   const st = memStore(), s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   expect(save(st, s)).toBe(true);
   const l = load(st)!;
   expect(l).toEqual(s);
@@ -49,7 +49,7 @@ test('저장소가 예외를 던져도 멈추지 않음', () => {
 
 test('exportSave → importSave 왕복, 아무 글이나 넣으면 null', () => {
   const s = newGame(3);
-  pull(s, { kind: 'coach', pickupId: 'c30' }, 10);
+  pull(s, { kind: 'coach', pickupIds: ['c30'] }, 10);
   expect(importSave(exportSave(s))).toEqual(s);
   expect(importSave('hello')).toBeNull();
   expect(importSave('')).toBeNull();
@@ -58,7 +58,7 @@ test('exportSave → importSave 왕복, 아무 글이나 넣으면 null', () => 
 test('범위 밖 천장 단계, 객체 아닌 선수, 자리가 빠진 유전체 → null (나중에 멈추지 않게)', () => {
   const st = memStore();
   const s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   st.data[SAVE_KEY] = JSON.stringify({ ...s, pity: { ...s.pity, birthStep: 6 } });
   expect(load(st)).toBeNull();
   st.data[SAVE_KEY] = JSON.stringify({ ...s, athletes: [42] });
@@ -74,7 +74,7 @@ test('범위 밖 천장 단계, 객체 아닌 선수, 자리가 빠진 유전체
 test('커리어가 빠진 선수, 시즌·턴이 없는 저장 → null', () => {
   const st = memStore();
   const s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   const noCareer = structuredClone(s) as unknown as { athletes: Record<string, unknown>[] };
   delete noCareer.athletes[0].career;
   st.data[SAVE_KEY] = JSON.stringify(noCareer);
@@ -87,7 +87,7 @@ test('커리어가 빠진 선수, 시즌·턴이 없는 저장 → null', () => 
 test('기술 목록이 없는 유전자 → null', () => {
   const st = memStore();
   const s = newGame(1);
-  s.genes.push({ id: 'g1', grade: 0, genome: structuredClone(s.athletes[0]?.genome ?? (pull(s, { kind: 'athlete', pickupId: 'serin' }, 1), s.athletes[0].genome)), usesLeft: 3, source: 'retired', skills: [] });
+  s.genes.push({ id: 'g1', grade: 0, genome: structuredClone(s.athletes[0]?.genome ?? (pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 1), s.athletes[0].genome)), usesLeft: 3, source: 'retired', skills: [] });
   st.data[SAVE_KEY] = JSON.stringify(s);
   expect(load(st)).not.toBeNull();
   const bad = structuredClone(s) as unknown as { genes: Record<string, unknown>[] };
@@ -98,7 +98,7 @@ test('기술 목록이 없는 유전자 → null', () => {
 
 test('붙여 넣은 저장의 이상한 값(글자 끼워 넣기·범위 밖) → null', () => {
   const s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   s.retiredCoaches.push({ id: 'rc1', grade: 0, athleteId: 'x', focus: 'speed' });
   s.genes.push({ id: 'g1', grade: 0, genome: structuredClone(s.athletes[0].genome), usesLeft: 3, source: 'retired', skills: [] });
   s.charBreak.serin = 0; s.coachBreak.c01 = 1;
@@ -125,7 +125,7 @@ test('붙여 넣은 저장의 이상한 값(글자 끼워 넣기·범위 밖) �
 
 test('옛 목표 모양(tier), 리그 범위 밖, 점수표 없음 → null', () => {
   const s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   expect(importSave(exportSave(s))).not.toBeNull();
   const bad: ((x: any) => void)[] = [
     (x) => { x.athletes[0].career.target = { tier: 'any', place: 5, met: false }; },
@@ -137,7 +137,7 @@ test('옛 목표 모양(tier), 리그 범위 밖, 점수표 없음 → null', ()
 
 test('가계도(kin): 옛 저장(없음)은 열리고, 이상한 가계도는 거절', () => {
   const s = newGame(1);
-  pull(s, { kind: 'athlete', pickupId: 'serin' }, 10);
+  pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
   expect(importSave(exportSave(s))).not.toBeNull();
   const node = (o: object = {}) => ({ id: 'a1', grade: 0, look: { species: 'plain', hairStyle: 'bob', hairColor: 'black', skin: 'light', body: 'male', uniform: 'blue', wing: false, fin: false }, ...o });
   const ok = structuredClone(s);

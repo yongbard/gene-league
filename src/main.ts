@@ -5,6 +5,7 @@ import './style.css';
 import './ui/lab';
 import './ui/athlete';
 import './ui/menu';
+import './ui/missions';
 import './ui/turn';
 import './ui/races';
 import './ui/synth';

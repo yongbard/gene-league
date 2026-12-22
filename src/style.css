@@ -364,3 +364,28 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .sheet-btns > * { flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; font-size: var(--fs-s); }
 .sheet-btns .btn-main { flex: 1.3; min-height: 46px; font-size: var(--fs-m); }
 .box-sheet > .btn-sub { width: 100%; margin-top: 4px; min-height: 40px; }
+/* 임무·출석 (계획 19) */
+.tabs3 { flex: none; }
+.tabs3 a { position: relative; flex: 1; text-align: center; min-height: 40px; display: grid; place-items: center; background: var(--bg-deep); border: 1px solid var(--line); border-radius: var(--r-s); font-size: var(--fs-s); }
+.tabs3 a.on { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--ink-dark); border-color: var(--gold); font-weight: 700; }
+.tabs3 em.dot { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger); color: var(--text); font: 11px/18px var(--font-title); font-style: normal; text-align: center; }
+.mission-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: var(--gap-s); scrollbar-width: none; }
+.mission { display: flex; align-items: center; gap: var(--gap-s); padding: 10px var(--gap); margin: 0 0 var(--gap-s); border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); }
+.mission.ready { border-color: var(--gold); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 35%, transparent); }
+.mission.got { opacity: .55; }
+.mission-body { flex: 1; min-width: 0; }
+.mission-body b { font-size: var(--fs-s); }
+.mission-body small { font-size: var(--fs-xs); color: var(--dim); }
+.mission .bar { margin: 4px 0 2px; }
+.mission .btn-main, .mission .btn-sub { flex: none; min-height: 40px; width: 74px; padding: 0; font-size: var(--fs-s); box-shadow: 0 3px 0 var(--gold-edge); }
+.mission .btn-sub { box-shadow: 0 3px 0 var(--bg-deep); }
+.reward { display: inline-flex; align-items: center; gap: 2px; font: var(--fs-s) var(--font-title); white-space: nowrap; }
+.reward .ico { width: 16px; height: 16px; }
+.attend-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap-s); margin-bottom: var(--gap); }
+.attend-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: var(--r-card); background: var(--panel); border: 1px solid var(--line); }
+.attend-day small { color: var(--dim); font-size: var(--fs-xs); }
+.attend-day.today { border-color: var(--gold); box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 45%, transparent); }
+.attend-day.big { grid-column: span 2; background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 25%, var(--panel-solid)), var(--panel-solid)); }
+.attend-day.got { opacity: .55; }
+.attend-day em { position: absolute; inset: 0; display: grid; place-items: center; font: var(--fs-l) var(--font-title); font-style: normal; color: var(--ok-hi); rotate: -12deg; text-shadow: 0 2px 0 var(--bg-deep); }
+.mission-list > .btn-main { width: 100%; }

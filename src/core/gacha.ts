@@ -10,6 +10,7 @@ import { freeSeats, makeAthlete, placeAthlete, type GameState, type Result } fro
 
 export const PULL_COST = 100;
 export const PITY_MAX = 200;
+export const PICKUP_RATE = 0.8; // 픽업 등급이 나오면 이 확률로 픽업 (12-22 사용자: 300명이라 0.5 → 0.8)
 export const SHOP_PRICE: readonly number[] = [10, 20, 40, 80, 200, 400, 800];
 
 export interface Banner { kind: 'athlete' | 'coach'; pickupId: string }
@@ -18,7 +19,7 @@ export interface PullItem { grade: Grade; id?: string; result: 'new' | 'break' |
 type Def = CharacterDef | CoachDef;
 
 function chooseDef(s: GameState, pool: readonly Def[], grade: Grade, pickup: Def): Def {
-  if (pickup.grade === grade && rand(s.rng) < 0.5) return pickup;
+  if (pickup.grade === grade && rand(s.rng) < PICKUP_RATE) return pickup;
   const same = pool.filter((d) => d.grade === grade);
   return same[randInt(s.rng, same.length)];
 }

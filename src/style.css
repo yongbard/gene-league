@@ -196,39 +196,60 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .kin.none { justify-content: center; min-height: 96px; color: var(--dim); font-size: 12px; border: 1px dashed var(--line); border-radius: 8px; }
 /* 무대 효과 층 (계획 18): 부모 상자를 가득 채우고 누름은 통과 */
 .stage-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-/* 연구소 홈 (계획 18, 시안 2번) */
-.season { display: flex; align-items: center; gap: var(--gap); margin: var(--gap-xs) 0; }
+/* 연구소 홈 (계획 18, 계획 19: 한 화면·대표 2명·메뉴 버튼·임무·출석) */
+.lobby-bar { display: flex; align-items: center; gap: 6px; }
+.lobby-bar .hud { flex: 1; margin: 0; flex-wrap: nowrap; }
+.lobby-bar .hud-k { display: none; }
+.lobby-bar .hud-chip { min-width: 0; }
+.menu-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); color: var(--gold); }
+.season { display: flex; align-items: center; gap: var(--gap); margin: var(--gap-s) 0 var(--gap-xs); flex: none; }
+.season .league-badge, .season .league-badge .ico { width: 38px; height: 38px; }
 .season-body { flex: 1; min-width: 0; }
-.season-name { font-size: var(--fs-title); line-height: 1.2; }
-.hero { position: relative; height: 380px; margin: 0 calc(-1 * var(--side)); overflow: hidden; }
-.hero-art { position: absolute; left: 0; right: 0; top: 4px; display: flex; justify-content: center; z-index: 1; }
-.hero .gcard.large { width: min(320px, 86%); margin: 0; padding: 0; background: none; overflow: visible; filter: drop-shadow(0 10px 16px var(--shadow)); }
-.hero .gcard.large:has(> canvas) { width: 256px; margin-top: 40px; }
-.hero .gcard > .art, .hero .gcard > canvas { background: none; }
-.hero .gcard .spark { display: none; }
-.hero-plate { position: absolute; left: var(--side); bottom: var(--gap); z-index: 2; max-width: 62%; text-shadow: 0 2px 0 var(--bg-deep), 0 0 12px var(--bg-deep); }
-.hero-name { font-size: var(--fs-hero); line-height: 1.1; margin-top: var(--gap-xs); }
-.hero-info { font-size: var(--fs-s); color: var(--text); opacity: .85; }
-.hero-cond { position: absolute; right: var(--side); bottom: calc(var(--gap) + 4px); z-index: 2; width: 120px; text-align: right; font-size: var(--fs-xs); text-shadow: 0 1px 2px var(--bg-deep); }
-.hero-cond .hp { height: 10px; margin: 4px 0 2px; border: 1px solid var(--line-hi); }
+.season-name { font-size: var(--fs-l); line-height: 1.2; }
+.season .sub { font-size: var(--fs-xs); }
+.hero-wrap { position: relative; flex: 1; min-height: 170px; margin: 0 calc(-1 * var(--side)); }
+.hero { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.hero-art { position: absolute; bottom: 60px; z-index: 1; }
+.hero-art .gcard.large { width: min(82cqw, 100cqh - 64px); margin: 0; padding: 0; background: none; overflow: visible; filter: drop-shadow(0 10px 16px var(--shadow)); }
+.hero-art .gcard > .art, .hero-art .gcard > canvas { background: none; }
+.hero-art .gcard .spark { display: none; }
+.hero-art.l { left: 50%; transform: translateX(-50%); }
+.hero.duo .hero-art.l { left: -2%; transform: none; z-index: 2; }
+.hero.duo .hero-art.l .gcard.large { width: min(68cqw, 100cqh - 64px); }
+.hero.duo .hero-art.r { right: 0; bottom: 72px; }
+.hero.duo .hero-art.r .gcard.large { width: min(58cqw, 100cqh - 84px); }
+.hero-art .gcard.large:has(> canvas) { image-rendering: pixelated; }
+.hero-plate { position: absolute; bottom: 6px; z-index: 3; max-width: 48%; text-shadow: 0 2px 0 var(--bg-deep), 0 0 12px var(--bg-deep); }
+.hero-plate.l { left: var(--side); }
+.hero-plate.r { right: var(--side); text-align: right; }
+.hero-plate .bar { width: 110px; height: 6px; margin-top: 3px; }
+.hero-plate.r .bar { margin-left: auto; }
+.hero:not(.duo) .hero-plate.l { max-width: 80%; }
+.hero-name { font-size: 26px; line-height: 1.1; margin-top: 2px; }
+.hero-info { font-size: var(--fs-xs); color: var(--text); opacity: .85; }
 .hp i { background: linear-gradient(90deg, var(--ok), var(--ok-hi)); }
 .cond-0, .cond-1 { color: var(--danger); } .cond-2 { color: var(--text); } .cond-3, .cond-4 { color: var(--ok-hi); }
-.hero.empty { height: 260px; display: grid; place-items: center; }
+.hero.empty { display: grid; place-items: center; }
 .hero-empty { position: relative; z-index: 1; color: var(--dim); font-family: var(--font-title); }
-.next-race { display: flex; align-items: center; gap: var(--gap); padding: 10px var(--gap); background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 18%, transparent), var(--panel) 60%); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
-.next-race > .ico { width: 36px; height: 36px; color: var(--gold); }
+.lobby-side { position: absolute; left: var(--side); top: var(--gap-s); z-index: 4; display: flex; flex-direction: column; gap: var(--gap-s); }
+.side-btn { position: relative; width: 48px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; text-shadow: 0 1px 2px var(--bg-deep); }
+.side-btn .ico { width: 42px; height: 42px; padding: 8px; border-radius: 12px; background: linear-gradient(180deg, var(--panel-hi), var(--panel-solid)); border: 1px solid var(--line-hi); color: var(--gold); box-shadow: 0 3px 0 var(--bg-deep); }
+.side-btn em.dot, .menu-btn em.dot { position: absolute; top: -5px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: var(--text); font: 11px/18px var(--font-title); font-style: normal; text-align: center; border: 2px solid var(--bg); }
+.next-race { flex: none; display: flex; align-items: center; gap: var(--gap); padding: 6px var(--gap); margin: var(--gap-xs) 0; background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 18%, transparent), var(--panel) 60%); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.next-race > .ico { width: 32px; height: 32px; color: var(--gold); }
 .next-race small { display: block; font-size: var(--fs-xs); color: var(--gold); }
-.next-race b { font-size: var(--fs-l); font-weight: 400; }
+.next-race b { font-size: var(--fs-m); font-weight: 400; }
 .next-race .when { margin-left: auto; text-align: center; font-size: var(--fs-xs); color: var(--dim); }
 .next-race .when b { display: block; color: var(--text); font-size: var(--fs-title); line-height: 1; }
-.roster { display: flex; gap: var(--gap-xs); overflow-x: auto; padding: var(--gap-s) 2px; scrollbar-width: none; }
+.roster { flex: none; display: flex; gap: var(--gap-xs); overflow-x: auto; padding: var(--gap-xs) 2px; scrollbar-width: none; }
 .mini { flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 0; cursor: pointer; }
 .mini .gcard.small { transition: transform var(--t-fast); }
 .mini.on .gcard.small { outline: 2px solid var(--text); outline-offset: 2px; }
 .mini:active .gcard.small { transform: scale(.94); }
 .mini .bar { width: 60px; margin: 2px 0 0; height: 4px; }
 .mini-name { font-size: var(--fs-xs); white-space: nowrap; }
-a.btn-main { width: 100%; margin: var(--gap) 0 var(--gap-xs); text-align: center; }
+a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: center; }
+.screen.fit .notice { flex: none; margin: var(--gap-xs) 0; padding: 6px var(--gap); }
 /* 훈련 (계획 18): 선수 고르기 줄 → 한 명 판 → 큰 훈련 버튼 */
 .pick-row { display: flex; gap: var(--gap-xs); overflow-x: auto; padding: var(--gap-s) 2px; scrollbar-width: none; }
 .pick-row .mini { position: relative; }

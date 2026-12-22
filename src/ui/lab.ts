@@ -7,7 +7,9 @@ import { express } from '../core/genome';
 import type { Athlete, GameState } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard } from './card';
-import { featuredAthlete, setFeatured } from './featured';
+import { featuredPair, setFeatured } from './featured';
+import { today } from './missions';
+import { attendReady, missionsReady } from '../core/daily';
 import { athleteName, gradeColor, gradeName, SPECIES_NAMES } from './format';
 import { leagueBadge, moneyBar } from './hud';
 import { icon } from './icons';
@@ -33,17 +35,22 @@ function seasonLine(s: GameState): string {
   return first ? `첫 정규전까지 ${first.turn - s.turn}턴` : '';
 }
 
-function hero(a: Athlete | undefined): string {
-  if (!a) return `<section class="hero empty">${stageHtml(0)}<p class="hero-empty">아직 연구소에 선수가 없어요</p></section>`;
+const plate = (a: Athlete, side: 'l' | 'r') => {
   const p = express(a.genome), c = a.career;
   const skill = CHARACTERS.find((x) => x.id === a.characterId)?.skill;
-  return `<section class="hero">${stageHtml(a.grade)}
-    <div class="hero-art">${athleteCard(a, 'large')}</div>
-    <a class="hero-plate" href="#athlete/${esc(a.id)}"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
-      <div class="hero-name t">${esc(athleteName(a))}</div>
-      <div class="hero-info">${SPECIES_NAMES[p.species]} · ${phase(a)}${skill ? ` · 대표 기술 ${esc(skill)}` : ` · ${c.season}/${c.length}시즌`}</div></a>
-    <div class="hero-cond">컨디션 <b class="cond-${c.condition}">${CONDITION[c.condition]}</b>${c.injured ? ` · 부상 ${c.injured}턴` : ''}${c.slump ? ' · 슬럼프' : ''}
-      <div class="bar hp"><i style="width:${c.hp}%"></i></div>체력 ${Math.round(c.hp)}</div>
+  return `<a class="hero-plate ${side}" href="#athlete/${esc(a.id)}"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
+    <div class="hero-name t">${esc(athleteName(a))}</div>
+    <div class="hero-info">${SPECIES_NAMES[p.species]} · ${skill ? `대표 기술 ${esc(skill)}` : phase(a)}</div>
+    <div class="bar hp"><i style="width:${c.hp}%"></i></div></a>`;
+};
+
+// 대표 2명 (계획 19): 왼쪽이 앞(크게), 오른쪽은 조금 작게 뒤. 무대 빛은 높은 등급 쪽
+function hero(pair: Athlete[]): string {
+  if (!pair.length) return `<section class="hero empty">${stageHtml(0)}<p class="hero-empty">아직 연구소에 선수가 없어요</p></section>`;
+  const top = Math.max(...pair.map((a) => a.grade)) as Athlete['grade'];
+  return `<section class="hero${pair.length > 1 ? ' duo' : ''}">${stageHtml(top)}
+    ${pair.map((a, i) => `<div class="hero-art ${i ? 'r' : 'l'}">${athleteCard(a, 'large')}</div>`).join('')}
+    ${pair.map((a, i) => plate(a, i ? 'r' : 'l')).join('')}
   </section>`;
 }
 
@@ -59,26 +66,30 @@ const mini = (a: Athlete, on: boolean) => `<button class="mini${on ? ' on' : ''}
   <span class="bar hp"><i style="width:${a.career.hp}%"></i></span><span class="mini-name">${esc(athleteName(a))}</span></button>`;
 
 export function labHtml(s: GameState): string {
-  const a = featuredAthlete(s);
-  const left = unchosenCount(s);
-  return `${moneyBar(s)}
+  const pair = featuredPair(s);
+  const left = unchosenCount(s), day = today();
+  const missions = missionsReady(s, day), attend = attendReady(s, day);
+  const dot = (on: number | boolean) => (on ? `<em class="dot">${on === true ? '!' : on}</em>` : '');
+  return `<div class="lobby-bar">${moneyBar(s)}<a class="menu-btn" href="#menu" aria-label="메뉴">${icon('menu')}</a></div>
     <a class="season" href="#league">${leagueBadge(s.league)}<div class="season-body">
       <div class="t season-name">${LEAGUE_NAMES[s.league]} · 시즌 ${s.season}</div>
       <div class="sub">${SEASON_TURNS}턴 중 ${s.turn}턴${seasonLine(s) ? ` · ${seasonLine(s)}` : ''}</div>
       <div class="bar"><i style="width:${(s.turn / SEASON_TURNS) * 100}%"></i></div></div></a>
-    ${hero(a)}
-    ${a ? nextRaceHtml(s) : ''}
-    ${s.athletes.length ? `<div class="roster">${s.athletes.map((x) => mini(x, x === a)).join('')}</div>` : ''}
+    <div class="hero-wrap">${hero(pair)}
+      <div class="lobby-side"><a href="#missions" class="side-btn">${icon('mission')}<span>임무</span>${dot(missions)}</a>
+        <a href="#missions/attend" class="side-btn">${icon('gift')}<span>출석</span>${dot(attend)}</a></div></div>
+    ${pair.length ? nextRaceHtml(s) : ''}
+    ${s.athletes.length ? `<div class="roster">${s.athletes.map((x) => mini(x, pair.includes(x))).join('')}</div>` : ''}
     ${s.pending.length ? `<a class="notice" href="#turn">일이 생겼어요! (${s.pending.length})</a>` : ''}
-    ${a ? `<a class="btn-main" href="#turn">훈련하러 가기${left ? ` <small>${left}명 안 골랐어요</small>` : ''}</a>`
-      : '<a class="btn-main" href="#gacha">뽑기로 첫 선수 데려오기</a>'}
-    <a class="link" href="#genes">대기실 ${s.waiting.length}명 · 유전자 ${s.genes.length}개</a>`;
+    ${pair.length ? `<a class="btn-main" href="#turn">훈련하러 가기${left ? ` <small>${left}명 안 골랐어요</small>` : ''}</a>`
+      : '<a class="btn-main" href="#gacha">뽑기로 첫 선수 데려오기</a>'}`;
 }
 
 register('lab', {
   title: '연구소',
+  fit: true,
   render: labHtml,
-  act(_s, act, data) {
-    if (act === 'feature') setFeatured(data.id!);
+  act(s, act, data) {
+    if (act === 'feature') setFeatured(data.id!, s);
   },
 });

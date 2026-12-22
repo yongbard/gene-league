@@ -26,6 +26,7 @@ export interface Entrant {
   skills: string[];
   look: Look;
   characterId?: string; // 컷인 카드 그림
+  hp?: number; // 경기 전 체력 0 ~ 100 (계획 20). 없으면 가득
 }
 
 export type { Strategy };
@@ -100,7 +101,7 @@ export function entrantOf(s: GameState, a: Athlete, race: RaceDef, owner = 'me',
     id: a.id, owner, stats: { ...a.career.stats }, aptitude: p.aptitude, condition: a.career.condition,
     raceMult: raceMult(a), extraMult: owner !== 'me' ? 1 : race.event === 'mixed' // 혼합은 세 구간 종목 코치의 평균
       ? (['run', 'swim', 'fly'] as const).reduce((m, ev) => m + eventCoachMult(s, a, ev), 0) / 3 : eventCoachMult(s, a, race.event),
-    grade: a.grade, characterId: a.characterId, ...(a.gear && { gear: a.gear }), strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner),
+    grade: a.grade, characterId: a.characterId, ...(a.gear && { gear: a.gear }), strategy, personality: p.personality, traits: p.traits, skills: [...a.career.skills], look: lookOf(a, owner), hp: a.career.hp,
   };
 }
 

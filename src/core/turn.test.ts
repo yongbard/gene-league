@@ -3,7 +3,7 @@ import { EVENTS } from '../data/events';
 import { randomGenome } from './genome';
 import { makeRng } from './rng';
 import { makeAthlete, newGame, type GameState } from './state';
-import { availableRaces, endTurn, resolveEvent, setTargets, type Action } from './turn';
+import { endTurn, raceToday, resolveEvent, setTargets, type Action } from './turn';
 import { strategyOf } from './race';
 import { rivalEntrants } from './rivals';
 import { leagueRaces } from '../data/races';
@@ -18,7 +18,8 @@ function setup(n = 2): GameState {
   }
   return s;
 }
-const allRest = (s: GameState): Record<string, Action> => Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'rest' } as Action]));
+// 경기 날(계획 20)에는 행동 없이 모두 출전
+const allRest = (s: GameState): Record<string, Action> => (raceToday(s) ? {} : Object.fromEntries(s.athletes.map((a) => [a.id, { kind: 'rest' } as Action])));
 
 test('부상 선수는 훈련을 넣어도 휴식, 부상 턴 -1', () => {
   const s = setup(1);
@@ -42,12 +43,45 @@ test('다른 리그 경기, 이번 턴이 아닌 경기 → 거절, 상태 그�
   expect(s).toEqual(before);
 });
 
-test('체력 30 미만이면 경기 목록에 없음', () => {
-  const s = setup(1);
+test('계획 20: 경기 턴에는 행동을 안 골라도 다치지 않은 선수 모두 경기 (체력이 낮아도)', () => {
+  const s = setup(2);
   s.turn = 3;
-  expect(availableRaces(s, s.athletes[0]).map((r) => r.id)).toEqual(['L0-3']);
-  s.athletes[0].career.hp = 29;
-  expect(availableRaces(s, s.athletes[0])).toEqual([]);
+  expect(raceToday(s)?.id).toBe('L0-3');
+  const [a, b] = s.athletes;
+  b.career.hp = 5;
+  const r = endTurn(s, {});
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(r.value.races.map((x) => x.raceId)).toEqual(['L0-3']);
+  expect(r.value.races[0].mine.map((m) => m.athleteId).sort()).toEqual([a.id, b.id].sort());
+  expect(raceToday(s)).toBeUndefined(); // 턴 4
+});
+
+test('계획 20: 경기 턴에 훈련·휴식은 거절, 경기가 없는 턴에 경기도 거절', () => {
+  const s = setup(1);
+  const [a] = s.athletes;
+  s.turn = 3;
+  const before = structuredClone(s);
+  expect(endTurn(s, { [a.id]: { kind: 'train', stat: 'speed' } })).toEqual({ ok: false, reason: '경기 날에는 경기만 해요' });
+  expect(endTurn(s, { [a.id]: { kind: 'rest' } }).ok).toBe(false);
+  s.turn = 4;
+  expect(endTurn(s, { [a.id]: { kind: 'race', raceId: 'L0-3' } }).ok).toBe(false);
+  s.turn = 3;
+  expect(s).toEqual(before);
+});
+
+test('계획 20: 경기 턴에 다친 선수는 쉬고, 둘 다 다치면 경기 없이 넘어감', () => {
+  const s = setup(2);
+  const [a, b] = s.athletes;
+  s.turn = 3;
+  a.career.injured = 2;
+  const r = endTurn(s, {});
+  expect(r.ok && r.value.races[0].mine.map((m) => m.athleteId)).toEqual([b.id]);
+  s.turn = 6;
+  b.career.injured = 3;
+  const r2 = endTurn(s, {});
+  expect(r2.ok && r2.value.races).toEqual([]);
+  expect(s.turn).toBe(7);
 });
 
 test('사건이 남아 있으면 거절, resolveEvent 뒤에는 진행', () => {
@@ -106,7 +140,8 @@ test('턴 24 를 넘기면 시즌 끝: 시즌 +1, 턴 1, 재화 +300, 커리어 
   if (!r.ok) return;
   expect(s.season).toBe(2);
   expect(s.turn).toBe(1);
-  expect(s.gems).toBe(gems + 300);
+  expect(s.gems).toBeGreaterThanOrEqual(gems + 300); // 계획 20: 턴 24 컵 상금·시즌 탐험도 더해짐
+  expect(r.value.seasonEnd!.gems).toBe(300);
   expect(r.value.seasonEnd!.retired).toEqual([old.id]);
   expect(s.athletes.map((a) => a.id)).toEqual([young.id]);
   expect(s.genes.length).toBe(1);
@@ -340,20 +375,12 @@ test('일정: 정규전에 허들 2경기 ("허들 레이스")', () => {
   expect(hs.every((r) => r.rivalChallenge || r.name.includes('허들 레이스'))).toBe(true); // 도전전은 도전전 이름
 });
 
-test('탐험 행동(계획 11): 턴 결과에 탐험 보상이 담기고, 훈련·경기는 안 함', () => {
+test('계획 20: 탐험 행동은 없음, 시즌이 바뀔 때 남은 선수마다 한 번 탐험', () => {
   const s = setup(2);
   const [a, b] = s.athletes;
-  const r = endTurn(s, { [a.id]: { kind: 'explore' }, [b.id]: { kind: 'rest' } });
-  expect(r.ok).toBe(true);
-  if (!r.ok) return;
-  expect(r.value.explores.map((x) => x.athleteId)).toEqual([a.id]);
-  expect(r.value.trained).toHaveLength(0);
-  expect(r.value.races).toHaveLength(0);
-});
-
-test('탐험은 체력 20 이상만 (검토: 체력 0 으로 끝없이 탐험하지 않게)', () => {
-  const s = setup(1);
-  const [a] = s.athletes;
-  a.career.hp = 10;
-  expect(endTurn(s, { [a.id]: { kind: 'explore' } })).toEqual({ ok: false, reason: '체력이 모자라 탐험 못 함' });
+  expect(endTurn(s, { [a.id]: { kind: 'explore' } as never, [b.id]: { kind: 'rest' } })).toEqual({ ok: false, reason: '없는 행동' });
+  s.turn = 24;
+  a.career.season = 8;
+  const r = endTurn(s, {});
+  expect(r.ok && r.value.explores.map((x) => x.athleteId)).toEqual([b.id]); // 은퇴한 선수는 안 함
 });

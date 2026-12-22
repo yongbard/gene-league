@@ -5,7 +5,7 @@ import { express } from './genome';
 import type { Grade } from './grades';
 import { rand, randInt } from './rng';
 import { addHint } from './skills';
-import type { Athlete, GameState, Result, Stat } from './state';
+import { STATS, type Athlete, type Board, type GameState, type Result, type Stat } from './state';
 
 export interface CoachInfo { id: string; grade: Grade; kind: 'training' | 'event' | 'support'; focus: string; breakLevel: number }
 
@@ -33,9 +33,33 @@ function coachesOf(s: GameState, a: Athlete): CoachInfo[] {
   return a.career.coaches.flatMap((id) => (id ? [coachInfo(s, id)].filter((c): c is CoachInfo => c !== null) : []));
 }
 
+// 훈련 칸 코치 (계획 20): 턴마다 연구소 선수들의 코치를 칸에 놓음. 15% 는 쉬고, 훈련형은 절반은 제 능력 칸
+export function boardOf(s: GameState): Board {
+  if (s.board && s.board.season === s.season && s.board.turn === s.turn) return s.board;
+  const spots: Board['spots'] = {};
+  for (const c of labCoaches(s)) {
+    if (rand(s.rng) < 0.15) continue;
+    const at = c.kind === 'training' && rand(s.rng) < 0.5 ? (c.focus as Stat) : STATS[randInt(s.rng, STATS.length)];
+    (spots[at] ??= []).push(c.id);
+  }
+  return (s.board = { season: s.season, turn: s.turn, spots });
+}
+
+// 연구소 선수 코치 칸에 지금 있는 코치 (칸에서 빠진 코치는 이번 턴 칸에 있어도 안 셈)
+function labCoaches(s: GameState): CoachInfo[] {
+  const ids = [...new Set(s.athletes.flatMap((a) => a.career.coaches).filter((id): id is string => !!id))];
+  return ids.map((id) => coachInfo(s, id)).filter((c): c is CoachInfo => c !== null);
+}
+
+export function coachesAt(s: GameState, stat: Stat): CoachInfo[] {
+  const lab = labCoaches(s);
+  return (boardOf(s).spots[stat] ?? []).map((id) => lab.find((c) => c.id === id)).filter((c): c is CoachInfo => !!c);
+}
+
+// 칸에 있으면 0.1, 훈련형이 제 능력 칸이면 + 0.1 + 0.05 등급 + 0.05 돌파. 그 선수와 친밀도 80 이상이면 x1.5
 export function trainingBonus(s: GameState, a: Athlete, stat: Stat): number {
-  return coachesOf(s, a).filter((c) => c.kind === 'training' && c.focus === stat)
-    .reduce((sum, c) => sum + (0.1 + 0.05 * c.grade + 0.05 * c.breakLevel) * ((a.career.friendship[c.id] ?? 0) >= 80 ? 1.5 : 1), 0);
+  return coachesAt(s, stat).reduce((sum, c) => sum
+    + (0.1 + (c.kind === 'training' && c.focus === stat ? 0.1 + 0.05 * c.grade + 0.05 * c.breakLevel : 0)) * ((a.career.friendship[c.id] ?? 0) >= 80 ? 1.5 : 1), 0);
 }
 
 export function recoveryBonus(s: GameState, a: Athlete): number {
@@ -51,13 +75,13 @@ export function eventCoachMult(s: GameState, a: Athlete, event: string): number 
     .reduce((m, c) => m * (1 + 0.02 + 0.005 * c.grade), 1);
 }
 
-// 그 능력을 맡은 코치와 친밀도 +5(사교적 x1.5), 20% 로 코치 사건 → 그 능력 일반 기술 힌트
+// 그 칸 코치와 친밀도 +5(사교적 x1.5). 그 능력을 맡은 훈련형 코치는 20% 로 코치 사건 → 그 능력 일반 기술 힌트
 export function afterTraining(s: GameState, a: Athlete, stat: Stat): string[] {
   const gain = express(a.genome).personality === 'social' ? 7.5 : 5;
   const hints: string[] = [];
-  for (const c of coachesOf(s, a).filter((x) => x.kind === 'training' && x.focus === stat)) {
+  for (const c of coachesAt(s, stat)) {
     a.career.friendship[c.id] = Math.min(100, (a.career.friendship[c.id] ?? 0) + gain);
-    if (rand(s.rng) < 0.2) {
+    if (c.kind === 'training' && c.focus === stat && rand(s.rng) < 0.2) {
       const pool = SKILLS.filter((k) => k.kind === 'general' && k.tag === stat);
       const id = pool[randInt(s.rng, pool.length)].id;
       addHint(a, id);

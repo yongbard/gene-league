@@ -184,3 +184,16 @@ test('계획 20: 연구소에 5명 있던 예전 저장은 불러올 때 등급 
   expect(l.athletes.map((a) => a.grade)).toEqual([4, 3]);
   expect(l.waiting).toHaveLength(3);
 });
+
+test('계획 20: 훈련 칸 코치(board)는 모양이 맞으면 그대로, 이상하면 그 칸만 버리고 열림', () => {
+  const st = memStore(), s = newGame(1);
+  s.board = { season: 1, turn: 1, spots: { speed: ['c01'] } };
+  st.data[SAVE_KEY] = JSON.stringify(s);
+  expect(load(st)!.board).toEqual(s.board);
+  for (const bad of [{ season: 'x', turn: 1, spots: {} }, { season: 1, turn: 1, spots: { jump: ['c01'] } }, { season: 1, turn: 1, spots: { speed: [1] } }, { season: 1, turn: 1, spots: { speed: Array(40).fill('c01') } }]) {
+    st.data[SAVE_KEY] = JSON.stringify({ ...s, board: bad });
+    const l = load(st);
+    expect(l).not.toBeNull();
+    expect(l!.board).toBeUndefined();
+  }
+});

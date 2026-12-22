@@ -71,7 +71,10 @@ export interface GameState {
   standings: Record<string, number>; // 이번 시즌 연구소 점수 ('me' + 라이벌 id)
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
   daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
+  board?: Board; // 이번 턴 훈련 칸에 놓인 코치 (계획 20). 지난 턴 것이면 새로 뽑음
 }
+
+export interface Board { season: number; turn: number; spots: Partial<Record<Stat, string[]>> }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { retire } from './birth';
-import { afterTraining, assignCoach, coachInfo, eventCoachMult, recoveryBonus, trainingBonus } from './coaching';
-import { makeAthlete, newGame, type GameState } from './state';
+import { afterTraining, assignCoach, boardOf, coachInfo, eventCoachMult, recoveryBonus, trainingBonus } from './coaching';
+import { makeAthlete, newGame, type Board, type GameState } from './state';
 import { baseGenome } from './testGenomes';
 import { entrantOf } from './race';
 import { leagueRaces } from '../data/races';
@@ -40,29 +40,80 @@ test('null 이면 칸을 비움', () => {
   expect(a.career.coaches).toEqual([null, null, null]);
 });
 
-test('훈련형 영웅(3) 1돌 코치가 지구력 훈련에 0.1 + 0.15 + 0.05 = 0.3, 다른 능력엔 0', () => {
+// 계획 20: 코치는 턴마다 훈련 칸에 놓이고(board), 그 칸에서 훈련하는 선수는 누구든 보너스
+const put = (s: GameState, spots: Board['spots']) => { s.board = { season: s.season, turn: s.turn, spots }; };
+
+test('칸에 놓인 코치: 있으면 0.1, 훈련형이 제 능력 칸이면 + 0.1 + 0.15 + 0.05 = 0.4, 없는 칸은 0', () => {
   const { s, a } = setup();
   assignCoach(s, a.id, 0, 'c22');
-  expect(trainingBonus(s, a, 'stamina')).toBeCloseTo(0.3);
-  expect(trainingBonus(s, a, 'speed')).toBe(0);
+  assignCoach(s, a.id, 1, 'c03');
+  put(s, { stamina: ['c22'], speed: ['c03'] });
+  expect(trainingBonus(s, a, 'stamina')).toBeCloseTo(0.4);
+  expect(trainingBonus(s, a, 'speed')).toBeCloseTo(0.1);
+  expect(trainingBonus(s, a, 'power')).toBe(0);
+});
+
+test('코치가 몰린 칸은 더해짐, 다른 선수 코치가 놓인 칸도 같이 씀, 연구소 선수 칸에서 빠진 코치는 안 셈', () => {
+  const { s, a, b } = setup();
+  assignCoach(s, a.id, 0, 'c22');
+  assignCoach(s, b.id, 0, 'c01');
+  put(s, { stamina: ['c22', 'c01'] });
+  expect(trainingBonus(s, b, 'stamina')).toBeCloseTo(0.5);
+  assignCoach(s, b.id, 0, null);
+  expect(trainingBonus(s, b, 'stamina')).toBeCloseTo(0.4);
 });
 
 test('친밀도 80 이상이면 그 코치 보너스 x1.5', () => {
   const { s, a } = setup();
   assignCoach(s, a.id, 0, 'c22');
+  put(s, { stamina: ['c22'] });
   a.career.friendship.c22 = 80;
-  expect(trainingBonus(s, a, 'stamina')).toBeCloseTo(0.45);
+  expect(trainingBonus(s, a, 'stamina')).toBeCloseTo(0.6);
 });
 
-test('afterTraining: 친밀도 +5, 사교적이면 +7.5, 최대 100', () => {
+test('boardOf: 없으면 뽑고, 같은 턴엔 그대로(난수도 안 씀), 턴이 바뀌면 새로. 연구소 선수 코치만, 한 코치는 한 칸', () => {
+  const { s, a, b } = setup();
+  assignCoach(s, a.id, 0, 'c22');
+  assignCoach(s, a.id, 1, 'c01');
+  assignCoach(s, b.id, 0, 'c03');
+  const first = boardOf(s);
+  const rng = structuredClone(s.rng);
+  expect(boardOf(s)).toBe(first);
+  expect(s.rng).toEqual(rng);
+  const ids = Object.values(first.spots).flat();
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids.every((id) => ['c22', 'c01', 'c03'].includes(id))).toBe(true);
+  s.turn++;
+  expect(boardOf(s)).not.toBe(first);
+  expect(boardOf(s).turn).toBe(s.turn);
+});
+
+test('boardOf: 코치는 약 15% 쉬고, 훈련형은 절반 넘게 제 능력 칸', () => {
   const { s, a } = setup();
   assignCoach(s, a.id, 0, 'c22');
+  let away = 0, home = 0;
+  for (let i = 0; i < 2000; i++) {
+    s.turn = (i % 24) + 1; s.season = 1 + Math.floor(i / 24);
+    const spots = boardOf(s).spots;
+    if (!Object.values(spots).flat().length) away++;
+    if (spots.stamina?.includes('c22')) home++;
+  }
+  expect(away / 2000).toBeGreaterThan(0.12);
+  expect(away / 2000).toBeLessThan(0.18);
+  expect(home / 2000).toBeGreaterThan(0.5);
+});
+
+test('afterTraining: 그 칸 코치 친밀도 +5, 사교적이면 +7.5, 최대 100, 다른 칸 코치는 그대로', () => {
+  const { s, a } = setup();
+  assignCoach(s, a.id, 0, 'c22');
+  put(s, { stamina: ['c22'] });
   afterTraining(s, a, 'stamina');
   expect(a.career.friendship.c22).toBe(5);
   afterTraining(s, a, 'speed');
   expect(a.career.friendship.c22).toBe(5);
   const t = setup('social');
   assignCoach(t.s, t.a.id, 0, 'c22');
+  put(t.s, { stamina: ['c22'] });
   afterTraining(t.s, t.a, 'stamina');
   expect(t.a.career.friendship.c22).toBe(7.5);
   t.a.career.friendship.c22 = 99;
@@ -73,6 +124,7 @@ test('afterTraining: 친밀도 +5, 사교적이면 +7.5, 최대 100', () => {
 test('afterTraining: 코치 사건은 약 20%, 힌트는 그 능력 기술', () => {
   const { s, a } = setup();
   assignCoach(s, a.id, 0, 'c22');
+  put(s, { stamina: ['c22'] });
   let n = 0;
   for (let i = 0; i < 2000; i++) {
     const hints = afterTraining(s, a, 'stamina');

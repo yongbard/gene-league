@@ -9,12 +9,16 @@ import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
 import { esc } from './app';
 import { athleteCard, cardHtml, defCard, glowOf, mountCards } from './card';
+import { mountStage, stageHtml } from './stage';
 import { athleteName, gradeColor, gradeName } from './format';
 
 // name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
 export interface RevealItem { grade: Grade; shape: 'capsule' | 'box'; card: string; big?: string; name: string; note: string; skill?: string }
 
-export const RESULT: Record<PullItem['result'], string> = { new: '새로!', break: '돌파', coins: '코인', athlete: '연구소·대기 명단' };
+export const RESULT: Record<PullItem['result'], string> = { new: 'NEW', break: '돌파 +1', coins: '코인으로', athlete: '연구소 합류' };
+
+// 카드 위 띠는 NEW·돌파·코인만 (일반 선수가 어디로 갔는지는 띠 없이)
+const BADGES = new Set([RESULT.new, RESULT.break, RESULT.coins]);
 
 // 유니크 이상은 반쯤 보라로 떴다가 한 단계씩 오름
 export function capsuleSteps(grade: Grade, roll: number): Grade[] {
@@ -39,12 +43,13 @@ function defItem(id: string, grade: Grade, note: string): RevealItem {
 export function pullReveal(s: GameState, items: PullItem[]): RevealItem[] {
   return items.map((it) => {
     const a = it.athleteId && [...s.athletes, ...s.waiting].find((x) => x.id === it.athleteId);
-    return a ? athleteItem(a, RESULT[it.result]) : defItem(it.id!, it.grade, RESULT[it.result]);
+    if (!a) return defItem(it.id!, it.grade, RESULT[it.result]);
+    return athleteItem(a, it.result === 'athlete' && !s.athletes.includes(a) ? '대기실로' : RESULT[it.result]);
   });
 }
 
 export function birthReveal(s: GameState, out: BirthOutcome): RevealItem {
-  const note = out.dup === 'break' ? '돌파!' : out.dup === 'coins' ? '코인' : '새로!';
+  const note = RESULT[out.dup ?? 'new'];
   return out.athlete ? athleteItem(out.athlete, note) : defItem(out.character!, out.grade, note);
 }
 
@@ -55,7 +60,12 @@ export function sampleReveal(s: GameState, geneId: string): RevealItem | null {
   return { grade: g.grade, shape: 'box', card: cardHtml({ grade: g.grade, look }, 'small'), name: '표본', note: `${gradeName(g.grade)} 표본` };
 }
 
-// 덮개: 캡슐 줄 → 모두 열림 → 유니크 이상 큰 카드 하나씩 → 확인. 화면을 누르면 다음 단계, 건너뛰기는 결과 줄로
+// 유니크 이상 등장 화면 (계획 18): 무대 효과 위 큰 카드, 등급 표, 이름, 대표 기술 띠
+export const bigHtml = (it: RevealItem): string => `${stageHtml(it.grade, 'big')}<div class="rvl-big-card">${it.big}</div>
+  <span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span><strong class="t">${esc(it.name)}</strong>
+  ${it.skill ? `<em class="rvl-skill">${esc(it.skill)}</em>` : ''}<span class="rvl-note">${esc(it.note)}</span>`;
+
+// 덮개: 캡슐이 떨어짐 → 흔들리며 등급 빛 → 카드 뒤집기 → 유니크 이상 화면 가득 → 결과 + 확인. 화면을 누르면 다음 단계, 건너뛰기는 결과로
 const STEP = 450, STAGGER = 120, OPEN = 300;
 let open: { el: HTMLElement; timers: number[]; done: () => void } | null = null;
 
@@ -74,10 +84,10 @@ export function reveal(items: RevealItem[]): Promise<void> {
     const el = document.createElement('div');
     el.className = 'rvl';
     el.innerHTML = `<button class="rvl-skip">건너뛰기</button>
-      <div class="rvl-row${items.length > 1 ? ' many' : ''}">${items.map((it) => `<div class="rvl-slot">
+      <div class="rvl-row${items.length > 1 ? ' many' : ''}">${items.map((it, i) => `<div class="rvl-slot" style="--i:${i}">
         <div class="rvl-cap ${it.shape}"></div>
-        <div class="rvl-res">${it.card}<b>${esc(it.name)}</b><small>${esc(it.note)}</small></div></div>`).join('')}</div>
-      <div class="rvl-big" hidden></div><button class="rvl-ok primary" hidden>확인</button>`;
+        <div class="rvl-res">${it.card}${BADGES.has(it.note) ? `<span class="rvl-note">${esc(it.note)}</span>` : ''}<b>${esc(it.name)}</b></div></div>`).join('')}</div>
+      <div class="rvl-big" hidden></div><button class="rvl-ok btn-main" hidden>확인</button>`;
     document.body.appendChild(el);
     mountCards(el);
     const o: NonNullable<typeof open> = { el, timers: [], done };
@@ -104,9 +114,10 @@ export function reveal(items: RevealItem[]): Promise<void> {
       phase = 'big';
       const it = bigs[bigAt], box = el.querySelector<HTMLElement>('.rvl-big')!;
       box.style.setProperty('--g', glowOf(it.grade));
-      box.innerHTML = `${it.big}<strong>${esc(it.name)}</strong><span>${gradeName(it.grade)} · ${esc(it.note)}</span>${it.skill ? `<em>${esc(it.skill)}</em>` : ''}`;
+      box.innerHTML = bigHtml(it);
       box.hidden = false;
       mountCards(box);
+      mountStage(box);
     };
     const openAll = (skipBig: boolean) => {
       o.timers.forEach(clearTimeout);

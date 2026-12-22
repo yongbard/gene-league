@@ -1,5 +1,6 @@
 /* 폰 세로 기준 (390 x 844). 가로 넘침 없게, 좌우 여백 16px. 값은 src/tokens.css (계획 18 새 단장) */
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; color: var(--text); font: var(--fs-m)/1.5 var(--font-body); overflow-x: hidden; }
 body { background: radial-gradient(ellipse 120% 50% at 50% 0, var(--panel-solid), transparent 70%), var(--bg); min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
@@ -144,29 +145,39 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .spark:nth-of-type(5) { left: 50%; top: 8%; animation-delay: calc(var(--delay, 0s) + 1.8s); } .spark:nth-of-type(6) { left: 90%; top: 86%; animation-delay: calc(var(--delay, 0s) + 2.2s); }
 @keyframes card-twinkle { 50% { opacity: .9; } }
 @media (prefers-reduced-motion: reduce) { .art.live, .art.live img, .gcard .spark { animation: none; } }
-/* 뽑기·탄생·표본 연출 (계획 5): 캡슐 빛(--c, 기원은 그라데이션이라 background 로) → 열리면 카드 */
-.rvl { position: fixed; inset: 0; z-index: 50; background: rgba(8,10,16,.94); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 16px 4px; overflow-y: auto; }
-.rvl-skip { position: absolute; top: 12px; right: 16px; background: none; border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; color: var(--dim); }
-.rvl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 390px; }
+/* 뽑기·탄생·표본 연출 (계획 5, 계획 18 새 단장): 캡슐이 떨어져 튕김 → 흔들리며 빛(--c, 기원은 그라데이션이라 background 로) → 카드 뒤집기 → 유니크 이상은 화면 가득 */
+.rvl { position: fixed; inset: 0; z-index: 50; background: radial-gradient(ellipse 90% 60% at 50% 45%, var(--panel-solid), var(--bg-deep) 70%); display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 16px 4px; overflow-y: auto; }
+.rvl-skip { position: absolute; top: 12px; right: 16px; z-index: 3; background: var(--bg-deep); border: 1px solid var(--line-hi); border-radius: var(--r-chip); padding: 4px 14px; color: var(--dim); }
+.rvl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 390px; perspective: 800px; }
 .rvl-slot { position: relative; width: 120px; display: grid; place-items: center; }
-.rvl-row.many { gap: 2px; } .rvl-row.many .rvl-slot { width: 68px; }
-.rvl-cap { width: 72px; height: 96px; border-radius: 36px; background: var(--c, #555); box-shadow: 0 0 24px 4px color-mix(in srgb, var(--g, #555) 60%, transparent); transition: transform .3s, opacity .3s; }
+.rvl-row.many { gap: 2px; } .rvl-row.many .rvl-slot { width: 68px; min-height: 96px; }
+.rvl-cap { width: 72px; height: 96px; border-radius: 36px; background: var(--c, var(--dim)); box-shadow: 0 0 24px 4px color-mix(in srgb, var(--g, var(--dim)) 60%, transparent), inset 0 -10px 0 rgba(0, 0, 0, .25), inset 0 6px 0 rgba(255, 255, 255, .35);
+  animation: rvl-drop .55s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .rvl-row.many .rvl-cap { width: 44px; height: 60px; border-radius: 22px; }
 .rvl-cap.box { border-radius: 8px; height: 64px; width: 84px; }
-.rvl-cap.up { animation: rvl-up .5s ease-out; }
+.rvl-cap.up { animation: rvl-up .5s ease-out, rvl-shake .35s linear; }
+@keyframes rvl-drop { 0% { transform: translateY(-110vh); } 70% { transform: translateY(6px) scaleY(.92); } 100% { transform: none; } }
 @keyframes rvl-up { 0% { filter: brightness(3); transform: scale(1.25); } 100% { filter: none; transform: none; } }
-.rvl-res { display: none; text-align: center; }
-.rvl-res b { display: block; font-size: 13px; margin-top: 4px; }
-.rvl-res small { color: var(--dim); font-size: 11px; }
-.rvl-row.many .rvl-res b { font-size: 11px; }
+@keyframes rvl-shake { 25% { rotate: -8deg; } 75% { rotate: 8deg; } }
+.rvl-res { display: none; position: relative; text-align: center; }
+.rvl-res b { display: block; font-size: var(--fs-s); margin-top: 4px; font-family: var(--font-title); font-weight: 400; }
+.rvl-row.many .rvl-res b { font-size: var(--fs-xs); }
+.rvl-note { position: absolute; top: -6px; left: 50%; translate: -50% 0; z-index: 2; padding: 0 6px; border-radius: var(--r-chip); background: var(--gold); color: var(--ink-dark); font: 10px/16px var(--font-title); white-space: nowrap; box-shadow: 0 2px 6px var(--shadow); }
 .rvl-slot.open .rvl-cap { display: none; }
-.rvl-slot.open .rvl-res { display: block; animation: rvl-pop .3s ease-out; }
-@keyframes rvl-pop { from { transform: scale(.6); opacity: 0; } }
-.rvl-big { width: min(262px, 100%); text-align: center; animation: rvl-pop .35s ease-out; }
-.rvl-big strong { display: block; font-size: 26px; color: var(--g); }
-.rvl-big span { color: var(--dim); }
-.rvl-big em { display: block; font-style: normal; margin-top: 6px; color: var(--accent); }
-.rvl-ok { min-width: 160px; }
+.rvl-slot.open .rvl-res { display: block; animation: rvl-flip .4s ease-out both; }
+@keyframes rvl-flip { 0% { transform: rotateY(90deg) scale(.8); filter: brightness(2.5); } 60% { transform: rotateY(-12deg); } 100% { transform: none; filter: none; } }
+/* 유니크 이상: 화면 가득 무대 */
+.rvl-big { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; background: radial-gradient(ellipse 80% 60% at 50% 42%, color-mix(in srgb, var(--g) 22%, var(--bg-deep)), var(--bg-deep) 75%); animation: rvl-in .35s ease-out; }
+.rvl-big[hidden] { display: none; }
+.rvl-big-card { position: relative; z-index: 1; width: min(280px, 80vw); }
+.rvl-big-card .gcard.large { width: 100%; margin: 0; background: none; padding: 0; overflow: visible; }
+.rvl-big-card .gcard > .art { background: none; }
+.rvl-big .grade, .rvl-big strong, .rvl-big em, .rvl-big .rvl-note { position: relative; z-index: 1; }
+.rvl-big strong { font-size: var(--fs-hero); color: var(--g); text-shadow: 0 0 16px var(--g), 0 2px 0 var(--bg-deep); font-weight: 400; line-height: 1.1; }
+.rvl-skill { font-style: normal; padding: 4px 22px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--g) 55%, transparent), transparent); font-family: var(--font-title); letter-spacing: .5px; }
+.rvl-big .rvl-note { position: relative; top: 0; left: 0; translate: none; font-size: var(--fs-s); line-height: 22px; padding: 0 12px; }
+@keyframes rvl-in { from { opacity: 0; transform: scale(1.08); } }
+.rvl-ok { min-width: 200px; }
 @media (prefers-reduced-motion: reduce) { .rvl-cap, .rvl-cap.up, .rvl-slot.open .rvl-res, .rvl-big { animation: none; transition: none; } }
 /* 도감 (계획 5): 못 가진 것은 실루엣 */
 .book { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 6px; margin-top: 10px; }
@@ -249,3 +260,21 @@ a.btn-main { width: 100%; margin: var(--gap) 0 var(--gap-xs); text-align: center
 .turn-actions .btn-sub { flex: 0 0 38%; font-size: var(--fs-s); white-space: nowrap; padding: var(--gap-s) 6px; }
 .train.wide { grid-column: 1 / 3; }
 .turn-actions .btn-main { flex: 1; flex-direction: column; gap: 0; }
+/* 뽑기 (계획 18): 무대 위 픽업 3명, 가운데가 가장 높은 등급 */
+.pickup { position: relative; height: 300px; margin: var(--gap-s) calc(-1 * var(--side)) 0; overflow: hidden; }
+.pickup-cards { position: absolute; left: 0; right: 0; top: 40px; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: var(--gap-s); }
+.pickup-card { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.pickup-card .gcard.small { width: 100px; padding: 2px; }
+.pickup-card.top .gcard.small { width: 140px; padding: 3px; box-shadow: 0 0 22px var(--glow); }
+.pickup-card b { font-size: var(--fs-m); font-weight: 400; text-shadow: 0 2px 0 var(--bg-deep); }
+.pickup-card.top b { font-size: var(--fs-l); }
+.pickup-title { position: absolute; left: 0; right: 0; top: 8px; z-index: 1; text-align: center; }
+.pickup-title b { font-size: var(--fs-l); font-weight: 400; color: var(--gold); text-shadow: 0 0 12px color-mix(in srgb, var(--gold) 60%, transparent); }
+.pickup-title small { margin-left: var(--gap-s); color: var(--dim); font-size: var(--fs-xs); }
+.gacha-rules { margin: var(--gap-s) 0 0; padding: 0 0 0 18px; color: var(--dim); font-size: var(--fs-s); }
+.gacha-rules li::marker { color: var(--gold); }
+.pull-btns { display: flex; gap: var(--gap-s); margin: var(--gap) 0; }
+.pull-btns .btn-sub { flex: 0 0 36%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-title); }
+.pull-btns .btn-main { flex: 1; flex-direction: column; gap: 0; }
+.pull-btns small { display: inline-flex; align-items: center; gap: 3px; font: var(--fs-s) var(--font-title); }
+.pull-btns small .ico { width: 16px; height: 16px; }

@@ -118,8 +118,8 @@ export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: numb
 export function pityText(s: GameState): { athlete: string; coach: string; birth: string } {
   const step = BIRTH_PITY[s.pity.birthStep];
   return {
-    athlete: `천장 ${s.pity.athlete} / ${PITY_MAX}`,
-    coach: `천장 ${s.pity.coach} / ${PITY_MAX}`,
+    athlete: `픽업 확정까지 ${PITY_MAX - s.pity.athlete}번`,
+    coach: `픽업 확정까지 ${PITY_MAX - s.pity.coach}번`,
     birth: `${gradeName(step.grade)} 이상 확정까지 ${step.at - s.pity.birthGauge}번`,
   };
 }

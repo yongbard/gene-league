@@ -48,6 +48,12 @@ const validPair = (p: unknown, depth: number) => Array.isArray(p) && p.length ==
 const validGene = (g: Record<string, unknown>) => isNum(g.usesLeft) && ['retired', 'sample'].includes(g.source as string)
   && Array.isArray(g.skills) && g.skills.every(isStr) && (g.kin === undefined || validKin(g.kin, 0));
 
+// 임무 기록 (계획 19): 숫자 칸과 받은 임무 id 목록만
+const counts = (o: unknown) => allValues(o, (v) => isInt(v, 0, 1e7)) && Object.keys(o as object).length <= 16;
+const ids = (a: unknown) => Array.isArray(a) && a.length <= 32 && a.every((m) => typeof m === 'string' && /^[dw]-[a-z]{1,12}$/.test(m));
+const validDaily = (d: unknown) => isObj(d) && ['day', 'week', 'attendDay'].every((k) => isInt(d[k], -1, 1e7)) && isInt(d.attendN, 0, 7)
+  && counts(d.counts) && counts(d.wcounts) && ids(d.claimed) && ids(d.wclaimed);
+
 function valid(x: unknown): x is GameState {
   if (!isObj(x) || x.version !== 1) return false;
   if (!isObj(x.rng) || !isNum(x.rng.s)) return false;
@@ -56,6 +62,7 @@ function valid(x: unknown): x is GameState {
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
   if (x.marketBought !== undefined && !(Array.isArray(x.marketBought) && x.marketBought.every((m) => typeof m === 'string' && /^m\d{1,7}-\d{1,2}-\d$/.test(m)))) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
+  if (x.daily !== undefined && !validDaily(x.daily)) return false;
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;
   if (!isInt(x.league, 0, 4) || !allValues(x.standings, isNum)) return false;
   const lab = new Set((x.athletes as Record<string, unknown>[]).map((a) => a.id));

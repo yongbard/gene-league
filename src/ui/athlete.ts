@@ -104,7 +104,7 @@ register('athlete', {
       confirmRetire = '';
       const r = retire(s, id);
       if (!r.ok) return r.reason;
-      location.hash = '#genes';
+      location.hash = '#box';
       return '은퇴했어요. 유전자와 코치가 생겼어요';
     }
   },

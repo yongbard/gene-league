@@ -2,6 +2,7 @@
 // 화면을 그린 뒤 mountStage 가 canvas.stage-fx 마다 그리기 시작. canvas 가 빠지면 멈추고, 탭이 숨으면 쉼
 import type { Grade } from '../core/grades';
 import { glowOf } from './card';
+import { stillMotion } from './prefs';
 
 export interface StageParams { rays: number; particles: number; bolts: boolean; glow: string }
 
@@ -27,7 +28,7 @@ function run(cv: HTMLCanvasElement): void {
   const ctx = cv.getContext('2d');
   if (!ctx) return; // 시험 환경(jsdom)
   const p = stageParams(Number(cv.dataset.grade) as Grade);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = stillMotion();
   let w = 0, h = 0, drawn = -1e9;
   const embers: Ember[] = Array.from({ length: p.particles }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, v: 0.02 + Math.random() * 0.05, ph: Math.random() * 6.28 }));
   const bolts = p.bolts ? Array.from({ length: 4 }, () => ({ x: 0.15 + Math.random() * 0.7, y: 0.08 + Math.random() * 0.35, seed: Math.random() })) : [];

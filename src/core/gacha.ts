@@ -10,7 +10,7 @@ import { freeSeats, makeAthlete, placeAthlete, type GameState, type Result } fro
 
 export const PULL_COST = 100;
 export const PITY_MAX = 200;
-export const PICKUP_RATE = 0.8; // 픽업 등급이 나오면 이 확률로 픽업 (12-22 사용자: 300명이라 0.5 → 0.8)
+export const PICKUP_RATE = 0.3; // 픽업 등급이 나오면 이 확률로 픽업 (12-22 사용자: 0.5 → 0.8 → "너무 그거만 뜸, 조금만" 0.3)
 export const SHOP_PRICE: readonly number[] = [10, 20, 40, 80, 200, 400, 800];
 
 export interface Banner { kind: 'athlete' | 'coach'; pickupIds: string[] }

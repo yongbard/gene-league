@@ -10,6 +10,7 @@ import { COACHES } from '../data/coaches';
 import { esc } from './app';
 import { athleteCard, cardHtml, defCard, glowOf, mountCards } from './card';
 import { mountStage, stageHtml } from './stage';
+import { prefs, stillMotion } from './prefs';
 import { athleteName, gradeColor, gradeName } from './format';
 
 // name·note·skill 은 글 원문 (덮개가 그릴 때 esc)
@@ -65,8 +66,16 @@ export const bigHtml = (it: RevealItem): string => `${stageHtml(it.grade, 'big')
   <span class="grade" style="--grade:${gradeColor(it.grade)}">${gradeName(it.grade)}</span><strong class="t">${esc(it.name)}</strong>
   ${it.skill ? `<em class="rvl-skill">${esc(it.skill)}</em>` : ''}<span class="rvl-note">${esc(it.note)}</span>`;
 
-// 덮개: 캡슐이 떨어짐 → 흔들리며 등급 빛 → 카드 뒤집기 → 유니크 이상 화면 가득 → 결과 + 확인. 화면을 누르면 다음 단계, 건너뛰기는 결과로
-const STEP = 450, STAGGER = 120, OPEN = 300;
+// 덮개 (계획 19, 사용자 "카드 뒤집기 전 도형은 AI 같음"): 카드 뒷면이 깔림 → 뒷면 테두리 빛으로 등급 예고(유니크 이상 절반은 보라에서 오름)
+// → 높은 등급은 떨며 빛남 → 카드를 누르면 뒤집힘(모두 뒤집기도) → 유니크 이상은 화면 가득 → 다 뒤집으면 확인
+export const revealHtml = (items: RevealItem[]): string => `<button class="rvl-skip">건너뛰기</button>
+  <p class="rvl-title t">${items.length > 1 ? '카드를 눌러 뒤집어요' : '카드를 눌러 뒤집어요'}</p>
+  <div class="rvl-grid${items.length > 1 ? ' many' : ''}">${items.map((it, i) => `<button class="rvl-card ${it.shape}" data-i="${i}" style="--i:${i}">
+    <span class="rvl-back"></span><span class="rvl-face">${it.card}${BADGES.has(it.note) ? `<span class="rvl-note">${esc(it.note)}</span>` : ''}<b>${esc(it.name)}</b></span></button>`).join('')}</div>
+  <div class="rvl-big" hidden></div>
+  <div class="rvl-btns"><button class="btn-sub rvl-all">모두 뒤집기</button><button class="btn-main rvl-ok" hidden>확인</button></div>`;
+
+const SPEED = { normal: { step: 420, deal: 70 }, fast: { step: 160, deal: 30 } };
 let open: { el: HTMLElement; timers: number[]; done: () => void } | null = null;
 
 export function closeReveal(): void {
@@ -83,67 +92,65 @@ export function reveal(items: RevealItem[]): Promise<void> {
   return new Promise((done) => {
     const el = document.createElement('div');
     el.className = 'rvl';
-    el.innerHTML = `<button class="rvl-skip">건너뛰기</button>
-      <div class="rvl-row${items.length > 1 ? ' many' : ''}">${items.map((it, i) => `<div class="rvl-slot" style="--i:${i}">
-        <div class="rvl-cap ${it.shape}"></div>
-        <div class="rvl-res">${it.card}${BADGES.has(it.note) ? `<span class="rvl-note">${esc(it.note)}</span>` : ''}<b>${esc(it.name)}</b></div></div>`).join('')}</div>
-      <div class="rvl-big" hidden></div><button class="rvl-ok btn-main" hidden>확인</button>`;
+    el.innerHTML = revealHtml(items);
     document.body.appendChild(el);
     mountCards(el);
     const o: NonNullable<typeof open> = { el, timers: [], done };
     open = o;
     const later = (ms: number, f: () => void) => o.timers.push(window.setTimeout(f, ms));
-    const slots = [...el.querySelectorAll<HTMLElement>('.rvl-slot')];
-    const bigs = items.filter((it) => it.big);
-    let phase: 'caps' | 'big' | 'end' = 'caps', bigAt = -1;
+    const cards = [...el.querySelectorAll<HTMLElement>('.rvl-card')];
+    const box = el.querySelector<HTMLElement>('.rvl-big')!, ok = el.querySelector<HTMLElement>('.rvl-ok')!, all = el.querySelector<HTMLElement>('.rvl-all')!;
+    const queue: RevealItem[] = []; // 뒤집은 유니크 이상, 차례로 화면 가득
+    const mode = prefs().reveal;
+    const sp = SPEED[mode === 'fast' ? 'fast' : 'normal'];
 
-    const color = (slot: HTMLElement, g: Grade, up: boolean) => {
-      const cap = slot.querySelector<HTMLElement>('.rvl-cap')!;
-      cap.style.setProperty('--c', gradeColor(g));
-      cap.style.setProperty('--g', glowOf(g)); // 기원은 --c 가 그라데이션이라 빛·글 색은 한 색으로
-      if (up) { cap.classList.remove('up'); void cap.offsetWidth; cap.classList.add('up'); } // 승급 번쩍임 다시 시작
+    const color = (card: HTMLElement, g: Grade, up: boolean) => {
+      card.style.setProperty('--c', gradeColor(g));
+      card.style.setProperty('--g', glowOf(g)); // 기원은 --c 가 그라데이션이라 빛은 한 색
+      if (up) { card.classList.remove('up'); void card.offsetWidth; card.classList.add('up'); }
     };
-    const end = () => {
-      phase = 'end';
-      const box = el.querySelector<HTMLElement>('.rvl-big')!;
-      box.hidden = true;
-      box.innerHTML = ''; // 숨긴 무대 canvas 가 계속 그리지 않게
-      el.querySelector<HTMLElement>('.rvl-skip')!.hidden = true;
-      el.querySelector<HTMLElement>('.rvl-ok')!.hidden = false;
+    const finish = () => {
+      if (cards.every((c) => c.classList.contains('open')) && box.hidden) { all.hidden = true; ok.hidden = false; el.querySelector<HTMLElement>('.rvl-skip')!.hidden = true; }
     };
-    const nextBig = () => {
-      if (++bigAt >= bigs.length) return end();
-      phase = 'big';
-      const it = bigs[bigAt], box = el.querySelector<HTMLElement>('.rvl-big')!;
+    const showBig = () => {
+      const it = queue.shift();
+      if (!it) { box.hidden = true; box.innerHTML = ''; return finish(); } // 숨긴 무대 canvas 가 계속 그리지 않게
       box.style.setProperty('--g', glowOf(it.grade));
       box.innerHTML = bigHtml(it);
       box.hidden = false;
       mountCards(box);
       mountStage(box);
     };
-    const openAll = (skipBig: boolean) => {
+    const flip = (i: number, big = true) => {
+      const card = cards[i];
+      if (card.classList.contains('open')) return;
+      color(card, items[i].grade, false);
+      card.classList.add('open');
+      if (big && items[i].big) { queue.push(items[i]); if (box.hidden) showBig(); }
+      finish();
+    };
+    const flipAll = (big: boolean) => {
       o.timers.forEach(clearTimeout);
       o.timers = [];
-      slots.forEach((slot, i) => { color(slot, items[i].grade, false); slot.classList.add('open'); });
-      if (skipBig) end(); else nextBig();
+      cards.forEach((_, i) => (big ? later(i * 90, () => flip(i)) : flip(i, false)));
     };
 
     el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('.rvl-ok')) return closeReveal();
-      if (t.closest('.rvl-skip')) return openAll(true);
-      if (phase === 'caps') openAll(false);
-      else if (phase === 'big') nextBig();
+      if (t.closest('.rvl-skip')) { flipAll(false); box.hidden = true; box.innerHTML = ''; queue.length = 0; return finish(); }
+      if (!box.hidden) return showBig();
+      if (t.closest('.rvl-all')) return flipAll(true);
+      const card = t.closest<HTMLElement>('.rvl-card');
+      if (card) flip(Number(card.dataset.i));
     });
 
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return openAll(false);
-    let last = 0;
-    slots.forEach((slot, i) => {
-      const steps = capsuleSteps(items[i].grade, Math.random()), start = i * STAGGER;
-      steps.forEach((g, k) => later(start + k * STEP, () => color(slot, g, k > 0)));
-      later(start + steps.length * STEP, () => slot.classList.add('open'));
-      last = Math.max(last, start + steps.length * STEP + OPEN);
+    if (mode === 'result' || stillMotion()) { cards.forEach((c, i) => color(c, items[i].grade, false)); if (mode === 'result') { flipAll(false); finish(); } return; }
+    // 뒷면 빛 예고: 장마다 시간차로 등급 색, 유니크 이상은 반쯤 보라에서 한 단계씩 오른 뒤 떨림
+    cards.forEach((card, i) => {
+      const steps = capsuleSteps(items[i].grade, Math.random()), start = 300 + i * sp.deal;
+      steps.forEach((g, k) => later(start + k * sp.step, () => color(card, g, k > 0)));
+      if (items[i].grade >= UNIQUE_MIN) later(start + steps.length * sp.step, () => card.classList.add('hot'));
     });
-    later(last, () => nextBig());
   });
 }

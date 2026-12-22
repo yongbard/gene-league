@@ -12,7 +12,7 @@ import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
 import { athleteCard } from './card';
-import { moneyBar } from './hud';
+import { recordTurn, today } from './missions';
 import { icon } from './icons';
 import { reveal, sampleReveal } from './reveal';
 import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, personName, STAT_NAMES, strengthWord, trainPreview } from './format';
@@ -155,71 +155,92 @@ function reportView(s: GameState, r: TurnReport): string {
   return parts.length ? `<div class="panel"><b>지난 턴 결과</b>${parts.map((p) => `<p class="sub">${p}</p>`).join('')}</div>` : '';
 }
 
-// 계획 18: 선수 한 명씩. 고른 선수가 없으면 아직 안 고른 첫 선수
+// 계획 18·19: 선수 한 명씩, 한 화면(위 턴·체력 → 선수 줄 → 큰 선수 → 능력 5칸 → 훈련 5개 → 휴식·탐험·경기 → 주 버튼). 경기·사건·지난 결과는 아래 판
 const canAct = (a: Athlete) => a.career.injured === 0;
 const focusedOf = (s: GameState): Athlete | undefined =>
   s.athletes.find((a) => a.id === focus) ?? s.athletes.find((a) => canAct(a) && !choices[a.id]) ?? s.athletes[0];
+let sheet: 'race' | 'report' | null = null; // 열린 아래 판 (사건은 있으면 늘 판)
 
 const CHOICE_WORD = (c: Action | undefined): string =>
   !c ? '' : c.kind === 'train' ? STAT_NAMES[c.stat] : c.kind === 'rest' ? '휴식' : c.kind === 'explore' ? '탐험' : '경기';
+// 능력 등급 글자: 120 마다 한 단계 (보기용)
+const LETTERS = ['G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
+export const statLetter = (v: number): string => LETTERS[Math.max(0, Math.min(7, Math.floor(v / 120)))];
 
 function pickRow(s: GameState, f: Athlete): string {
-  return `<div class="pick-row">${s.athletes.map((a) => {
+  return `<div class="who-row">${s.athletes.map((a) => {
     const state = a.career.injured ? '<span class="pick-state hurt">부상</span>' : choices[a.id] ? `<span class="pick-state done">${CHOICE_WORD(choices[a.id])}</span>` : '';
-    return `<button class="mini${a === f ? ' on' : ''}" data-act="focus" data-athlete="${esc(a.id)}">${athleteCard(a, 'small')}${state}<span class="mini-name">${esc(athleteName(a))}</span></button>`;
-  }).join('')}</div>`;
+    return `<button class="who${a === f ? ' on' : ''}" data-act="focus" data-athlete="${esc(a.id)}">${athleteCard(a, 'small')}${state}</button>`;
+  }).join('')}<button class="who-rest" data-act="restAll">모두 휴식</button></div>`;
 }
 
-function focusPanel(s: GameState, a: Athlete): string {
+function trainee(s: GameState, a: Athlete): string {
+  const c = a.career, next = availableRaces(s, a)[0];
+  return `<section class="trainee">${athleteCard(a, 'large')}
+    <div class="trainee-plate"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span><div class="t trainee-name">${esc(athleteName(a))}</div>
+      <div class="sub">${c.injured ? `부상 ${c.injured}턴 · 이번 턴은 쉬어요` : next ? `이번 턴 경기: ${esc(next.name)}` : `${c.season}/${c.length}시즌`}</div></div>
+    <span class="cond-chip cond-${c.condition}">컨디션 ${CONDITION[c.condition]}</span></section>
+    <div class="stat-row">${STATS.map((k) => { const v = Math.round(c.stats[k]); return `<div class="stat-cell"><small>${STAT_NAMES[k]}</small><b class="t">${v}</b><i>${statLetter(v)}</i></div>`; }).join('')}</div>`;
+}
+
+function controls(s: GameState, a: Athlete): string {
   const c = a.career;
-  const head = `<div class="focus-head">${athleteCard(a, 'small')}<div class="focus-body">
-    <div class="t focus-name">${esc(athleteName(a))}</div>
-    <div class="sub">컨디션 <b class="cond-${c.condition}">${CONDITION[c.condition]}</b> · 체력 ${Math.round(c.hp)}</div>
-    <div class="bar hp"><i style="width:${c.hp}%"></i></div></div></div>`;
-  if (c.injured) return `<section class="focus glass">${head}<p class="sub">부상 ${c.injured}턴 · 이번 턴은 쉬어요</p></section>`;
+  if (c.injured) return '<div class="facil-row hurt"><p class="sub">부상 중엔 훈련할 수 없어요</p></div>';
   const on = (act: Action, raceOnly = false) => ((raceOnly ? sameRace(choices[a.id], act) : same(choices[a.id], act)) ? ' on' : '');
   const attrs = (act: Action) => `data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}'`;
-  const train = STATS.map((k) => {
+  const facil = STATS.map((k) => {
     const p = trainPreview(s, a, k), act: Action = { kind: 'train', stat: k };
-    return `<button class="train${on(act)}" ${attrs(act)}>${icon(k)}<b>${STAT_NAMES[k]}</b><span class="gain t">+${p.gain}</span>
-      ${p.fail ? `<small class="fail">실패 ${p.fail}%</small>` : ''}<span class="bar"><i style="width:${Math.min(100, (p.gain / 40) * 100)}%"></i></span></button>`;
+    return `<button class="facil${on(act)}" ${attrs(act)}>${icon(k)}<b>${STAT_NAMES[k]}</b><span class="gain t">+${p.gain}</span>${p.fail ? `<small class="fail">실패 ${p.fail}%</small>` : ''}</button>`;
   }).join('');
   const rest: Action = { kind: 'rest' }, explore: Action = { kind: 'explore' };
-  const races = availableRaces(s, a).map((r) => {
+  const races = availableRaces(s, a), picked = choices[a.id]?.kind === 'race';
+  return `<div class="facil-row">${facil}</div>
+    <div class="act-row"><button class="act${on(rest)}" ${attrs(rest)}>${icon('rest')}휴식<small>+50</small></button>
+      <button class="act${on(explore)}" ${attrs(explore)} ${c.hp < EXPLORE_HP ? 'disabled' : ''}>${icon('explore')}탐험<small>체력 20</small></button>
+      <button class="act race${picked ? ' on' : ''}" data-act="raceSheet" ${races.length ? '' : 'disabled'}>${icon('run')}경기${races.length ? `<small>${races.length}개</small>` : ''}</button></div>`;
+}
+
+function raceSheet(s: GameState, a: Athlete): string {
+  const attrs = (act: Action) => `data-act="pick" data-athlete="${esc(a.id)}" data-action='${esc(JSON.stringify(act))}'`;
+  const list = availableRaces(s, a).map((r) => {
     const act: Action = { kind: 'race', raceId: r.id, strategy: strategyOf(a, r) };
-    return `<button class="train race${on(act, true)}" ${attrs(act)}>${icon(r.event)}<b>${esc(r.name)}</b><small>${r.kind === 'cup' ? '컵 대회' : '정규전'} · ${DIST[r.distance]}</small></button>`;
+    return `<button class="train race${sameRace(choices[a.id], act) ? ' on' : ''}" ${attrs(act)}>${icon(r.event)}<b>${esc(r.name)}</b><small>${r.kind === 'cup' ? '컵 대회' : '정규전'} · ${DIST[r.distance]}</small></button>`;
   }).join('');
-  return `<section class="focus glass">${head}
-    <div class="train-grid">${train}
-      <button class="train${on(rest)}" ${attrs(rest)}>${icon('rest')}<b>휴식</b><small>체력 +50</small></button>
-      <button class="train wide${on(explore)}" ${attrs(explore)} ${c.hp < EXPLORE_HP ? 'disabled' : ''}>${icon('explore')}<b>탐험</b><small>체력 20 · 무언가 찾아와요</small></button>
-    </div>
-    ${races ? `<h2>나갈 수 있는 경기</h2><div class="race-pick">${races}</div>` : ''}
-    ${raceView(s, a)}</section>`;
+  return `<div class="sheet"><div class="sheet-head"><b class="t">${esc(athleteName(a))} 경기 고르기</b><button class="btn-sub" data-act="closeSheet">확인</button></div>${list}${raceView(s, a)}</div>`;
 }
 
 export function turnHtml(s: GameState): string {
   const missing = unchosenCount(s);
   const f = focusedOf(s);
-  return `${moneyBar(s, ['funds', 'gems'])}
-    <header class="top"><h1>훈련</h1><div class="sub">시즌 ${s.season} · 24턴 중 ${s.turn}턴</div></header>
-    ${eventsView(s)}
-    ${last ? reportView(s, last) : ''}
-    ${f ? pickRow(s, f) + focusPanel(s, f) : '<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.<br><a class="btn-sub" href="#gacha">뽑기로 선수 데려오기</a></p>'}
-    <div class="turn-actions">
-      <button class="btn-sub" data-act="restAll">나머지는 쉬게 하기</button>
-      <button class="btn-main" data-act="end" ${s.pending.length || missing ? 'disabled' : ''}>다음 턴으로${missing ? ` <small>아직 ${missing}명 안 골랐어요</small>` : ''}</button>
-    </div>`;
+  const hp = f ? Math.round(f.career.hp) : 0;
+  const head = `<div class="tr-head"><div class="turnbox"><b class="t">${s.turn}</b><small>/ 24턴</small></div>
+    <div class="energy"><small>${f ? `${esc(athleteName(f))} 체력 ${hp} / 100` : `시즌 ${s.season}`}</small><div class="energy-bar"><i style="width:${hp}%"></i></div></div></div>`;
+  if (!f) {
+    return `${head}<p class="empty">연구소에 선수가 없어요. 턴만 넘어가요.<br><a class="btn-sub" href="#gacha">뽑기로 선수 데려오기</a></p>
+      <button class="btn-main" data-act="end">다음 턴으로</button>`;
+  }
+  const sheets = s.pending.length ? `<div class="sheet">${eventsView(s)}</div>`
+    : sheet === 'race' ? raceSheet(s, f)
+    : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">지난 턴 결과</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
+  return `${head}${pickRow(s, f)}${trainee(s, f)}${controls(s, f)}
+    ${missing ? `<button class="btn-main" data-act="nextWho">다음 선수로 <small>아직 ${missing}명 남았어요</small></button>`
+      : `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>다음 턴으로</button>`}
+    ${last && sheet !== 'report' ? '<button class="link last-report" data-act="openReport">지난 턴 결과 보기</button>' : ''}
+    ${sheets}`;
 }
 
 export function turnAct(s: GameState, act: string, data: DOMStringMap): string | void {
-  if (act === 'reset') { choices = {}; focus = undefined; last = null; openPreview.clear(); } // 새 게임·시험
-  if (act === 'focus') focus = data.athlete;
+  if (act === 'reset') { choices = {}; focus = undefined; last = null; sheet = null; openPreview.clear(); } // 새 게임·시험
+  if (act === 'focus') { focus = data.athlete; sheet = null; }
+  if (act === 'nextWho') { focus = s.athletes.find((a) => canAct(a) && !choices[a.id])?.id ?? focus; sheet = null; }
+  if (act === 'raceSheet') sheet = 'race';
+  if (act === 'openReport') sheet = 'report';
+  if (act === 'closeSheet') sheet = null;
   if (act === 'pick') {
     const id = data.athlete!, next: Action = JSON.parse(data.action!);
     choices[id] = pickChoice(choices[id], next);
     // 경기는 작전을 골라야 하니 그대로, 나머지는 다음 안 고른 선수로
-    if (next.kind !== 'race') focus = s.athletes.find((a) => a.id !== id && canAct(a) && !choices[a.id])?.id ?? id;
+    if (next.kind !== 'race') { sheet = null; focus = s.athletes.find((a) => a.id !== id && canAct(a) && !choices[a.id])?.id ?? id; }
   }
   if (act === 'strategy') { const c = choices[data.athlete!]; if (c?.kind === 'race') c.strategy = data.strategy as Strategy; }
   if (act === 'preview') { const id = data.athlete!; if (!openPreview.delete(id)) openPreview.add(id); }
@@ -230,14 +251,15 @@ export function turnAct(s: GameState, act: string, data: DOMStringMap): string |
     const r = endTurn(s, choices);
     if (!r.ok) return r.reason;
     last = r.value;
+    recordTurn(s, today(), last);
     choices = {};
     focus = undefined;
+    sheet = reportView(s, last) ? 'report' : null; // 휴식만 한 턴은 보여 줄 결과가 없음
     openPreview.clear();
-    window.scrollTo(0, 0);
     // 경기를 다 본 뒤 표본 상자
     const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);
     void play(last.races).then(() => { if (boxes.length) void reveal(boxes); });
   }
 }
 
-register('turn', { title: '훈련', render: turnHtml, act: turnAct });
+register('turn', { title: '훈련', fit: true, render: turnHtml, act: turnAct });

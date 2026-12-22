@@ -26,7 +26,7 @@ test('규칙·데이터·경기 코드에 Math.random, Date.now 없음', () => {
 test('하단 메뉴 위에 붙는 것들은 안전 영역 높이를 더함', () => {
   const css = readFileSync('src/style.css', 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (sel: string) => css.split('}').map((r) => r.trim()).find((r) => r.startsWith(`${sel} {`)) ?? '';
-  expect(rule('.turn-actions')).toMatch(/bottom: calc\([^;]*env\(safe-area-inset-bottom\)/);
+  expect(rule('.sheet')).toMatch(/bottom: calc\([^;]*env\(safe-area-inset-bottom\)/);
   expect(rule('.toast')).toMatch(/bottom: calc\([^;]*env\(safe-area-inset-bottom\)/);
   expect(rule('.screen')).toMatch(/padding: [^;]*env\(safe-area-inset-bottom\)/);
   expect(rule('.hud, .money')).toContain('flex-wrap: wrap');

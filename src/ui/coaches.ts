@@ -23,9 +23,9 @@ register('coaches', {
   title: '코치',
   render(s: GameState, arg: string) {
     const a = s.athletes.find((x) => x.id === arg) ?? s.athletes[0];
-    if (!a) return '<header class="top"><a class="back" href="#more">← 더보기</a><h1>코치 배치</h1></header><p class="empty">연구소에 선수가 없어요.</p>';
+    if (!a) return '<header class="top"><a class="back" href="#menu">← 메뉴</a><h1>코치 배치</h1></header><p class="empty">연구소에 선수가 없어요.</p>';
     const holder = (id: string) => s.athletes.find((x) => x.career.coaches.includes(id));
-    return `<header class="top"><a class="back" href="#more">← 더보기</a><h1>코치 배치</h1></header>
+    return `<header class="top"><a class="back" href="#menu">← 메뉴</a><h1>코치 배치</h1></header>
     <div class="seg">${s.athletes.map((x) => `<a class="btn ${x === a ? 'primary' : ''}" href="#coaches/${esc(x.id)}">${esc(athleteName(x))}</a>`).join('')}</div>
     <h2>${esc(athleteName(a))}의 칸</h2>
     ${a.career.coaches.map((id, i) => `<div class="line"><span>칸 ${i + 1}: ${id ? `${esc(coachName(s, id))} <small>친밀도 ${Math.round(a.career.friendship[id] ?? 0)}${(a.career.friendship[id] ?? 0) >= 80 ? ' · 공명' : ''}</small>` : '비어 있음'}</span>

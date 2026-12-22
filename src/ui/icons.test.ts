@@ -13,11 +13,22 @@ test('아이콘 (12-22 새 단장): 모두 SVG, 읽기 프로그램은 건너뜀
   }
 });
 
-test('하단 메뉴: 아이콘 5개 + 연구소·훈련·합성·뽑기·더보기, 지금 탭 표시', () => {
-  const h = navHtml('turn');
+test('하단 메뉴 (계획 19): 연구소·훈련·합성·뽑기·보관함, 지금 탭 표시, 빨간 숫자', () => {
+  const h = navHtml('turn', { box: 3 });
   expect(h.match(/<svg/g)).toHaveLength(5);
-  for (const w of ['연구소', '훈련', '합성', '뽑기', '더보기']) expect(h).toContain(w);
+  for (const w of ['연구소', '훈련', '합성', '뽑기', '보관함']) expect(h).toContain(w);
+  expect(h).not.toContain('더보기');
   expect(h).toMatch(/href="#turn" class="on"/);
+  expect(h).toMatch(/href="#box"[^]*?<em class="dot">3<\/em>/);
+  expect(navHtml('lab', { box: 0 })).not.toContain('class="dot"');
+});
+
+test('메뉴 화면 (계획 19): 도감·순위·일정·코치·상점·거래소·임무·설정·만든 사람으로 가는 아이콘', async () => {
+  const { menuHtml } = await import('./hud');
+  const h = menuHtml({ missions: 2 });
+  for (const k of ['book', 'league', 'races', 'coaches', 'shop', 'market', 'missions', 'settings', 'credits']) expect(h).toContain(`href="#${k}"`);
+  expect(h.match(/<svg/g)!.length).toBeGreaterThanOrEqual(9);
+  expect(h).toContain('<em class="dot">2</em>');
 });
 
 test('돈 칸: 아이콘과 천 단위 쉼표', () => {

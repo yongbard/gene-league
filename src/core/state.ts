@@ -1,4 +1,5 @@
 // 게임 상태 하나 (계획 1 작업 5). 함수들은 성공할 때만 이 객체를 바꾼다
+import type { Daily } from './daily';
 import { careerLength, statCap } from './career';
 import type { Genome } from './genome';
 import type { Grade } from './grades';
@@ -69,6 +70,7 @@ export interface GameState {
   league: number; // 0 루키 ~ 4 챔피언스
   standings: Record<string, number>; // 이번 시즌 연구소 점수 ('me' + 라이벌 id)
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
+  daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };

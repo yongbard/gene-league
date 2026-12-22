@@ -5,11 +5,16 @@ import { BIRTH_COST, breed, type BirthOutcome } from '../core/birth';
 import { express, predict } from '../core/genome';
 import type { GameState, GeneRecord } from '../core/state';
 import { esc, register } from './app';
+import { today } from './missions';
+import { record } from '../core/daily';
 import { athleteCard, defCard } from './card';
 import { birthReveal, reveal } from './reveal';
 import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
 
 let sel: string[] = [];
+
+// 보관함에서 "합성에 쓰기" (계획 19): 그 유전자를 골라 둔 채로 합성 화면
+export const preselect = (id: string): void => { sel = [...sel.filter((x) => x !== id), id].slice(-2); result = null; };
 let result: BirthOutcome | null = null;
 
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`;
@@ -68,6 +73,7 @@ register('synth', {
       const r = breed(s, sel[0], sel[1]);
       if (!r.ok) return r.reason;
       result = r.value;
+      record(s, today(), 'birth');
       window.scrollTo(0, 0);
       void reveal([birthReveal(s, r.value)]);
     }

@@ -5,6 +5,8 @@ import { BIRTH_COST, breed, type BirthOutcome } from '../core/birth';
 import { express, predict } from '../core/genome';
 import type { GameState, GeneRecord } from '../core/state';
 import { esc, register } from './app';
+import { today } from './missions';
+import { record } from '../core/daily';
 import { athleteCard, defCard } from './card';
 import { birthReveal, reveal } from './reveal';
 import { gradeColor, gradeName, pityText, SPECIES_NAMES } from './format';
@@ -68,6 +70,7 @@ register('synth', {
       const r = breed(s, sel[0], sel[1]);
       if (!r.ok) return r.reason;
       result = r.value;
+      record(s, today(), 'birth');
       window.scrollTo(0, 0);
       void reveal([birthReveal(s, r.value)]);
     }

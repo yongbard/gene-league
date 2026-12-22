@@ -13,6 +13,7 @@ import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } f
 import { esc, getState, register } from './app';
 import { athleteCard } from './card';
 import { moneyBar } from './hud';
+import { recordTurn, today } from './missions';
 import { icon } from './icons';
 import { reveal, sampleReveal } from './reveal';
 import { APT_NAMES, athleteName, fieldNote, gradeColor, gradeName, personName, STAT_NAMES, strengthWord, trainPreview } from './format';
@@ -230,6 +231,7 @@ export function turnAct(s: GameState, act: string, data: DOMStringMap): string |
     const r = endTurn(s, choices);
     if (!r.ok) return r.reason;
     last = r.value;
+    recordTurn(s, today(), last);
     choices = {};
     focus = undefined;
     openPreview.clear();

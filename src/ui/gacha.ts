@@ -9,6 +9,8 @@ import { athleteCard, defCard } from './card';
 import { pullReveal, RESULT, reveal } from './reveal';
 import { gradeColor, gradeName, pityText } from './format';
 import { moneyBar } from './hud';
+import { today } from './missions';
+import { record } from '../core/daily';
 import { icon } from './icons';
 import { stageHtml } from './stage';
 
@@ -58,6 +60,7 @@ register('gacha', {
       const r = pull(s, banner(kind), Number(data.n) as 1 | 10);
       if (!r.ok) return r.reason;
       results = r.value;
+      record(s, today(), 'pull', r.value.length);
       void reveal(pullReveal(s, r.value));
     }
   },

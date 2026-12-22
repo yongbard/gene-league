@@ -18,6 +18,9 @@ let choices: Record<string, Action> = {};
 let last: TurnReport | null = null;
 const openPreview = new Set<string>(); // 출전 선수 보기를 펼친 선수
 
+// 부상이 아닌데 이번 턴 행동을 안 고른 선수 수 (연구소 홈 버튼에도 보임)
+export const unchosenCount = (s: GameState): number => s.athletes.filter((a) => a.career.injured === 0 && !choices[a.id]).length;
+
 const CONDITION = ['최악', '나쁨', '보통', '좋음', '최고'];
 const DIST: Record<string, string> = { short: '단거리', mile: '마일', middle: '중거리', long: '장거리' };
 
@@ -151,7 +154,7 @@ function reportView(s: GameState, r: TurnReport): string {
 register('turn', {
   title: '턴',
   render(s: GameState) {
-    const missing = s.athletes.filter((a) => a.career.injured === 0 && !choices[a.id]).length;
+    const missing = unchosenCount(s);
     return `
     <header class="top"><h1>시즌 ${s.season} · ${s.turn}/24턴</h1><div class="money"><span>자금 ${Math.round(s.funds)}</span><span>재화 ${s.gems}</span></div></header>
     ${eventsView(s)}

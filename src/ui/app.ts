@@ -4,6 +4,7 @@ import { pull } from '../core/gacha';
 import { load, save } from '../core/save';
 import { newGame, type GameState } from '../core/state';
 import { mountCards } from './card';
+import { mountStage } from './stage';
 import { navHtml } from './hud';
 import { closeReveal } from './reveal';
 
@@ -59,6 +60,7 @@ function render(): void {
     ${navHtml(tab)}`;
   shown = name;
   mountCards(app);
+  mountStage(app);
 }
 
 export function commit(): void {

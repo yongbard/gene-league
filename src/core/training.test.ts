@@ -58,7 +58,7 @@ test('failChance: 체력 50 이상 0, 체력 30 이면 0.3, 게으름 0.45, 튼�
   const [, t] = setup('competitive', 'sturdy'); t.career.hp = 30; expect(failChance(t)).toBeCloseTo(0.15);
 });
 
-test('실패하면 주 능력 -5, 부상 2턴, 능력 증가 없음', () => {
+test('실패하면 주 능력 -5, 부상 3 ~ 6턴 (계획 20: 경기 1 ~ 2번 빠짐), 능력 증가 없음', () => {
   for (let seed = 1; seed < 100; seed++) {
     const [s, a] = setup(); s.rng = makeRng(seed); a.career.hp = 0;
     const before = { ...a.career.stats };
@@ -66,7 +66,9 @@ test('실패하면 주 능력 -5, 부상 2턴, 능력 증가 없음', () => {
     if (!o.failed) continue;
     expect(a.career.stats.speed).toBeCloseTo(before.speed - 5);
     expect(a.career.stats.power).toBeCloseTo(before.power);
-    expect(a.career.injured).toBe(2);
+    expect(a.career.injured).toBeGreaterThanOrEqual(3);
+    expect(a.career.injured).toBeLessThanOrEqual(6);
+    expect(o.injured).toBe(a.career.injured);
     return;
   }
   throw new Error('실패 사례를 못 찾음');

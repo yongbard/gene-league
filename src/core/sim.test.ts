@@ -346,3 +346,20 @@ test('혼합(계획 13): 원형 출발 기술(인코스 파고들기)은 원형 
   }
   expect(fired).toBeGreaterThan(10);
 });
+
+// 계획 20: 체력이 낮으면 지구력 게이지가 줄어 막판에 처짐 (100 → 1배, 0 → 0.7배)
+test('체력: 100 은 체력 없는 출전자와 같은 경기, 0 이면 늦게 들어옴', () => {
+  const LONG: RaceDef = { ...RACE, distance: 'long' };
+  const base = simulateRace(makeRng(5), LONG, field(6));
+  const full = simulateRace(makeRng(5), LONG, field(6).map((e) => ({ ...e, hp: 100 })));
+  expect(full).toEqual(base);
+  const tired = simulateRace(makeRng(5), LONG, field(6).map((e, i) => (i === 0 ? { ...e, hp: 0 } : e)));
+  expect(tired.replay.finish[0]).toBeGreaterThan(base.replay.finish[0]);
+});
+
+test('검토: 불러온 저장의 이상한 체력(1e6, -50)은 0 ~ 100 으로 봄', () => {
+  const LONG: RaceDef = { ...RACE, distance: 'long' };
+  const at = (hp: number) => simulateRace(makeRng(5), LONG, field(6).map((e, i) => (i === 0 ? { ...e, hp } : e)));
+  expect(at(1e6)).toEqual(at(100));
+  expect(at(-50)).toEqual(at(0));
+});

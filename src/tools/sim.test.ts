@@ -8,17 +8,15 @@ import { GRADE_NAMES, type Grade } from '../core/grades';
 import { LEAGUE_NAMES } from '../data/races';
 import { load, save, type Store } from '../core/save';
 import { freeSeats, moveToLab, newGame, STATS, LAB_SLOTS, type GameState } from '../core/state';
-import { availableRaces, endTurn, resolveEvent, type Action } from '../core/turn';
+import { endTurn, raceToday, resolveEvent, type Action } from '../core/turn';
 
 const SEASONS = 30;
 
 function playTurn(s: GameState): { wins: number; rank?: number } {
   for (const p of [...s.pending]) resolveEvent(s, p.athleteId, 0);
   const actions: Record<string, Action> = {};
-  for (const a of s.athletes) {
-    const races = availableRaces(s, a);
+  for (const a of raceToday(s) ? [] : s.athletes) { // 경기 날은 모두 자동 출전
     if (a.career.hp < 40 || a.career.injured > 0) actions[a.id] = { kind: 'rest' };
-    else if (races.length) actions[a.id] = { kind: 'race', raceId: races[0].id };
     else actions[a.id] = { kind: 'train', stat: STATS.reduce((lo, k) => (a.career.stats[k] < a.career.stats[lo] ? k : lo), STATS[0]) };
   }
   const r = endTurn(s, actions);

@@ -50,3 +50,17 @@ test('보관함을 열면 빨간 숫자가 0', () => {
   boxHtml(s);
   expect(newBoxCount(s)).toBe(0);
 });
+
+test('계획 20: 연구소가 꽉 차면 연구소로 대신 두 선수 중 하나와 바꾸기', () => {
+  const s = stocked();
+  const [a, b] = [1, 2].map((i) => makeAthlete(s, { grade: 0, genome: randomGenome(makeRng(10 + i)), origin: 'gacha' }));
+  s.athletes.push(a, b);
+  const w = s.waiting[1];
+  boxAct(s, 'sel', { id: w.id });
+  const h = boxHtml(s);
+  expect(h).not.toContain('data-act="toLab"');
+  expect(h.match(/data-act="swapIn"/g)).toHaveLength(2);
+  expect(boxAct(s, 'swapIn', { id: w.id, out: b.id })).toBe('바꿨어요');
+  expect(s.athletes.map((x) => x.id)).toEqual([a.id, w.id]);
+  expect(s.waiting.map((x) => x.id)).toContain(b.id);
+});

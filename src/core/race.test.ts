@@ -111,14 +111,14 @@ test('경기 효과 표: 일반 기술 20개 모두, 특성 키는 모두 있는
   for (const id of Object.keys(TRAIT_RACE)) expect(TRAIT_NAMES[id]).toBeDefined();
 });
 
-test('리그 5개, 리그마다 12경기(정규 10 + 컵 2), 턴, 라이벌 도전전 2, id 겹침 없음', () => {
+test('리그 5개, 리그마다 8경기(정규 6 + 컵 2, 계획 20: 3턴마다), 턴, 라이벌 도전전 2, id 겹침 없음', () => {
   expect(LEAGUE_NAMES).toEqual(['루키 리그', '3부 리그', '2부 리그', '1부 리그', '챔피언스 리그']);
   const ids = new Set<string>();
   for (let l = 0; l < 5; l++) {
     const rs = leagueRaces(l);
-    expect(rs.filter((r) => r.kind === 'league').map((r) => r.turn)).toEqual([3, 5, 7, 9, 11, 13, 15, 17, 19, 21]);
+    expect(rs.filter((r) => r.kind === 'league').map((r) => r.turn)).toEqual([3, 6, 9, 15, 18, 21]);
     expect(rs.filter((r) => r.kind === 'cup').map((r) => r.turn)).toEqual([12, 24]);
-    expect(rs.filter((r) => r.rivalChallenge).map((r) => r.turn)).toEqual([9, 19]);
+    expect(rs.filter((r) => r.rivalChallenge).map((r) => r.turn)).toEqual([9, 18]);
     expect(rs.every((r) => r.league === l)).toBe(true);
     expect(new Set(rs.map((r) => r.event)).size).toBe(5); // 계획 7: 혼합(제네시스 컵). 계획 6: 장애물 더함
     for (const r of rs) { expect(ids.has(r.id)).toBe(false); ids.add(r.id); }
@@ -138,8 +138,16 @@ test('일정: 제네시스 컵은 혼합 장거리', () => {
 
 test('경기 이름(12-21 사용자): "{경기장} 스프린트 / 원형 레이스 / 코너 레이스", 지명 대신 경기장 이름', () => {
   const names = leagueRaces(0).map((r) => r.name);
-  expect(names).toContain('리버사이드 원형 레이스');
-  expect(names).toContain('노스필드 코너 레이스');
+  expect(names).toContain('리버사이드 허들 레이스');
+  expect(names).toContain('선라이즈 코너 레이스');
   expect(names).toContain('센트럴 스프린트');
-  expect(names).toContain('선라이즈 라이벌 도전전');
+  expect(names).toContain('노스필드 라이벌 도전전');
+});
+
+test('keyStats (계획 20): 거리마다 경기 세기에 가장 많이 들어가는 능력 2개', async () => {
+  const { keyStats, statWeight } = await import('./race');
+  const r = (distance: RaceDef['distance']) => ({ ...leagueRaces(0)[0], distance });
+  expect(keyStats(r('short'))).toEqual(['speed', 'power']);
+  expect(keyStats(r('long'))).toEqual(['stamina', 'speed']);
+  expect(statWeight(r('long'), 'stamina')).toBe(0.35);
 });

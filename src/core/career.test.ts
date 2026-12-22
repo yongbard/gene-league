@@ -34,17 +34,17 @@ test('단계: 길이 8 이면 시즌 1 신인, 2 ~ 3 성장기, 4 ~ 6 전성기,
   expect([1, 2, 3, 4, 5, 6, 7, 8].map(at)).toEqual(['신인', '성장기', '성장기', '전성기', '전성기', '전성기', '하락기', '하락기']);
 });
 
-test('커리어 길이 6 ~ 10, 긴 전성기 +1, 늙지 않는 몸이면 10', () => {
+test('커리어 길이 3 ~ 5 (계획 20), 긴 전성기 +1, 늙지 않는 몸이면 6', () => {
   const r = makeRng(3);
   const seen = new Set<number>();
   for (let i = 0; i < 500; i++) seen.add(careerLength(r, baseGenome()));
-  expect([...seen].sort((x, y) => x - y)).toEqual([6, 7, 8, 9, 10]);
+  expect([...seen].sort((x, y) => x - y)).toEqual([3, 4, 5]);
   const ageless = baseGenome();
   ageless.trait5 = [{ id: 'ageless', dom: true }, { id: 'none', dom: true }];
-  expect(careerLength(r, ageless)).toBe(10);
+  expect(careerLength(r, ageless)).toBe(6);
   const lp = baseGenome();
   lp.trait5 = [{ id: 'longPrime', dom: false }, { id: 'longPrime', dom: false }];
-  for (let i = 0; i < 200; i++) expect(careerLength(r, lp)).toBeGreaterThanOrEqual(7);
+  for (let i = 0; i < 200; i++) expect(careerLength(r, lp)).toBeGreaterThanOrEqual(4);
 });
 
 test('고유 캐릭터는 고유 기술을 배운 채로', () => {

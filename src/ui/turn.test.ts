@@ -43,60 +43,105 @@ test('표본 상자(계획 13): 경기 표본과 탐험 표본을 모두', async
   expect(reportSamples(r)).toEqual(['g1', 'g2']);
 });
 
-// 계획 18: 선수 한 명씩, 큰 훈련 버튼
-const { turnHtml, turnAct } = await import('./turn');
+// 계획 20: 두 선수를 한 화면에서, 경기 턴은 경기 판
+const { turnHtml, turnAct, recommend } = await import('./turn');
 const { makeAthlete, newGame } = await import('../core/state');
 const { baseGenome } = await import('../core/testGenomes');
+const { assignCoach } = await import('../core/coaching');
 const trainOf = (h: string) => [...h.matchAll(/data-act="pick" data-athlete="([^"]+)" data-action='{&#34;kind&#34;:&#34;train&#34;/g)].map((m) => m[1]);
+const endOn = (h: string) => /data-act="end"(?![^>]*disabled)/.test(h);
 
-function lab3() {
+function lab2() {
   const s = newGame(9);
-  for (let i = 0; i < 3; i++) s.athletes.push(makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' }));
+  for (let i = 0; i < 2; i++) s.athletes.push(makeAthlete(s, { grade: 1, genome: baseGenome(), origin: 'birth' }));
   turnAct(s, 'reset', {});
   return s;
 }
 
-test('훈련 화면: 한 번에 한 선수의 훈련 버튼 5개, 고르면 다음 안 고른 선수로', () => {
-  const s = lab3();
-  const [a, b, c] = s.athletes;
-  expect(trainOf(turnHtml(s))).toEqual([a.id, a.id, a.id, a.id, a.id]);
-  turnAct(s, 'focus', { athlete: c.id });
-  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([c.id]));
-  turnAct(s, 'pick', { athlete: c.id, action: JSON.stringify({ kind: 'rest' }) });
-  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([a.id]));
+test('훈련 화면: 두 선수가 나란히, 훈련 버튼 5개는 고르는 중인 선수 것, 고르면 다른 선수로, 둘 다 고르면 턴 넘기기', () => {
+  const s = lab2();
+  const [a, b] = s.athletes;
+  let h = turnHtml(s);
+  expect(h.match(/class="duo-col/g)).toHaveLength(2);
+  expect(trainOf(h)).toEqual([a.id, a.id, a.id, a.id, a.id]);
+  expect(endOn(h)).toBe(false);
   turnAct(s, 'pick', { athlete: a.id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
   expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([b.id]));
+  turnAct(s, 'focus', { athlete: a.id });
+  expect(new Set(trainOf(turnHtml(s)))).toEqual(new Set([a.id]));
+  turnAct(s, 'pick', { athlete: b.id, action: JSON.stringify({ kind: 'rest' }) });
+  h = turnHtml(s);
+  expect(endOn(h)).toBe(true);
+  expect(h).toContain('턴 넘기기');
 });
 
-test('훈련 화면: 모두 부상이면 훈련 버튼 없이 다음 턴으로를 누를 수 있음', () => {
-  const s = lab3();
+test('훈련 화면: 위에 다음 경기까지 남은 턴과 중요 능력 2개', () => {
+  const s = lab2();
+  const h = turnHtml(s);
+  expect(h).toContain('다음 경기까지 2턴');
+  expect(h).toMatch(/중요[^<]*<b>속도<\/b>[^<]*<b>힘<\/b>/);
+});
+
+test('경기 턴: 훈련 버튼 없이 선수마다 작전, 체력이 낮으면 경고, 경기 시작', () => {
+  const s = lab2();
+  s.turn = 3;
+  s.athletes[1].career.hp = 40;
+  const h = turnHtml(s);
+  expect(trainOf(h)).toEqual([]);
+  expect(h.match(/data-act="strategy" data-athlete="([^"]+)"/g)?.length).toBe(8);
+  expect(h).toContain('체력 40 · 막판에 처질 수 있음');
+  expect(endOn(h)).toBe(true);
+  expect(h).toContain('경기 시작');
+});
+
+test('훈련 칸에 이번 턴 코치 얼굴', () => {
+  const s = lab2();
+  s.coachBreak = { c01: 0 };
+  assignCoach(s, s.athletes[0].id, 0, 'c01');
+  s.board = { season: 1, turn: 1, spots: { power: ['c01'] } };
+  const h = turnHtml(s);
+  const power = h.split('data-act="pick"').find((x) => x.includes('&#34;power&#34;'))!;
+  expect(power).toContain('coach-face');
+});
+
+test('recommend: 체력이 낮으면 휴식, 아니면 코치가 몰린 칸', () => {
+  const s = lab2();
+  const [a] = s.athletes;
+  s.coachBreak = { c01: 0, c02: 0 };
+  assignCoach(s, a.id, 0, 'c01');
+  assignCoach(s, a.id, 1, 'c02');
+  s.board = { season: 1, turn: 1, spots: { guts: ['c01', 'c02'] } };
+  expect(recommend(s, a)).toEqual({ kind: 'train', stat: 'guts' });
+  a.career.hp = 30;
+  expect(recommend(s, a)).toEqual({ kind: 'rest' });
+});
+
+test('추천대로: 다치지 않은 두 선수 모두 고르고 턴을 넘길 수 있음', () => {
+  const s = lab2();
+  turnAct(s, 'recommend', {});
+  expect(endOn(turnHtml(s))).toBe(true);
+});
+
+test('턴을 넘기면 오른 능력 막대가 차오르고, 등급 글자가 바뀌면 승급 표시', () => {
+  const s = lab2();
+  const [a, b] = s.athletes;
+  a.career.stats.speed = 230; // F(120 ~ 239) 끝: +30 이면 E
+  turnAct(s, 'pick', { athlete: a.id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
+  turnAct(s, 'pick', { athlete: b.id, action: JSON.stringify({ kind: 'rest' }) });
+  turnAct(s, 'end', {});
+  const h = turnHtml(s);
+  expect(h).toContain('class="sline grow');
+  expect(h).toContain('속도 F → E');
+  turnAct(s, 'focus', { athlete: b.id }); // 다른 손을 대면 연출은 한 번만
+  expect(turnHtml(s)).not.toContain('속도 F → E');
+});
+
+test('훈련 화면: 모두 부상이면 훈련 버튼 없이 턴 넘기기', () => {
+  const s = lab2();
   for (const x of s.athletes) x.career.injured = 2;
   const h = turnHtml(s);
   expect(trainOf(h)).toEqual([]);
-  expect(h).toMatch(/data-act="end"(?![^>]*disabled)/);
-});
-
-test('훈련 화면 글 (계획 19): 화살표 없음, 모두 휴식, 다 고르기 전엔 다음 선수로, 다 고르면 다음 턴으로', () => {
-  const s = lab3();
-  let h = turnHtml(s);
-  expect(h).not.toContain('→');
-  expect(h).toContain('모두 휴식');
-  expect(h).toContain('data-act="nextWho"');
-  expect(h).toContain('아직 3명 남았어요');
-  turnAct(s, 'restAll', {});
-  h = turnHtml(s);
-  expect(h).toMatch(/data-act="end"(?![^>]*disabled)[^>]*>다음 턴으로/);
-});
-
-test('훈련 화면: 능력 5칸(숫자와 등급 글자), 경기는 아래 판에서 고름', () => {
-  const s = lab3();
-  s.turn = 3;
-  const h = turnHtml(s);
-  expect(h.match(/class="stat-cell"/g)).toHaveLength(5);
-  expect(h).toContain('data-act="raceSheet"');
-  turnAct(s, 'raceSheet', {});
-  expect(turnHtml(s)).toContain('class="sheet"');
-  expect(turnHtml(s)).toMatch(/data-action='{&#34;kind&#34;:&#34;race&#34;/);
+  expect(endOn(h)).toBe(true);
 });
 
 test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {
@@ -105,13 +150,37 @@ test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {
   expect(turnHtml(s)).toContain('href="#gacha"');
 });
 
-test('훈련 화면 (계획 19 검토): 다른 선수로 바꾸면 경기 판이 닫히고, 휴식만 한 턴은 빈 결과 판을 안 띄움', () => {
-  const s = lab3();
-  s.turn = 3;
-  turnAct(s, 'raceSheet', {});
-  turnAct(s, 'focus', { athlete: s.athletes[1].id });
-  expect(turnHtml(s)).not.toContain('class="sheet"');
-  turnAct(s, 'restAll', {});
+test('훈련 화면 (계획 19 검토): 휴식만 한 턴은 빈 결과 판을 안 띄움', () => {
+  const s = lab2();
+  for (const x of s.athletes) turnAct(s, 'pick', { athlete: x.id, action: JSON.stringify({ kind: 'rest' }) });
   turnAct(s, 'end', {});
   expect(turnHtml(s)).not.toContain('class="sheet"');
+});
+
+test('검토: 추천은 실패 확률이 있으면(체력 50 미만) 휴식, 다음 턴이 경기인데 체력 60 미만이어도 휴식', () => {
+  const s = lab2();
+  const [a] = s.athletes;
+  a.career.hp = 48;
+  expect(recommend(s, a)).toEqual({ kind: 'rest' });
+  a.career.hp = 55;
+  expect(recommend(s, a).kind).toBe('train'); // 턴 1: 경기는 턴 3
+  s.turn = 2;
+  expect(recommend(s, a)).toEqual({ kind: 'rest' });
+});
+
+test('검토: 경기 턴에 예전에 고른 훈련이 남아 있어도 경기 시작이 됨', () => {
+  const s = lab2();
+  turnAct(s, 'pick', { athlete: s.athletes[0].id, action: JSON.stringify({ kind: 'train', stat: 'speed' }) });
+  s.turn = 3; // 저장 불러오기 등으로 턴이 바뀜
+  expect(turnAct(s, 'end', {})).toBeUndefined();
+  expect(s.turn).toBe(4);
+});
+
+test('검토: 경기 턴에 둘 다 다쳤으면 경기 시작 대신 턴 넘기기', () => {
+  const s = lab2();
+  s.turn = 3;
+  for (const x of s.athletes) x.career.injured = 3;
+  const h = turnHtml(s);
+  expect(h).not.toContain('경기 시작');
+  expect(h).toContain('모두 다쳐서 이번 경기는 쉬어요');
 });

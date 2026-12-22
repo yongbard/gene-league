@@ -1,6 +1,9 @@
 // 화면 틀: 상태 보관, 해시 주소로 화면 바꾸기, 버튼 처리, 바뀔 때마다 저장 (계획 2 작업 9)
 import { toGene } from '../core/birth';
+import { assignCoach } from '../core/coaching';
+import { UNIQUE_MIN } from '../core/grades';
 import { pull } from '../core/gacha';
+import { COACHES } from '../data/coaches';
 import { load, save } from '../core/save';
 import { newGame, type GameState } from '../core/state';
 import { mountCards } from './card';
@@ -45,10 +48,15 @@ export function replaceState(s: GameState): void {
 
 export const esc = (t: unknown) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// 데모: 선수 10번·코치 10번 뽑기, 코치는 연구소 두 선수에게. ?demo=1&turn=3 이면 그 턴부터 (경기 턴 사진용)
 function demoState(): GameState {
   const s = newGame(42);
   pull(s, { kind: 'athlete', pickupIds: ['serin'] }, 10);
+  pull(s, { kind: 'coach', pickupIds: [COACHES.find((c) => c.grade === UNIQUE_MIN)!.id] }, 10);
   for (const w of s.waiting.slice(0, 4)) toGene(s, w.id);
+  Object.keys(s.coachBreak).slice(0, 6).forEach((id, i) => assignCoach(s, s.athletes[i % 2]?.id ?? '', Math.floor(i / 2) as 0 | 1 | 2, id));
+  const turn = Number(new URLSearchParams(location.search).get('turn'));
+  if (Number.isInteger(turn) && turn >= 1 && turn <= 24) s.turn = turn;
   return s;
 }
 

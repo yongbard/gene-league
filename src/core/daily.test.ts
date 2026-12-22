@@ -75,3 +75,9 @@ test('저장: daily 가 없어도 열리고, 망가진 daily 는 버리고 나�
   bad.daily = { day: 1 };
   expect(importSave(btoa(JSON.stringify(bad)))!.daily).toBeUndefined();
 });
+
+test('검토: 탐험은 시즌이 바뀔 때만이라 주간 임무에서 빠지고, 경기 출전 임무로', async () => {
+  const { WEEKLY } = await import('./daily');
+  expect(WEEKLY.some((m) => m.key === 'explore')).toBe(false);
+  expect(WEEKLY.find((m) => m.id === 'w-race')).toMatchObject({ key: 'race', goal: 6 });
+});

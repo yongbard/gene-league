@@ -12,8 +12,9 @@ export function statCap(a: Athlete, breakLevel: number): number {
 
 export function careerLength(r: Rng, genome: Genome): number {
   const traits = express(genome).traits;
-  if (traits.includes('ageless')) return 10;
-  return Math.min(10, 6 + randInt(r, 5) + (traits.includes('longPrime') ? 1 : 0));
+  // 계획 20 (12-22 사용자 추천안): 6 ~ 10 → 3 ~ 5시즌. 이미 있는 선수의 길이는 그대로
+  if (traits.includes('ageless')) return 6;
+  return 3 + randInt(r, 3) + (traits.includes('longPrime') ? 1 : 0);
 }
 
 export type Phase = '신인' | '성장기' | '전성기' | '하락기';

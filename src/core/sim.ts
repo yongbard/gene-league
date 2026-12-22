@@ -119,7 +119,7 @@ export function simulateRace(r: Rng, race: RaceDef, entrants: Entrant[]): { orde
     const bends = race.event === 'mixed' ? MIXED_LEGS.map(bendOf) : [bendOf(race.event)];
     const drains = tops && MIXED_LEGS.map((ev) => mods.drain * passive.filter((k) => !k.event || k.event === ev).reduce((x, k) => x * (k.drain ?? 1), 1));
     const top = tops ? tops[0] : topOf(race.event as Exclude<RaceDef['event'], 'mixed'>);
-    const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax;
+    const hpMax = rel.stamina ** 0.6 * a4(e.aptitude[race.distance]) ** 2 * mods.hpMax * (0.7 + 0.3 * Math.max(0, Math.min(100, e.hp ?? 100)) / 100); // 계획 20: 지친 선수는 막판에 처짐
     const active = e.skills.flatMap((id) => {
       const k = SKILL_RACE[id];
       if (!k || k.when === 'passive' || (k.event && !evs.includes(k.event))) return [];

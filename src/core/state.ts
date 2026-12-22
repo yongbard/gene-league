@@ -71,11 +71,14 @@ export interface GameState {
   standings: Record<string, number>; // 이번 시즌 연구소 점수 ('me' + 라이벌 id)
   marketBought?: string[]; // 이번 턴 거래소에서 산 제안 id (계획 12)
   daily?: Daily; // 일일·주간 임무와 출석 (계획 19). 예전 저장엔 없음
+  board?: Board; // 이번 턴 훈련 칸에 놓인 코치 (계획 20). 지난 턴 것이면 새로 뽑음
 }
+
+export interface Board { season: number; turn: number; spots: Partial<Record<Stat, string[]>> }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export const LAB_SLOTS = 5;
+export const LAB_SLOTS = 2; // 계획 20 (12-22 사용자: 훈련은 2명)
 export const WAITING_MAX = 30;
 
 export function newGame(seed: number): GameState {
@@ -125,10 +128,16 @@ export function freeSeats(s: GameState): number {
 export function moveToLab(s: GameState, waitingId: string): Result<void> {
   const a = s.waiting.find((x) => x.id === waitingId);
   if (!a) return { ok: false, reason: '대기 명단에 없는 선수' };
-  if (s.athletes.length >= LAB_SLOTS) return { ok: false, reason: '연구소 칸이 꽉 참' };
+  if (s.athletes.length >= LAB_SLOTS) return { ok: false, reason: '연구소가 꽉 찼어요. 보관함에서 바꿀 수 있어요' };
   s.waiting = s.waiting.filter((x) => x !== a);
   s.athletes.push(a);
   return { ok: true, value: undefined };
+}
+
+// 연구소를 떠나는 선수: 코치 칸과 남은 사건을 비움
+function leaveLab(s: GameState, a: Athlete): void {
+  a.career.coaches = [null, null, null];
+  s.pending = s.pending.filter((p) => p.athleteId !== a.id);
 }
 
 // 대기 명단으로 내리면 코치 칸과 남은 사건을 비움
@@ -137,8 +146,26 @@ export function moveToWaiting(s: GameState, athleteId: string): Result<void> {
   if (!a) return { ok: false, reason: '연구소에 없는 선수' };
   if (s.waiting.length >= WAITING_MAX) return { ok: false, reason: '대기 명단이 꽉 참' };
   s.athletes = s.athletes.filter((x) => x !== a);
-  a.career.coaches = [null, null, null];
-  s.pending = s.pending.filter((p) => p.athleteId !== a.id);
+  leaveLab(s, a);
   s.waiting.push(a);
   return { ok: true, value: undefined };
+}
+
+// 연구소가 꽉 찼을 때 보관함 선수를 들임: 같은 자리에 넣고 나간 선수는 대기로
+export function swapIn(s: GameState, waitingId: string, athleteId: string): Result<void> {
+  const w = s.waiting.find((x) => x.id === waitingId), i = s.athletes.findIndex((x) => x.id === athleteId);
+  if (!w || i < 0) return { ok: false, reason: '바꿀 선수가 없음' };
+  const out = s.athletes[i];
+  leaveLab(s, out);
+  s.athletes[i] = w;
+  s.waiting = [...s.waiting.filter((x) => x !== w), out];
+  return { ok: true, value: undefined };
+}
+
+// 예전 저장(연구소 5칸): 등급 높은 2명만 남기고 나머지는 대기로. 대기 칸이 꽉 차도 옮김 (선수를 잃지 않게)
+export function fitLab(s: GameState): void {
+  if (s.athletes.length <= LAB_SLOTS) return;
+  const sorted = [...s.athletes].sort((a, b) => b.grade - a.grade);
+  s.athletes = sorted.slice(0, LAB_SLOTS);
+  for (const a of sorted.slice(LAB_SLOTS)) { leaveLab(s, a); s.waiting.push(a); }
 }

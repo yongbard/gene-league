@@ -3,8 +3,8 @@ import { EVENTS } from '../data/events';
 import { LEAGUE_COUNT, LEAGUE_NAMES, leagueRaces, type RaceDef } from '../data/races';
 import { retire } from './birth';
 import { statCap } from './career';
-import { afterTraining, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
-import { explore, EXPLORE_HP, type ExploreResult } from './explore';
+import { afterTraining, boardOf, eventChanceBonus, recoveryBonus, trainingBonus } from './coaching';
+import { explore, type ExploreResult } from './explore';
 import { express, randomGenome } from './genome';
 import type { Grade } from './grades';
 import { APT_MULT, entrantOf, eventFit, placeCondition, prize, sampleChance, score, STRATEGIES, type Look, type Strategy } from './race';
@@ -16,7 +16,8 @@ import { breakLevelOf, driftCondition, rest, train, type TrainOutcome } from './
 
 export const SEASON_TURNS = 24;
 export const TURN_FUNDS = 100; // 12-17 사용자 조정: 40 → 100 (한 시즌 합성 12번쯤)
-export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'explore' } | { kind: 'race'; raceId: string; strategy?: Strategy };
+// 탐험은 행동이 아님 (계획 20: 경기 일정 중엔 못 함 → 시즌이 바뀔 때 한 번)
+export type Action = { kind: 'train'; stat: Stat } | { kind: 'rest' } | { kind: 'race'; raceId: string; strategy?: Strategy };
 
 // 경기 화면용 (저장 안 함, 계획 3)
 export interface RaceShow {
@@ -34,14 +35,14 @@ export interface TurnReport {
   races: { raceId: string; name: string; order: string[]; labels: Record<string, string>; mine: RaceMine[]; show: RaceShow }[];
   hints: { athleteId: string; skillId: string }[];
   events: { athleteId: string; eventId: string }[];
-  explores: ExploreResult[]; // 탐험 (계획 11)
+  explores: ExploreResult[]; // 탐험 (계획 11). 계획 20 부터 시즌이 바뀔 때만
   seasonEnd?: { retired: string[]; targets: { athleteId: string; met: boolean }[]; gems: number; league: { rank: number; from: number; to: number } };
 }
 
-export function availableRaces(s: GameState, a: Athlete): RaceDef[] {
-  if (a.career.injured > 0 || a.career.hp < 30) return [];
-  return leagueRaces(s.league).filter((r) => r.turn === s.turn);
-}
+// 이번 턴 경기 (계획 20: 3턴마다, 다치지 않은 선수는 반드시 나감)
+export const raceToday = (s: GameState): RaceDef | undefined => leagueRaces(s.league).find((r) => r.turn === s.turn);
+// 이번 턴 포함 가장 가까운 경기
+export const upcomingRace = (s: GameState): RaceDef | undefined => leagueRaces(s.league).filter((r) => r.turn >= s.turn).sort((a, b) => a.turn - b.turn)[0];
 
 export const LEAGUE_POINTS = [10, 7, 5, 4, 3, 2, 1];
 
@@ -87,15 +88,20 @@ function addSample(s: GameState, grade: Grade, genome = randomGenome(s.rng)): st
 
 function validate(s: GameState, actions: Record<string, Action>): string | null {
   if (s.pending.length) return '먼저 사건을 골라야 함';
+  const race = raceToday(s);
   for (const a of s.athletes) {
     if (a.career.injured > 0) continue;
     const act = actions[a.id];
+    if (act && !['train', 'rest', 'race'].includes(act.kind)) return '없는 행동';
+    if (race) { // 경기 날: 행동이 없으면 기본 작전으로 나감
+      if (act && act.kind !== 'race') return '경기 날에는 경기만 해요';
+      if (act?.kind === 'race' && act.raceId !== race.id) return '나갈 수 없는 경기';
+      if (act?.kind === 'race' && act.strategy !== undefined && !STRATEGIES.includes(act.strategy)) return '없는 작전';
+      continue;
+    }
     if (!act) return '행동을 고르지 않은 선수가 있음';
-    if (!['train', 'rest', 'explore', 'race'].includes(act.kind)) return '없는 행동';
-    if (act.kind === 'explore' && a.career.hp < EXPLORE_HP) return '체력이 모자라 탐험 못 함';
+    if (act.kind === 'race') return '나갈 수 없는 경기';
     if (act.kind === 'train' && !STATS.includes(act.stat)) return '없는 훈련';
-    if (act.kind === 'race' && !availableRaces(s, a).some((r) => r.id === act.raceId)) return '나갈 수 없는 경기';
-    if (act.kind === 'race' && act.strategy !== undefined && !STRATEGIES.includes(act.strategy)) return '없는 작전';
   }
   return null;
 }
@@ -181,22 +187,23 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
   if (bad) return { ok: false, reason: bad };
 
   const report: TurnReport = { trained: [], races: [], hints: [], events: [], explores: [] };
-  for (const a of s.athletes) if (!a.career.target) a.career.target = targetFor(s, a);
+  // 예전 일정(계획 20 전)의 경기를 가리키는 목표도 새로 (검토: 없는 경기라 늘 실패 → 슬럼프)
+  const ids = new Set(leagueRaces(s.league).map((r) => r.id));
+  for (const a of s.athletes) if (!a.career.target || !ids.has(a.career.target.raceId)) a.career.target = targetFor(s, a);
   const wasInjured = new Set(s.athletes.filter((a) => a.career.injured > 0).map((a) => a.id));
-  const racers = new Map<string, Athlete[]>();
+  const race = raceToday(s), racers: Athlete[] = [];
 
   for (const a of s.athletes) {
-    const act: Action = wasInjured.has(a.id) ? { kind: 'rest' } : actions[a.id];
+    const act: Action = wasInjured.has(a.id) ? { kind: 'rest' } : race ? { kind: 'race', raceId: race.id } : actions[a.id];
     if (act.kind === 'rest') rest(s, a, recoveryBonus(s, a));
-    else if (act.kind === 'explore') report.explores.push(explore(s, a));
     else if (act.kind === 'train') {
       const outcome = train(s, a, act.stat, trainingBonus(s, a, act.stat));
       report.trained.push({ athleteId: a.id, outcome });
       if (!outcome.failed) for (const skillId of afterTraining(s, a, act.stat)) report.hints.push({ athleteId: a.id, skillId });
-    } else racers.set(act.raceId, [...(racers.get(act.raceId) ?? []), a]);
+    } else racers.push(a);
   }
   const picked = Object.fromEntries(Object.entries(actions).map(([id, act]) => [id, act.kind === 'race' ? act.strategy : undefined]));
-  for (const [raceId, mine] of racers) runRace(s, leagueRaces(s.league).find((r) => r.id === raceId)!, mine, picked, report);
+  if (race && racers.length) runRace(s, race, racers, picked, report);
   rivalTurn(s);
 
   for (const a of s.athletes) {
@@ -209,7 +216,11 @@ export function endTurn(s: GameState, actions: Record<string, Action>): Result<T
     }
   }
   s.funds += TURN_FUNDS;
-  if (++s.turn > SEASON_TURNS) report.seasonEnd = seasonEnd(s);
+  if (++s.turn > SEASON_TURNS) {
+    report.seasonEnd = seasonEnd(s);
+    for (const a of s.athletes) report.explores.push(explore(s, a)); // 시즌이 바뀔 때 선수마다 한 번
+  }
+  boardOf(s); // 다음 턴 훈련 칸 코치를 지금 뽑아 저장에 남김 (검토: 화면을 그릴 때 뽑으면 다시 열어 새로 뽑을 수 있음)
   return { ok: true, value: report };
 }
 

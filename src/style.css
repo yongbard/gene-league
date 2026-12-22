@@ -219,9 +219,9 @@ button.link { background: none; border: 0; width: 100%; cursor: pointer; box-sha
 .hero-art .gcard .spark { display: none; }
 .hero-art.l { left: 50%; transform: translateX(-50%); }
 .hero.duo .hero-art.l { left: -2%; transform: none; z-index: 2; }
-.hero.duo .hero-art.l .gcard.large { width: min(68cqw, 100cqh - 64px); }
+.hero.duo .hero-art.l .gcard.large { width: min(56cqw, 100cqh - 64px); } /* 계획 20: 선수 줄이 빠져 무대가 커져도 두 선수가 덜 겹치게 */
 .hero.duo .hero-art.r { right: 0; bottom: 72px; }
-.hero.duo .hero-art.r .gcard.large { width: min(58cqw, 100cqh - 84px); }
+.hero.duo .hero-art.r .gcard.large { width: min(48cqw, 100cqh - 84px); }
 .hero-art .gcard.large:has(> canvas) { image-rendering: pixelated; }
 .hero-plate { position: absolute; bottom: 6px; z-index: 3; max-width: 48%; text-shadow: 0 2px 0 var(--bg-deep), 0 0 12px var(--bg-deep); }
 .hero-plate.l { left: var(--side); }
@@ -266,9 +266,12 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .duo-col { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: var(--gap-s); border-radius: var(--r-card); cursor: pointer;
   background: var(--panel); border: 1px solid var(--line); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
 .duo-col.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 18px color-mix(in srgb, var(--gold) 30%, transparent); }
-.duo-top { display: flex; gap: 6px; align-items: center; min-width: 0; }
-.duo-top .gcard.small { flex: none; width: 52px; margin: 0; }
-.duo-id { min-width: 0; }
+.duo-art { position: relative; flex: 1; min-height: 60px; container-type: size; display: flex; justify-content: center; align-items: flex-end; }
+.duo-art .gcard.large { width: min(100cqw, 100cqh); margin: 0; padding: 0; background: none; overflow: visible; filter: drop-shadow(0 6px 10px var(--shadow)); }
+.duo-art .gcard > .art, .duo-art .gcard > canvas { background: none; }
+.duo-art .gcard .spark { display: none; }
+.duo-id { flex: none; min-width: 0; }
+.duo-id .grade { float: right; }
 .duo-id b.t { display: block; font-size: var(--fs-m); font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .duo-id small { display: block; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hpline small { font-size: 10px; color: var(--dim); }
@@ -287,7 +290,7 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 @keyframes plus-up { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 @keyframes rank-pop { 0% { transform: scale(1); } 40% { transform: scale(1.8); } 100% { transform: scale(1); } }
 @keyframes rank-in { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; transform: scale(1.1); } 25% { transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
-.pick-state { align-self: center; margin-top: auto; padding: 0 8px; border-radius: var(--r-chip); font: 10px/18px var(--font-title); white-space: nowrap; background: var(--bg-deep); color: var(--dim); border: 1px solid var(--line); }
+.pick-state { position: absolute; top: var(--gap-s); left: var(--gap-s); padding: 0 8px; border-radius: var(--r-chip); font: 10px/18px var(--font-title); white-space: nowrap; background: var(--bg-deep); color: var(--dim); border: 1px solid var(--line); }
 .pick-state.done { background: var(--ok); color: var(--bg-deep); border-color: var(--ok); }
 .pick-state.hurt { background: var(--danger); color: var(--bg-deep); border-color: var(--danger); }
 .coaches { position: absolute; top: -10px; left: 2px; right: 2px; display: flex; justify-content: center; gap: 1px; pointer-events: none; }

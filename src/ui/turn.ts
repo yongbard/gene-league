@@ -68,8 +68,8 @@ function column(s: GameState, a: Athlete, on: boolean): string {
   const state = c.injured ? `<span class="pick-state hurt">부상 ${c.injured}턴</span>` : raceToday(s) ? '<span class="pick-state done">출전</span>'
     : `<span class="pick-state${choices[a.id] ? ' done' : ''}">${CHOICE_WORD(choices[a.id])}</span>`;
   return `<div class="duo-col${on ? ' on' : ''}" data-act="focus" data-athlete="${esc(a.id)}">
-    <div class="duo-top">${athleteCard(a, 'small')}<div class="duo-id"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
-      <b class="t">${esc(athleteName(a))}</b><small>컨디션 ${CONDITION[c.condition]} · ${c.season}/${c.length}시즌</small></div></div>
+    <div class="duo-art">${athleteCard(a, 'large')}</div><div class="duo-id"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
+      <b class="t">${esc(athleteName(a))}</b><small>컨디션 ${CONDITION[c.condition]} · ${c.season}/${c.length}시즌</small></div>
     <div class="hpline"><small>체력 ${Math.round(c.hp)}</small><span class="energy-bar"><i style="width:${c.hp}%"></i></span></div>
     ${lines}${state}</div>`;
 }

@@ -12,7 +12,6 @@ import { STATS, type Athlete, type GameState, type Stat } from '../core/state';
 import { availableRaces, endTurn, resolveEvent, type Action, type TurnReport } from '../core/turn';
 import { esc, getState, register } from './app';
 import { athleteCard } from './card';
-import { moneyBar } from './hud';
 import { recordTurn, today } from './missions';
 import { icon } from './icons';
 import { reveal, sampleReveal } from './reveal';
@@ -232,8 +231,8 @@ export function turnHtml(s: GameState): string {
 
 export function turnAct(s: GameState, act: string, data: DOMStringMap): string | void {
   if (act === 'reset') { choices = {}; focus = undefined; last = null; sheet = null; openPreview.clear(); } // 새 게임·시험
-  if (act === 'focus') focus = data.athlete;
-  if (act === 'nextWho') focus = s.athletes.find((a) => canAct(a) && !choices[a.id])?.id ?? focus;
+  if (act === 'focus') { focus = data.athlete; sheet = null; }
+  if (act === 'nextWho') { focus = s.athletes.find((a) => canAct(a) && !choices[a.id])?.id ?? focus; sheet = null; }
   if (act === 'raceSheet') sheet = 'race';
   if (act === 'openReport') sheet = 'report';
   if (act === 'closeSheet') sheet = null;
@@ -255,7 +254,7 @@ export function turnAct(s: GameState, act: string, data: DOMStringMap): string |
     recordTurn(s, today(), last);
     choices = {};
     focus = undefined;
-    sheet = 'report';
+    sheet = reportView(s, last) ? 'report' : null; // 휴식만 한 턴은 보여 줄 결과가 없음
     openPreview.clear();
     // 경기를 다 본 뒤 표본 상자
     const boxes = reportSamples(last).map((id) => sampleReveal(s, id)).filter((x) => x !== null);

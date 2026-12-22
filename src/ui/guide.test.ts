@@ -19,3 +19,9 @@ test('연출 설정 (계획 19): 기본 보통·움직임 켬, 바꾸면 남음,
   expect(prefs()).toEqual({ reveal: 'result', still: true });
   expect(JSON.parse(localStorage.getItem('gl-prefs')!)).toEqual({ reveal: 'result', still: true });
 });
+
+test('처음 안내 (계획 19 검토): 주소가 비어 있는 첫 실행은 연구소 안내, 기록이 배열이 아니어도 멈추지 않음', () => {
+  expect(guideHtml('')).toContain(GUIDES.lab.slice(0, 10));
+  localStorage.setItem('gl-guide', '{}');
+  expect(() => guideHtml('turn')).not.toThrow();
+});

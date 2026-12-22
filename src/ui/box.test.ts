@@ -35,6 +35,9 @@ test('보관함: 고르면 아래 판에 할 일 (대기 선수는 연구소로�
   expect(h).toContain('class="sheet');
   expect(h).toContain('data-act="toLab"');
   expect(h).toContain('data-act="toGene"');
+  expect(h).toContain('data-act="unsel"');
+  boxAct(s, 'unsel', {});
+  expect(boxHtml(s)).not.toContain('class="sheet');
   boxAct(s, 'tab', { tab: 'genes' });
   boxAct(s, 'sel', { id: 'g1' });
   h = boxHtml(s);

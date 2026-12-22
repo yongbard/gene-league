@@ -62,14 +62,16 @@ test('출석: 하루 한 번, 7일째 다음은 1일째, 빠진 날이 있어도
   expect(s.gems).toBe(gems + ATTEND[0].gems!);
 });
 
-test('저장: daily 가 없어도 열리고, 망가진 daily 는 거절', () => {
+test('저장: daily 가 없어도 열리고, 망가진 daily 는 버리고 나머지는 열림 (계획 19 검토)', () => {
   const s = newGame(6);
   expect(importSave(exportSave(s))).not.toBeNull();
   record(s, MON, 'pull', 2);
   expect(importSave(exportSave(s))!.daily!.counts.pull).toBe(2);
   const bad = JSON.parse(atob(exportSave(s)));
   bad.daily.counts.pull = 'x';
-  expect(importSave(btoa(JSON.stringify(bad)))).toBeNull();
+  const g = importSave(btoa(JSON.stringify(bad)));
+  expect(g).not.toBeNull();
+  expect(g!.daily).toBeUndefined();
   bad.daily = { day: 1 };
-  expect(importSave(btoa(JSON.stringify(bad)))).toBeNull();
+  expect(importSave(btoa(JSON.stringify(bad)))!.daily).toBeUndefined();
 });

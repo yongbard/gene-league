@@ -104,3 +104,14 @@ test('훈련 화면: 선수가 없으면 뽑기로 가는 길', () => {
   turnAct(s, 'reset', {});
   expect(turnHtml(s)).toContain('href="#gacha"');
 });
+
+test('훈련 화면 (계획 19 검토): 다른 선수로 바꾸면 경기 판이 닫히고, 휴식만 한 턴은 빈 결과 판을 안 띄움', () => {
+  const s = lab3();
+  s.turn = 3;
+  turnAct(s, 'raceSheet', {});
+  turnAct(s, 'focus', { athlete: s.athletes[1].id });
+  expect(turnHtml(s)).not.toContain('class="sheet"');
+  turnAct(s, 'restAll', {});
+  turnAct(s, 'end', {});
+  expect(turnHtml(s)).not.toContain('class="sheet"');
+});

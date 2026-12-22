@@ -396,3 +396,5 @@ a.btn-main { flex: none; width: 100%; margin: var(--gap-s) 0 0; text-align: cent
 .guide .btn-sub { flex: none; min-height: 40px; padding: 0 12px; }
 /* 연출 설정: 움직임 줄이기 켬 */
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+.sheet-x { position: absolute; top: 6px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-hi); background: var(--bg-deep); color: var(--dim); font-size: 18px; line-height: 1; cursor: pointer; }
+.box-sheet { padding-top: var(--gap-l); }

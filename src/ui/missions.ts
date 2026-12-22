@@ -36,7 +36,7 @@ function attendHtml(s: GameState, day: number): string {
   return `<div class="attend-grid">${ATTEND.map((r, k) => { const i = k + 1;
     return `<div class="attend-day${got(i) ? ' got' : ''}${i === next ? ' today' : ''}${i === 7 ? ' big' : ''}"><small>${i}일째</small><span class="reward">${rewardHtml(r)}</span>${got(i) ? '<em>받음</em>' : ''}</div>`; }).join('')}</div>
     <button class="btn-main" data-act="attend" ${ready ? '' : 'disabled'}>${ready ? `${next}일째 보상 받기` : '오늘은 받았어요. 내일 또 와요'}</button>
-    <p class="sub">하루에 한 번, 7일째엔 재화 1,000. 빠진 날이 있어도 이어서 받아요.</p>`;
+    <p class="sub">하루에 한 번, 7일째엔 재화 ${ATTEND[6].gems}. 빠진 날이 있어도 이어서 받아요.</p>`;
 }
 
 export function missionsHtml(s: GameState, day: number, tab: string): string {

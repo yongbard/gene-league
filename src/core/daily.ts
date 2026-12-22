@@ -12,20 +12,21 @@ export interface Daily {
 export interface Reward { gems?: number; funds?: number; coins?: number }
 export interface Mission { id: string; text: string; key: DailyKey | 'all'; goal: number; reward: Reward }
 
+// 보상 (계획 19 검토: 처음 값이 일주일 뽑기 약 38번이라 경기 보상보다 커서 줄임 → 약 20번)
 export const DAILY: Mission[] = [
-  { id: 'd-train', text: '훈련 5번 하기', key: 'train', goal: 5, reward: { gems: 50 } },
-  { id: 'd-race', text: '경기에 1번 나가기', key: 'race', goal: 1, reward: { gems: 50 } },
+  { id: 'd-train', text: '훈련 5번 하기', key: 'train', goal: 5, reward: { gems: 30 } },
+  { id: 'd-race', text: '경기에 1번 나가기', key: 'race', goal: 1, reward: { gems: 30 } },
   { id: 'd-turn', text: '턴 3번 넘기기', key: 'turn', goal: 3, reward: { funds: 300 } },
-  { id: 'd-pull', text: '뽑기 1번 하기', key: 'pull', goal: 1, reward: { gems: 30 } },
-  { id: 'd-all', text: '오늘 임무 모두 끝내기', key: 'all', goal: 1, reward: { gems: 100 } },
+  { id: 'd-pull', text: '뽑기 1번 하기', key: 'pull', goal: 1, reward: { gems: 20 } },
+  { id: 'd-all', text: '오늘 임무 모두 끝내기', key: 'all', goal: 1, reward: { gems: 50 } },
 ];
 export const WEEKLY: Mission[] = [
-  { id: 'w-win', text: '경기 3번 우승하기', key: 'win', goal: 3, reward: { gems: 300 } },
-  { id: 'w-birth', text: '합성 2번 하기', key: 'birth', goal: 2, reward: { gems: 200 } },
-  { id: 'w-turn', text: '턴 20번 넘기기', key: 'turn', goal: 20, reward: { gems: 300 } },
+  { id: 'w-win', text: '경기 3번 우승하기', key: 'win', goal: 3, reward: { gems: 200 } },
+  { id: 'w-birth', text: '합성 2번 하기', key: 'birth', goal: 2, reward: { gems: 150 } },
+  { id: 'w-turn', text: '턴 20번 넘기기', key: 'turn', goal: 20, reward: { gems: 100 } },
   { id: 'w-explore', text: '탐험 5번 하기', key: 'explore', goal: 5, reward: { funds: 1500 } },
 ];
-export const ATTEND: Reward[] = [{ gems: 100 }, { funds: 500 }, { gems: 150 }, { funds: 800 }, { gems: 200 }, { coins: 20 }, { gems: 1000 }];
+export const ATTEND: Reward[] = [{ gems: 50 }, { funds: 500 }, { gems: 80 }, { funds: 800 }, { gems: 100 }, { coins: 20 }, { gems: 500 }];
 
 const weekOf = (day: number) => Math.floor((day + 3) / 7); // 월요일 시작
 

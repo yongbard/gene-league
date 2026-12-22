@@ -12,10 +12,14 @@ export const GUIDES: Record<string, string> = {
 };
 
 function seen(): string[] {
-  try { const st = globalThis.localStorage; return st ? (JSON.parse(st.getItem(KEY) ?? '[]') as string[]) : mem; } catch { return mem; }
+  try {
+    const st = globalThis.localStorage, v: unknown = st ? JSON.parse(st.getItem(KEY) ?? '[]') : mem;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; // 같은 주소의 다른 게임이 쓴 값일 수도
+  } catch { return mem; }
 }
 
-export function guideHtml(screen: string): string {
+export function guideHtml(name: string): string {
+  const screen = name || 'lab'; // 주소가 비어 있는 첫 실행은 연구소
   const text = GUIDES[screen];
   if (!text || seen().includes(screen)) return '';
   return `<div class="guide" role="note"><p>${text}</p><button class="btn-sub" data-act="guideOk" data-screen="${screen}">알겠어요</button></div>`;

@@ -16,6 +16,7 @@ import { preselect } from './synth';
 let tab: 'waiting' | 'genes' = 'waiting';
 let filter: 'all' | 'rare' | 'sample' = 'all';
 let selected: string | undefined;
+const CLOSE = '<button class="sheet-x" data-act="unsel" aria-label="닫기">×</button>';
 
 const geneName = (g: GeneRecord) =>
   g.characterId ? CHARACTERS.find((c) => c.id === g.characterId)?.name ?? '' : g.source === 'sample' ? '표본' : g.kin ? genericName(g.kin.id) : '은퇴 선수';
@@ -29,7 +30,7 @@ function waitingSheet(s: GameState, w: Athlete): string {
   const targets = s.athletes.filter((a) => a.grade === w.grade && a.grade < UNIQUE_MIN && !a.characterId && a.lowBreak < lowBreakCap(a.grade));
   const p = express(w.genome);
   const traits = p.traits.map((k) => TRAIT_NAMES[k]).filter(Boolean).slice(0, 2).join(', ') || '특성 없음';
-  return `<div class="sheet box-sheet"><div class="row">${athleteCard(w, 'small')}<div style="flex:1"><b class="t">${esc(athleteName(w))}</b>
+  return `<div class="sheet box-sheet">${CLOSE}<div class="row">${athleteCard(w, 'small')}<div style="flex:1"><b class="t">${esc(athleteName(w))}</b>
     <small class="sub">${gradeName(w.grade)} · ${SPECIES_NAMES[p.species]} · ${esc(traits)}</small></div></div>
     <div class="sheet-btns"><a class="btn-sub" href="#athlete/${esc(w.id)}">자세히</a><button class="btn-sub" data-act="toGene" data-id="${esc(w.id)}">유전자로</button><button class="btn-main" data-act="toLab" data-id="${esc(w.id)}">연구소로</button></div>
     ${targets.map((t) => `<button class="btn-sub" data-act="break" data-id="${esc(w.id)}" data-target="${esc(t.id)}">${esc(athleteName(t))} 돌파 재료로 쓰기</button>`).join('')}</div>`;
@@ -37,7 +38,7 @@ function waitingSheet(s: GameState, w: Athlete): string {
 
 function geneSheet(g: GeneRecord): string {
   const p = express(g.genome);
-  return `<div class="sheet box-sheet"><div class="row">${geneCard(g)}<div style="flex:1"><b class="t">${esc(geneName(g))} 유전자</b>
+  return `<div class="sheet box-sheet">${CLOSE}<div class="row">${geneCard(g)}<div style="flex:1"><b class="t">${esc(geneName(g))} 유전자</b>
     <small class="sub">${gradeName(g.grade)} · ${SPECIES_NAMES[p.species]} · 기술 ${g.skills.length}개 · 남은 사용 ${g.usesLeft}회</small></div></div>
     <div class="sheet-btns"><a class="btn-sub" href="#market">거래소에서 팔기</a><button class="btn-main" data-act="useSynth" data-id="${esc(g.id)}">합성에 쓰기</button></div></div>`;
 }
@@ -65,6 +66,7 @@ export function boxAct(s: GameState, act: string, data: DOMStringMap): string | 
   if (act === 'tab') { tab = data.tab as typeof tab; filter = 'all'; selected = undefined; }
   if (act === 'filter') filter = data.filter as typeof filter;
   if (act === 'sel') selected = selected === data.id ? undefined : data.id;
+  if (act === 'unsel') selected = undefined;
   if (act === 'useSynth') { preselect(data.id!); location.hash = '#synth'; return; }
   const r = act === 'toLab' ? moveToLab(s, data.id!) : act === 'toGene' ? toGene(s, data.id!) : act === 'break' ? lowBreak(s, data.target!, data.id!) : null;
   if (r && !r.ok) return r.reason;

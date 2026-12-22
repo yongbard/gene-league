@@ -62,7 +62,7 @@ function valid(x: unknown): x is GameState {
   if (!(x.genes as Record<string, unknown>[]).every(validGene)) return false;
   if (x.marketBought !== undefined && !(Array.isArray(x.marketBought) && x.marketBought.every((m) => typeof m === 'string' && /^m\d{1,7}-\d{1,2}-\d$/.test(m)))) return false;
   if (!validEntries(x.retiredCoaches, false) || !(x.retiredCoaches as Record<string, unknown>[]).every((c) => STATS.includes(c.focus as never) && isStr(c.athleteId))) return false;
-  if (x.daily !== undefined && !validDaily(x.daily)) return false;
+  if (x.daily !== undefined && !validDaily(x.daily)) delete x.daily; // 임무 기록만 버림 (계획 19 검토: 저장 전체를 잃지 않게)
   if (!isInt(x.season, 1, 1e6) || !isInt(x.turn, 1, 24)) return false;
   if (!isInt(x.league, 0, 4) || !allValues(x.standings, isNum)) return false;
   const lab = new Set((x.athletes as Record<string, unknown>[]).map((a) => a.id));

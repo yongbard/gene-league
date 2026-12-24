@@ -4,12 +4,13 @@ import { FONT_CREDIT } from './credits';
 import { moneyBar, navHtml } from './hud';
 import { ICON_NAMES, icon } from './icons';
 
-test('아이콘 (12-22 새 단장): 모두 SVG, 읽기 프로그램은 건너뜀, 색은 글자색', () => {
+test('아이콘 (12-22 새 단장): 12 x 12칸 도트 SVG(계획 25), 읽기 프로그램은 건너뜀, 색은 글자색', () => {
   expect(ICON_NAMES.length).toBeGreaterThanOrEqual(21);
   for (const n of ICON_NAMES) {
     const h = icon(n);
     expect(h.startsWith('<svg'), n).toBe(true);
     expect(h).toContain('aria-hidden="true"');
+    expect(h).toContain('viewBox="0 0 12 12"');
   }
 });
 
@@ -41,5 +42,5 @@ test('돈 칸: 아이콘과 천 단위 쉼표', () => {
 });
 
 test('만든 사람: 글꼴 출처', () => {
-  for (const w of ['Black Han Sans', 'Gowun Dodum', 'OFL']) expect(FONT_CREDIT).toContain(w);
+  for (const w of ['Galmuri', 'OFL']) expect(FONT_CREDIT).toContain(w);
 });

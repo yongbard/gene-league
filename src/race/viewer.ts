@@ -22,6 +22,7 @@ type RaceItem = TurnReport['races'][number];
 export interface Live { ids: string[]; spurt: (id: string, t: number) => RaceItem | null }
 const LINEUP_SECONDS = 2.5;
 const SLOW = 0.3;
+const RACE_DOT = 2;
 const CUT_SECONDS = 1.4, UNIQUE_SLOW = 1.3, PHOTO_HOLD = 1.2;
 
 const skillName = (id: string) => SKILLS.find((k) => k.id === id)?.name ?? id;
@@ -30,10 +31,10 @@ function overlay(): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'race-view';
   el.innerHTML = `<canvas></canvas>
-    <div class="rv-top"><b class="rv-name"></b><button class="rv-skip" type="button">건너뛰기</button></div>
-    <div class="rv-hud"></div><div class="rv-shot" hidden></div>
+    <div class="rv-top"><div><div class="row"><b class="rv-name"></b><span class="rv-pct"></span></div><div class="rv-bar"></div><div class="rv-order"></div></div><button class="rv-skip" type="button">건너<br>뛰기</button></div>
+    <div class="rv-shot" hidden></div>
     <div class="rv-cut"><div class="rv-pic"></div><div><strong></strong><span></span></div></div>
-    <div class="rv-bottom"><div class="rv-spurt"></div><div class="rv-team"></div><div class="rv-say"></div></div>
+    <div class="rv-bottom"><div class="rv-spurt"></div><div class="rv-say"></div></div>
     <div class="rv-banner" hidden></div><div class="rv-lineup" hidden></div><div class="rv-result" hidden></div>`;
   document.body.append(el);
   return el;
@@ -46,7 +47,8 @@ export async function watch(races: RaceItem[], nameOf: (id: string) => string, l
   const canvas = el.querySelector('canvas')!;
   let engine: Engine;
   try {
-    engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
+    engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false });
+    engine.setHardwareScalingLevel(RACE_DOT); // 계획 25: 1 도트 = 2px 로 작게 그려 CSS 로 키움 (폰에도 가벼움)
   } catch {
     el.remove();
     return;
@@ -87,12 +89,12 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   const meshes: RunnerMesh[] = sheets.map((sh, i) => makeRunner(scene, sh, path, { mine: mine[i], seed: i, hurdles }));
 
   const $ = <T extends HTMLElement>(c: string) => el.querySelector<T>(c)!;
-  const hud = $('.rv-hud'), shotEl = $('.rv-shot'), say = $('.rv-say'), team = $('.rv-team'), banner = $('.rv-banner'), result = $('.rv-result');
+  const hud = $('.rv-bar'), shotEl = $('.rv-shot'), say = $('.rv-say'), pctEl = $('.rv-pct'), orderEl = $('.rv-order'), banner = $('.rv-banner'), result = $('.rv-result');
   const cut = $('.rv-cut'), skip = $<HTMLButtonElement>('.rv-skip');
   $('.rv-name').textContent = race.name;
   banner.hidden = true; result.hidden = true; skip.hidden = false; cut.classList.remove('on', 'unique');
-  hud.innerHTML = rp.ids.map((_, i) => `<i style="background:${gradeColor(runnerOf(i).grade)}" class="${mine[i] ? 'me' : ''}"></i>`).join('');
-  const dots = [...hud.children] as HTMLElement[];
+  hud.innerHTML = `<u></u>${rp.ids.map((_, i) => `<i style="background:${gradeColor(runnerOf(i).grade)}" class="${mine[i] ? 'me' : ''}"></i>`).join('')}`;
+  const dots = [...hud.querySelectorAll<HTMLElement>('i')], fill = hud.querySelector<HTMLElement>('u')!;
 
   const rate = playRate(rp, show.distance);
   // 재생 기록에서 나오는 것: 스퍼트로 경기를 다시 계산하면 바꿔 끼움 (누른 시각 전까지는 같은 기록)
@@ -105,12 +107,13 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
   let { lines, winner, winT, endT, cutQueue } = derive();
   const director = makeDirector();
   // 출전표를 먼저 2.5초 (계획 21: 갑자기 시작하지 않게)
-  let nextHit = 0, simT = 0, realT = 0, slowUntil = 0, holdUntil = LINEUP_SECONDS, photoDone = !rp.photo, shown = '', snap = true, sayUntil = 0;
+  let nextHit = 0, simT = 0, realT = 0, slowUntil = 0, holdUntil = LINEUP_SECONDS, photoDone = !rp.photo, shown = '', orderShown = '', snap = true, sayUntil = 0;
   const lineup = $('.rv-lineup'), spurtEl = $('.rv-spurt');
   lineup.innerHTML = `<b class="t">출전 선수</b>${rp.ids.map((id, i) => `<p class="${mine[i] ? 'me' : ''}"><i style="background:${gradeColor(runnerOf(i).grade)}"></i>${i + 1}레인 ${esc(label(id))}<small>${APT_NAMES[show.strategies[id]] ?? ''}</small></p>`).join('')}`;
   lineup.hidden = false;
   const liveIdx = live ? rp.ids.flatMap((id, i) => (live.ids.includes(id) ? [i] : [])) : [];
-  spurtEl.innerHTML = liveIdx.map((i) => `<button type="button" data-i="${i}"><b>${esc(label(rp.ids[i]))}</b><i class="rv-stam"><u></u></i><span>스퍼트</span></button>`).join('');
+  spurtEl.innerHTML = liveIdx.map((i) => `<button type="button" data-i="${i}"><div class="row">${cardHtml({ grade: runnerOf(i).grade, characterId: runnerOf(i).characterId, look: runnerOf(i).look }, 'small')}<div><b>${esc(label(rp.ids[i]))}</b><strong>스퍼트</strong></div></div><span class="rv-stam"><u></u></span><small></small></button>`).join('');
+  mountCards(spurtEl);
   const spurtBtns = [...spurtEl.querySelectorAll<HTMLButtonElement>('button')];
   // 스퍼트·고유 기술 (계획 22): 시야를 잠깐 넓히고 화면 가장자리에 속도선
   let kickUntil = 0;
@@ -204,15 +207,22 @@ async function playOne(engine: Engine, el: HTMLElement, race: RaceItem, nameOf: 
       const done_ = (i: number) => simT >= rp.finish[i];
       const ahead = (j: number, i: number) => (done_(j) ? !done_(i) || rp.finish[j] < rp.finish[i] : !done_(i) && (xs[j] > xs[i] || (xs[j] === xs[i] && j < i)));
       const rank = (i: number) => 1 + xs.filter((_, j) => j !== i && ahead(j, i)).length;
-      const mineIdx = mine.flatMap((m, i) => (m ? [i] : []));
-      team.textContent = `우리 연구소: ${mineIdx.map((i) => `${label(rp.ids[i])} ${rank(i)}위`).join(' · ')}`;
+      // 선두와 우리 선수의 순위 (글이 바뀔 때만 다시 씀)
+      const order = xs.map((_, i) => [rank(i), i]).sort((a, b) => a[0] - b[0]).filter(([r, i]) => r === 1 || mine[i])
+        .map(([r, i]) => `<span class="${mine[i] ? 'me' : ''}"><b>${r}</b> ${esc(label(rp.ids[i]).split(' (')[0])}</span>`).join('');
+      if (order !== orderShown) orderEl.innerHTML = orderShown = order;
+      const pct = `${Math.min(100, Math.round((sorted[0] / TRACK_UNITS) * 100))}%`;
+      if (pctEl.textContent !== pct) fill.style.width = pctEl.textContent = pct;
       if (realT >= sayUntil) say.textContent = [...lines].reverse().find((c) => c.t <= simT)?.text ?? '';
       if (!lineup.hidden && realT >= LINEUP_SECONDS) lineup.hidden = true;
       // 스퍼트 버튼 옆 남은 지구력 (기록 프레임)
       const fr = rp.hp?.[Math.min(rp.hp.length - 1, Math.floor(simT / rp.step))];
       for (const b of spurtBtns) {
         const i = Number(b.dataset.i);
-        b.querySelector<HTMLElement>('u')!.style.width = `${Math.round((fr?.[i] ?? 1) * 100)}%`;
+        const left = fr?.[i] ?? 1, note = b.classList.contains('on') ? '스퍼트 중' : `지구력 ${Math.round(left * 100)}`;
+        b.querySelector<HTMLElement>('u')!.style.width = `${Math.round(left * 10) * 10}%`;
+        b.classList.toggle('low', left < 0.35);
+        if (b.lastElementChild!.textContent !== note) b.lastElementChild!.textContent = note;
         if (simT >= rp.finish[i] || simT >= winT) b.disabled = true;
       }
 

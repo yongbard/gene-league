@@ -71,6 +71,15 @@ test('경기장: 카메라 쪽 광고판 울타리, 조명탑 4개, 전광판, �
   }
 });
 
+test('관중석(계획 25): 앞이 낮고 뒤가 높은 경사 좌석, 구름 판', () => {
+  const scene = new Scene(new NullEngine());
+  buildCourse(scene, 'run', 6, 1, makePath(COURSE_SHAPES.run, TRACK_UNITS, 2.5));
+  const box = scene.getMeshByName('st0')!.getBoundingInfo().boundingBox;
+  expect(box.minimumWorld.y).toBeCloseTo(0.6);
+  expect(box.maximumWorld.y).toBeGreaterThan(5);
+  expect(scene.getMeshByName('clouds')).not.toBeNull();
+});
+
 test('하늘색: 밤은 어둡고 노을은 붉음', async () => {
   const { makeScene } = await import('./scene');
   const c = (sky: 'day' | 'dusk' | 'night') => makeScene(new NullEngine(), sky).scene.clearColor;

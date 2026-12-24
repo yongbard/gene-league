@@ -17,6 +17,7 @@
 - 2026-12-22 계획 18(docs/plans/2026-12-22-plan18-ui1.md): 화면 새 단장 1차. 어두운 무대 + 등급 빛줄기·입자(src/ui/stage.ts), 글꼴 Black Han Sans·Gowun Dodum, 디자인 값 src/tokens.css, 아이콘 src/ui/icons.ts, 연구소·훈련·뽑기와 뽑기 연출. 2차(선수·합성·경기·시즌 끝)는 사용자 확인 뒤
 - 2026-12-22 계획 19(docs/plans/2026-12-22-plan19-ui2.md): 스크롤 없는 한 화면, 대표 2명, 카드 뒷면 뽑기, 보관함 탭(#box), 메뉴 화면(#menu), 일일·주간 임무·7일 출석(src/core/daily.ts), 처음 안내, 연출 설정. 픽업 30%
 - 2026-12-22 대규모 패치 검토 docs/2026-12-22-big-patch-review.md (사용자 답과 계획 20 ~ 24 순서). 계획 20(docs/plans/2026-12-22-plan20-training-frame.md): 연구소 2칸, 3턴마다 반드시 나가는 경기(정규 6 + 컵 2), 체력이 경기 지구력 게이지에(0 이면 0.7배), 훈련 칸 코치 배치(저장 선택 칸 board), 두 선수 한 화면 훈련·추천대로·막대·승급 연출, 탐험은 시즌이 바뀔 때 자동 한 번, 부상 3 ~ 6턴, 선수 생활 3 ~ 5시즌. 계획 21(경기 예고·출전표·스퍼트 버튼, 저장 선택 칸 raceLive), 22(큰 경기장·낮·노을·밤·속도감), 23(물려줄 것 src/core/legacy.ts·적성 예측표·돌연변이 발견·합성 한 화면), 24(숙적 src/core/nemesis.ts·시즌 결과·명예의 전당 #hall). 다음: 업적·도감 수집 보상·연구소 레벨, 기능 단계적 열림
+- 2026-12-24 계획 25(docs/plans/2026-12-24-plan25-pixel-ui.md): 화면 전체를 도트로 다시 입힘. 1 도트 = 2px, 화면 색 22개 + 등급 색 10개, 질감 5가지(철판·배번 천·전광판·트랙·금색 판), 글꼴 갈무리(OFL, src/assets/fonts), 카드 그림 330장을 128칸 32색으로, 경기 화면도 2px 도트에 경사 관중석·구름. 재미를 키우는 방향은 docs/2026-12-24-fun-directions.md (사용자 답 기다림)
 - 비교 시험판: https://claude.ai/artifact/QspFwQiuVtguCD6tAs7vGN (버리는 시험, 비공개 아티팩트)
 
 ## 지금까지 정한 것 (사용자 결정)
@@ -70,10 +71,12 @@ gene_league_261216/
 ├── src/data/            loci.ts (유전자 자리 28개, 특성 36개 이름), characters.ts (고유 24명: 이름·성격·작전·기술·모습), coaches.ts (뽑기 코치 30명: 이름·모습 규칙), cards.test.ts·roster.test.ts (카드 그림 파일·명단 시험), skills.ts (기술 20 + 고유), raceEffects.ts (기술·특성·성격 경기 효과, 성격·거리와 작전 맞춤), races.ts (리그 5단계 일정, 3턴마다 경기), events.ts (사건 8)
 ├── src/race/            경기 화면: viewer.ts (덮개·재생·컷인·결과), scene.ts (Babylon.js 코스 3종·선수 판·시점), director.ts (중계 카메라), commentary.ts (실황), playback.ts (보간·빠르기), sprites.ts (LPC 부품 겹치기·다시 칠하기)
 ├── src/assets/lpc/      경기 선수 그림 39장(2줄만, 장식 6장 포함), meta.json (공식 팔레트·원래 팔레트), credits.json (출처)
-├── src/assets/cards/    카드 그림 webp (고유 24 + 코치 30, 작은 그림 {id}_s, 유니크 이상은 감은 눈·날개 조각), meta.json (감은 눈 상자·날개 축), picks.json (고른 후보 번호)
-├── src/ui/              화면: app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), reveal.ts (뽑기·탄생·표본 연출), book.ts (도감), lab, athlete, turn, races, league, synth, genes(보관함), gacha, shop, coaches, settings, menu, missions, hall(명예의 전당), credits (만든 사람)
+├── src/assets/cards/    카드 그림 webp (고유 300 + 코치 30, 128칸 32색, 얼굴 {id}_h 48칸, 유니크 이상은 감은 눈 _blink·날개 내린 장 _flap), meta.json (감은 눈 상자), picks.json (고른 후보 번호)
+├── src/assets/ui/       화면 질감·틀·배경 그림 (src/tools/pixel_ui.py 가 만듦)
+├── src/assets/fonts/    갈무리 글꼴 3개(글자 줄인 것)와 라이선스
+├── src/ui/              화면: pixel.ts (도트 키우기·테두리), app.ts (틀·저장), format.ts (글, 시험), card.ts (카드 그림·LPC 카드·CSS 움직임), reveal.ts (뽑기·탄생·표본 연출), book.ts (도감), lab, athlete, turn, races, league, synth, genes(보관함), gacha, shop, coaches, settings, menu, missions, hall(명예의 전당), credits (만든 사람)
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
-├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (카드 마무리, --thumbs 작은 그림만)
+├── src/tools/           sim.test.ts (SIM=1 자동 플레이), tune.test.ts (TUNE= 경기 보정 찾기 → logs/tune.txt), shot.mjs (폰 크기 스크린숏, logs/shots/, 헤드리스라 경기 3D 화면은 안 찍힘), lpc_pack.py (경기 그림 묶기), roster.ts·roster.test.ts (ROSTER=1 카드 재료 → data/cards/roster.json), card_refs.py (참고 그림), gen_cards.py (카드 후보·비교표), finish_cards.py (감은 눈·날개 조각 만들기, 512 크기 옛 형식), pixel_cards.py (카드를 128칸 도트로), pixel_ui.py (화면 질감·틀), shots.mjs (여러 화면을 한 장에), live_shot.mjs (실제 시간으로 누르며 찍기, 3D 경기도 찍힘)
 ├── src/spike_look/      선수 그림 비교 시험판
 │   ├── look.template.html   시험판 원본 (Babylon.js 3D 트랙, 도트/벡터 선수)
 │   ├── build.py             LPC 그림을 data: 주소로 넣고 출처를 채워 look-compare.html 을 만듦
@@ -85,6 +88,7 @@ gene_league_261216/
 ├── data/spike_assets/   LPC 달리기 그림 33장(lpc/), 공식 팔레트(lpc_palettes/), 출처 목록(lpc_credits.csv), 파일 목록(lpc_tree.txt)
 ├── docs/                2026-12-17-gene-league-design.md (설계 문서, 12-17 확인), 2026-12-17-characters-coaches.md (선수·코치 정리), plans/ (구현 계획)
 ├── conversations/       대화 기록
+├── archive/cards_512/    예전 512 크기 카드 그림 (git 에 안 올라감)
 └── archive/spike_unused/  안 쓰게 된 재료 (출처 기록 없는 LPC 눈 그림, rgsdev 벡터 팩)
 ```
 
@@ -100,6 +104,8 @@ npm run dev          개발 서버
 npm run build && npx vite preview    빌드 확인 (주소 뒤 ?demo=1 이면 시험용 상태, 저장 안 함)
 SIM=1 npx vitest run src/tools/sim.test.ts    30시즌 자동 플레이 → logs/sim-{날짜}.txt
 node src/tools/shot.mjs lab turn synth    preview 가 떠 있을 때 폰 크기 스크린숏
+node src/tools/shots.mjs 390x844 이름 "?demo=1#lab" "?demo=1#turn"    여러 화면을 한 장에
+node src/tools/live_shot.mjs 이름 "?demo=1&turn=3&go=1#turn" 390x844 3000 "6000:.rv-spurt button"    실제 시간으로 누르며 찍기
 TUNE='[{"b":{"speedExp":0.07}}]' npx vitest run src/tools/tune.test.ts    경기 보정 지표 → logs/tune.txt
 ```
 
@@ -126,7 +132,9 @@ ROSTER=1 npx vitest run src/tools/roster.test.ts    명단 → data/cards/roster
 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/card_refs.py    참고 그림
 HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/gen_cards.py    후보 4장씩(이미 있으면 건너뜀) + 비교표
 (사용자가 고른 번호 → src/assets/cards/picks.json)
-HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/finish_cards.py    카드 마무리
+HF_HOME=models/hf HF_HUB_OFFLINE=1 PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\pixelgen\python.exe src/tools/finish_cards.py    감은 눈·날개 (512 옛 형식을 src/assets/cards 에 쓰므로, 새 캐릭터를 더할 때는 저장 위치부터 고쳐야 함)
+PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\audio_1\python.exe src/tools/pixel_cards.py    128칸 도트로 (약 1분)
+PYTHONUTF8=1 C:\Users\USER\anaconda3\envs\audio_1\python.exe src/tools/pixel_ui.py    화면 질감·틀
 ```
 
 AI 도트 시험 (conda env pixelgen, 로컬 GPU):

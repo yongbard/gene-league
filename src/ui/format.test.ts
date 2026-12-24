@@ -56,13 +56,13 @@ test('trainPreview: 실제 훈련 증가량·실패 확률과 같음', async () 
   }
 });
 
-test('pityText: 뽑기 천장 글과 탄생 천장 남은 횟수', async () => {
-  const { pityText } = await import('./format');
+test('birthPityText: 탄생 천장 남은 횟수', async () => {
+  const { birthPityText } = await import('./format');
   const s = newGame(1);
-  s.pity.athlete = 37; s.pity.birthGauge = 17;
-  expect(pityText(s)).toEqual({ athlete: '픽업 확정까지 163번', coach: '픽업 확정까지 200번', birth: '유니크 이상 확정까지 3번' });
+  s.pity.birthGauge = 17;
+  expect(birthPityText(s)).toBe('유니크 이상 확정까지 3번');
   s.pity.birthStep = 5; s.pity.birthGauge = 0;
-  expect(pityText(s).birth).toBe('기원 이상 확정까지 80번');
+  expect(birthPityText(s)).toBe('기원 이상 확정까지 80번');
 });
 
 test('strengthWord: 1.15 / 1.05 / 0.95 경계', () => {

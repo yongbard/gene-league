@@ -1,48 +1,60 @@
-/* 디자인 값 한 곳 (계획 18, 12-22 사용자 규칙): 색·여백·글자 크기·둥근 모서리. 화면 코드와 style.css 는 이 변수만 씀 */
+/* 디자인 값 한 곳 (계획 25 도트 화면): 색 22개·질감·여백·글꼴. 화면 코드와 style.css 는 이 변수만 씀. 등급 색은 format.ts */
+@font-face { font-family: 'Galmuri11'; src: url(./assets/fonts/Galmuri11.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Galmuri11'; font-weight: 700; src: url(./assets/fonts/Galmuri11-Bold.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Galmuri14'; src: url(./assets/fonts/Galmuri14.woff2) format('woff2'); font-display: swap; }
 :root {
   color-scheme: dark;
-  /* 색 */
-  --bg: #0d1424;
-  --bg-deep: #070b16;
-  --panel: rgba(23, 33, 58, .82);
-  --panel-solid: #17213a;
-  --panel-hi: rgba(38, 52, 86, .9);
-  --line: rgba(255, 255, 255, .12);
-  --line-hi: rgba(255, 255, 255, .28);
-  --text: #f3efe4;
-  --dim: #9aa6bf;
-  --gold: #f5c04a;
-  --gold-hi: #ffe08a;
-  --gold-lo: #d98a12;
-  --gold-edge: #8a5608;
-  --accent: var(--gold);
-  --danger: #ff6b6e;
-  --ok: #3ddc84;
-  --ok-hi: #a7f070;
-  --ink-dark: #2a1a02;
-  --shadow: rgba(0, 0, 0, .45);
-  /* 글꼴 */
-  --font-title: 'Black Han Sans', 'Malgun Gothic', sans-serif;
-  --font-body: 'Gowun Dodum', system-ui, 'Malgun Gothic', sans-serif;
-  /* 글자 크기 */
-  --fs-xs: 11px;
-  --fs-s: 13px;
+  /* 남색 철판 */
+  --k: #0b1020; --n1: #141c33; --n2: #1f2a48; --n3: #2e3d63; --n4: #48598a; --n5: #7c8db8; --n6: #b9c4dc;
+  /* 배번 천 */
+  --c1: #f4ecd8; --c2: #d6c9aa; --c3: #94866a;
+  /* 금색 */
+  --g1: #ffd970; --g2: #f0b134; --g3: #b06d1b; --g4: #663a14;
+  /* 트랙 */
+  --t1: #c9573a; --t2: #a9432f; --t3: #7f2f28; --t4: #54201f;
+  /* 잔디 */
+  --e1: #7fce6e; --e2: #3f9157; --e3: #28583d; --e4: #1b3b30;
+  /* 쓰임새 이름 */
+  --bg: var(--k);
+  --panel: var(--n2);
+  --line: var(--n4);
+  --text: var(--c1);
+  --dim: var(--n6);
+  --gold: var(--g2);
+  --accent: var(--g2);
+  --danger: var(--t1);
+  /* 질감과 9칸 틀 (src/tools/pixel_ui.py) */
+  --f-metal: url(./assets/ui/f_metal.png); --t-metal: url(./assets/ui/t_metal.png);
+  --f-well: url(./assets/ui/f_well.png); --t-well: url(./assets/ui/t_well.png);
+  --f-cloth: url(./assets/ui/f_cloth.png); --t-cloth: url(./assets/ui/t_cloth.png);
+  --f-led: url(./assets/ui/f_led.png); --t-led: url(./assets/ui/t_led.png);
+  --f-track: url(./assets/ui/f_track.png); --t-track: url(./assets/ui/t_track.png);
+  --f-gold: url(./assets/ui/f_gold.png); --t-gold: url(./assets/ui/t_gold.png);
+  --f-off: url(./assets/ui/f_off.png); --t-off: url(./assets/ui/t_off.png);
+  --f-sel: url(./assets/ui/f_sel.png);
+  --bg-home: url(./assets/ui/bg_home.png); --bg-gacha: url(./assets/ui/bg_gacha.png); --bg-back: url(./assets/ui/back.png);
+  /* 글꼴: 갈무리 하나. Galmuri11 은 12 의 배수, Galmuri14 는 15px 에서만 도트가 또렷함 */
+  --font-title: 'Galmuri11', 'Malgun Gothic', sans-serif;
+  --font-body: 'Galmuri14', 'Malgun Gothic', sans-serif;
+  --fs-s: 12px;
   --fs-m: 15px;
-  --fs-l: 18px;
-  --fs-title: 22px;
-  --fs-hero: 34px;
-  /* 여백 */
+  --fs-title: 24px;
+  --fs-hero: 36px;
+  --type-s: var(--fs-s)/16px var(--font-title);
+  --type-b: 700 var(--fs-s)/16px var(--font-title);
+  --type-m: var(--fs-m)/20px var(--font-body);
+  --type-t: 700 var(--fs-title)/28px var(--font-title);
+  --type-h: 700 var(--fs-hero)/40px var(--font-title);
+  /* 여백 (모두 도트 2px 의 배수) */
   --gap-xs: 4px;
   --gap-s: 8px;
   --gap: 12px;
   --gap-l: 16px;
-  --side: 16px;
-  /* 둥근 모서리 */
-  --r-chip: 999px;
-  --r-btn: 14px;
-  --r-card: 12px;
-  --r-s: 8px;
+  --side: 12px;
+  /* 모서리는 틀 그림이 깎으므로 둥글기 없음 */
+  --r-card: 0;
+  --r-btn: 0;
   /* 움직임 */
-  --t-fast: .12s;
-  --t-screen: .22s;
+  --t-fast: .08s;
+  --t-screen: .2s;
 }

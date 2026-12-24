@@ -71,7 +71,7 @@ function render(): void {
   document.title = `${screen.title} · 유전자 리그`;
   const app = document.getElementById('app')!;
   app.innerHTML = `
-    <main class="screen${screen.fit ? ' fit' : ''}${name !== shown ? ' screen-in' : ''}">${screen.render(state, decodeURIComponent(arg))}</main>
+    <main class="screen s-${tab}${screen.fit ? ' fit' : ''}${name !== shown ? ' screen-in' : ''}">${screen.render(state, decodeURIComponent(arg))}</main>
     ${toast && Date.now() < toastUntil ? `<div class="toast" role="status">${esc(toast)}</div>` : ''}
     ${demo ? '' : guideHtml(name)}
     ${navHtml(tab, { box: newBoxCount(state), turn: state.pending.length })}`;

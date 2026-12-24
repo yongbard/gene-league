@@ -25,7 +25,7 @@ type Paint = (x: CanvasRenderingContext2D, w: number, h: number) => void;
 const hash01 = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 function texMat(scene: Scene, name: string, w: number, h: number, paint: Paint, uS = 1, vS = 1): StandardMaterial {
-  const t = new DynamicTexture(name, { width: w, height: h }, scene, true);
+  const t = new DynamicTexture(name, { width: w, height: h }, scene, true, Texture.NEAREST_NEAREST_MIPNEAREST);
   paint(t.getContext() as unknown as CanvasRenderingContext2D, w, h);
   t.update();
   t.uScale = uS; t.vScale = vS;
@@ -83,7 +83,8 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
   const mid = path.pose(F / 2);
   const grass = MeshBuilder.CreateGround('grass', { width: 800, height: 800 }, scene);
   grass.position.set(mid.x, -0.02, mid.z);
-  grass.material = texMat(scene, 'grass', 128, 128, (x, w) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#4f8f45' : '#5a9b4f'; x.fillRect(i * w / 16, 0, w / 16, 128); } }, 80, 1);
+  grass.material = texMat(scene, 'grass', 128, 128, (x, w) => { for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#28583d' : '#3f9157'; x.fillRect(i * w / 4, 0, w / 4, 128); } }, 80, 1);
+  grass.material.disableDepthWrite = true; // 잔디·트랙은 바닥이라 먼저 그린 순서대로 덮음: 깊이가 비슷해 잔디가 트랙 위로 비치지 않게
 
   // 트랙: 길 양쪽 가장자리를 1 단위마다 이은 띠. 무늬는 10 단위마다 반복
   const [S0, S1] = trackRange(path, F);
@@ -93,31 +94,41 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
     return pts;
   };
   const track = MeshBuilder.CreateRibbon('track', { pathArray: [edge(-half), edge(half)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-  track.material = texMat(scene, 'trackm', 256, 256, (x, w, h) => {
-    x.fillStyle = '#b8503b'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { x.fillStyle = hash01(i) < 0.5 ? '#a9462f' : '#c45a44'; x.fillRect(hash01(i + 7) * w, hash01(i + 13) * h, 2, 2); }
+  track.material = texMat(scene, 'trackm', 128, 128, (x, w, h) => {
+    x.fillStyle = '#a9432f'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { x.fillStyle = hash01(i) < 0.6 ? '#7f2f28' : '#c9573a'; x.fillRect(Math.floor(hash01(i + 7) * w), Math.floor(hash01(i + 13) * h), 2, 1); }
     x.fillStyle = 'rgba(255,255,255,0.18)'; // 2.5 단위마다 가로 줄: 흘러가며 속도감 (계획 22)
-    for (let i = 0; i < 4; i++) x.fillRect(i * w / 4, 0, 3, h);
-    x.fillStyle = '#f2efe8';
-    for (let l = 0; l <= lanes; l++) x.fillRect(0, (0.5 + l * laneW) / trackW * h - 1.5, w, 3);
+    for (let i = 0; i < 4; i++) x.fillRect(i * w / 4, 0, 2, h);
+    x.fillStyle = '#f4ecd8';
+    for (let l = 0; l <= lanes; l++) x.fillRect(0, Math.round((0.5 + l * laneW) / trackW * h) - 1, w, 2);
   }, (S1 - S0) / 10, 1);
+  track.material.disableDepthWrite = true;
 
   // 관중석: 곧은 구간마다 레인 바깥(+ 쪽)에. 처음·마지막 구간이 곧으면 출발 앞·결승 뒤로 늘림
-  // 관중 무늬는 20 단위마다 반복 (관중석 길이가 달라도 같은 크기)
-  const crowd = (w: number) => texMat(scene, 'crowd', 512, 64, (x, cw, h) => {
-    x.fillStyle = '#3a4458'; x.fillRect(0, 0, cw, h);
-    for (let i = 0; i < 1400; i++) { x.fillStyle = ['#e94f4f', '#f2b544', '#3f86e0', '#f4f4f4', '#9a5ce0', '#4fb06b'][i % 6]; x.fillRect(hash01(i) * cw, hash01(i + 3000) * h, 3, 3); }
-  }, w / 20, 1);
+  // 관중 무늬는 32 단위마다 반복 (관중석 길이가 달라도 같은 크기). 앞이 낮고 뒤가 높은 경사 좌석
+  const crowd = (w: number) => texMat(scene, 'crowd', 256, 40, (x, cw, h) => { // 줄마다 머리와 어깨
+    x.fillStyle = '#141c33'; x.fillRect(0, 0, cw, h);
+    for (let r = 0; r < h / 5; r++) for (let c = 0; c < cw / 4; c++) {
+      const n = r * 97 + c;
+      if (hash01(n) > 0.86) continue;
+      const cx = c * 4 + (r % 2) * 2, cy = r * 5;
+      x.fillStyle = hash01(n + 500) < 0.5 ? '#94866a' : '#7c8db8'; x.fillRect(cx + 1, cy, 2, 2);
+      x.fillStyle = ['#2e3d63', '#2e3d63', '#48598a', '#1f2a48', '#48598a', '#7f2f28', '#94866a', '#b06d1b', '#28583d'][Math.floor(hash01(n + 900) * 9)]; x.fillRect(cx, cy + 2, 4, 3);
+    }
+  }, w / 32, 2);
+  const wallMat = colorMat(scene, 'wallm', new Color3(0.83, 0.79, 0.67));
   const shape = COURSE_SHAPES[event];
   let at = 0;
   shape.forEach(([len, turn], k) => {
     const a = k === 0 ? -120 : at, b = at + len * F + (k === shape.length - 1 ? 120 : 0);
     at += len * F;
     if (turn || b - a < 15) return;
-    const st = MeshBuilder.CreateBox('st' + k, { width: b - a, height: 4, depth: 6 }, scene);
-    put(st, (a + b) / 2, half + 6, 2);
-    st.rotation.x = -0.35;
+    const row = (side: number, y: number) => [a, b].map((s) => { const [x, z] = path.at(s, side); return new Vector3(x, y, z); });
+    const st = MeshBuilder.CreateRibbon('st' + k, { pathArray: [row(half + 3, 0.6), row(half + 12, 7)], sideOrientation: Mesh.DOUBLESIDE }, scene);
     st.material = crowd(b - a);
+    (st.material as StandardMaterial).emissiveColor = new Color3(0.25, 0.25, 0.25); // 경사면이라 빛을 덜 받음
+    const wall = MeshBuilder.CreateRibbon('wall' + k, { pathArray: [row(half + 3, 0), row(half + 3, 0.6)], sideOrientation: Mesh.DOUBLESIDE }, scene);
+    wall.material = wallMat;
   });
   const postMat = colorMat(scene, 'pm', new Color3(0.95, 0.95, 0.95));
   for (let i = 0; i <= F / 10; i++) { // 표지판 기둥: 속도감. 낮게 둬서 옆 카메라에서 선수를 가리지 않게
@@ -138,12 +149,12 @@ export function buildCourse(scene: Scene, event: Event, lanes: number, laneW: nu
 function buildStadium(scene: Scene, path: Path, half: number, S0: number, S1: number): void {
   const F = TRACK_UNITS;
   const wall = (side: number, y: number) => { const pts: Vector3[] = []; for (let s = S0; s <= S1; s++) { const [x, z] = path.at(s, side); pts.push(new Vector3(x, y, z)); } return pts; };
-  const fence = MeshBuilder.CreateRibbon('fence', { pathArray: [wall(-half - 1.5, 0), wall(-half - 1.5, 0.55)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-  const ads = ['#e94f4f', '#3f86e0', '#f2b544', '#4fb06b', '#9a5ce0'];
+  const fence = MeshBuilder.CreateRibbon('fence', { pathArray: [wall(-half - 1.5, 0), wall(-half - 1.5, 0.36)], sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const ads = ['#a9432f', '#d6c9aa', '#48598a', '#f0b134', '#28583d'];
   fence.material = texMat(scene, 'fencem', 512, 32, (x, w, h) => {
     ads.forEach((c, i) => { x.fillStyle = c; x.fillRect(i * w / 5, 0, w / 5 - 4, h); });
-    x.fillStyle = '#ffffff'; x.font = 'bold 18px sans-serif'; x.textBaseline = 'middle';
-    ['GENE', 'LEAGUE', 'SPEED', 'RUN', 'LAB'].forEach((t, i) => x.fillText(t, i * w / 5 + 14, h / 2));
+    x.font = 'bold 24px Galmuri11, sans-serif'; x.textBaseline = 'middle';
+    ['GENE', 'LEAGUE', 'SPEED', 'RUN', 'LAB'].forEach((t, i) => { x.fillStyle = i % 2 ? '#0b1020' : '#f4ecd8'; x.fillText(t, i * w / 5 + 10, h / 2 + 1); });
   }, (S1 - S0) / 12, 1);
   (fence.material as StandardMaterial).emissiveColor = new Color3(0.35, 0.35, 0.35); // 밤에도 보이게
 
@@ -163,12 +174,26 @@ function buildStadium(scene: Scene, path: Path, half: number, S0: number, S1: nu
   const [bx, bz] = path.at(F + 20, half + 16); // 관중석(half + 3 ~ 9) 밖
   board.position.set(bx, 6, bz); board.rotation.y = -end.a + Math.PI / 2; // 검토: 글이 카메라 쪽(거울 글 아님)
   board.material = texMat(scene, 'boardm', 256, 108, (x, w, h) => {
-    x.fillStyle = '#10151f'; x.fillRect(0, 0, w, h);
-    x.strokeStyle = '#f5c04a'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
-    x.fillStyle = '#f5c04a'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('GENE LEAGUE', w / 2, h * 0.38); x.fillStyle = '#ff6b6e'; x.font = 'bold 26px sans-serif'; x.fillText('● LIVE', w / 2, h * 0.72);
+    x.fillStyle = '#0b1020'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#f0b134'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6);
+    x.fillStyle = '#f0b134'; x.font = 'bold 36px Galmuri11, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('GENE LEAGUE', w / 2, h * 0.38); x.fillStyle = '#c9573a'; x.font = 'bold 24px Galmuri11, sans-serif'; x.fillText('● LIVE', w / 2, h * 0.72);
   });
   (board.material as StandardMaterial).emissiveColor = new Color3(0.8, 0.8, 0.8);
+
+  // 구름: 각진 덩어리 (안개를 안 받게)
+  const [kx, kz] = path.at(F / 2, half + 110);
+  const clouds = MeshBuilder.CreatePlane('clouds', { width: 400, height: 50, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  clouds.position.set(kx, 46, kz); clouds.rotation.y = -path.pose(F / 2).a;
+  clouds.material = texMat(scene, 'cloudm', 512, 64, (x) => {
+    for (let i = 0; i < 16; i++) {
+      const cx = Math.floor(hash01(i + 40) * 470), cy = 10 + Math.floor(hash01(i + 60) * 40), cw = 16 + Math.floor(hash01(i + 80) * 26);
+      x.fillStyle = '#b9c4dc'; x.fillRect(cx, cy + 3, cw, 3);
+      x.fillStyle = '#f4ecd8'; x.fillRect(cx + 3, cy, cw - 8, 4); x.fillRect(cx + 7, cy - 3, Math.floor(cw / 2) - 4, 3);
+    }
+  });
+  const km = clouds.material as StandardMaterial;
+  km.diffuseTexture!.hasAlpha = true; km.useAlphaFromDiffuseTexture = true; km.fogEnabled = false;
 
   // 먼 도시: 관중석 너머 큰 판 하나 (건물 실루엣 + 창 불빛)
   const mid = path.pose(F / 2);
@@ -177,9 +202,9 @@ function buildStadium(scene: Scene, path: Path, half: number, S0: number, S1: nu
   city.position.set(cx, 14, cz); city.rotation.y = -mid.a;
   city.material = texMat(scene, 'citym', 1024, 128, (x, w, h) => {
     for (let i = 0; i < 90; i++) {
-      const bw = 8 + hash01(i) * 22, bh = 30 + hash01(i + 50) * 90, bxx = hash01(i + 99) * w;
-      x.fillStyle = i % 3 ? '#2a3550' : '#222b42'; x.fillRect(bxx, h - bh, bw, bh);
-      x.fillStyle = 'rgba(255,220,140,0.8)';
+      const bw = 8 + hash01(i) * 22, bh = 24 + hash01(i + 50) * 46, bxx = hash01(i + 99) * w;
+      x.fillStyle = i % 3 ? '#2e3d63' : '#1f2a48'; x.fillRect(bxx, h - bh, bw, bh);
+      x.fillStyle = '#ffd970';
       for (let j = 0; j < 6; j++) x.fillRect(bxx + 2 + hash01(i * 7 + j) * (bw - 4), h - bh + 4 + hash01(i * 11 + j) * (bh - 8), 2, 2);
     }
   });
@@ -239,7 +264,7 @@ export function makeRunner(scene: Scene, sheet: HTMLCanvasElement, path: Path, o
   if (opts.mine) { // 내 선수 머리 위 ▼: 선수 판의 자식이라 판이 기울어도 머리 위에 붙음
     const mt = new DynamicTexture('mkt' + opts.seed, { width: 32, height: 32 }, scene, false);
     const c = mt.getContext() as unknown as CanvasRenderingContext2D;
-    c.fillStyle = '#f2d36b'; c.strokeStyle = '#10151f'; c.lineWidth = 3;
+    c.fillStyle = '#ffd970'; c.strokeStyle = '#0b1020'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(4, 6); c.lineTo(28, 6); c.lineTo(16, 28); c.closePath(); c.fill(); c.stroke();
     mt.update(); mt.hasAlpha = true;
     const mm = new StandardMaterial('mkm' + opts.seed, scene);

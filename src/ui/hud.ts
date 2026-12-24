@@ -18,7 +18,7 @@ export const TABS: [string, string, IconName][] = [['lab', '연구소', 'lab'], 
 export const navHtml = (tab: string, badges: Record<string, number> = {}): string =>
   `<nav class="tabs">${TABS.map(([k, label, ic]) => `<a href="#${k}" class="${k === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span>${dot(badges[k])}</a>`).join('')}</nav>`;
 
-const MENU: [string, string, IconName][] = [['missions', '임무 · 출석', 'mission'], ['book', '도감', 'book'], ['league', '리그 순위', 'trophy'], ['hall', '명예의 전당', 'trophy'], ['races', '경기 일정', 'calendar'],
+const MENU: [string, string, IconName][] = [['missions', '임무 · 출석', 'mission'], ['book', '도감', 'book'], ['league', '리그 순위', 'trophy'], ['hall', '명예의 전당', 'hall'], ['races', '경기 일정', 'calendar'],
   ['coaches', '코치', 'coach'], ['shop', '코인 상점', 'shop'], ['market', '거래소', 'trade'], ['settings', '설정', 'settings'], ['credits', '만든 사람', 'info']];
 
 export const menuHtml = (badges: Record<string, number> = {}): string =>

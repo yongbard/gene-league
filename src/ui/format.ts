@@ -19,8 +19,8 @@ export const APT_NAMES: Record<string, string> = {
   run: '스프린트', swim: '원형', fly: '코너', hurdle: '허들', mixed: '복합', short: '단거리', mile: '마일', middle: '중거리', long: '장거리',
   front: '선두형', stalker: '선행형', mid: '중단형', closer: '추입형',
 };
-const COLORS = ['#9aa0a6', '#4caf50', '#3b82f6', '#a855f7', '#f2b544', '#f07b2e', '#e5484d', '#f4f4f5', '#b8962e',
-  'linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)'];
+const COLORS = ['#8e97a8', '#4fae5a', '#3f86e0', '#9a5be0', '#f0b134', '#ee7a34', '#e0474c', '#e9edf5', '#9c7a2e',
+  'linear-gradient(90deg,#e0474c 20%,#f0b134 20% 40%,#4fae5a 40% 60%,#3f86e0 60% 80%,#a78bfa 80%)'];
 
 export const ORIGIN_GLOW = '#a78bfa'; // 기원 테두리 그라데이션 중 보라 (빛·글 색은 한 색이어야 함)
 export const gradeName = (g: Grade): string => GRADE_NAMES[g];
@@ -116,13 +116,9 @@ export function trainPreview(s: GameState, a: Athlete, stat: Stat): { gain: numb
   };
 }
 
-export function pityText(s: GameState): { athlete: string; coach: string; birth: string } {
+export function birthPityText(s: GameState): string {
   const step = BIRTH_PITY[s.pity.birthStep];
-  return {
-    athlete: `픽업 확정까지 ${PITY_MAX - s.pity.athlete}번`,
-    coach: `픽업 확정까지 ${PITY_MAX - s.pity.coach}번`,
-    birth: `${gradeName(step.grade)} 이상 확정까지 ${step.at - s.pity.birthGauge}번`,
-  };
+  return `${gradeName(step.grade)} 이상 확정까지 ${step.at - s.pity.birthGauge}번`;
 }
 
 // 출전 선수 미리보기 (계획 3): 내 선수와 견준 세기, 작전 분포로 본 판

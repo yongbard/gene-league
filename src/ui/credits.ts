@@ -5,7 +5,7 @@ import { esc, register } from './app';
 // 카드 그림은 LPC 그림을 참고해 다시 그린 것이라 LPC 와 같은 CC-BY-SA 3.0 (계획 4)
 export const CARD_ART_CREDIT = '고유 캐릭터·코치 카드: 아래 LPC 그림을 참고해 FLUX.2-klein-4B(Apache 2.0)로 다시 그림, 부위 나누기 SAM 2.1(Apache 2.0). 카드 그림은 LPC 를 바탕으로 하므로 CC-BY-SA 3.0';
 
-export const FONT_CREDIT = '글꼴: Black Han Sans (Zess Type), Gowun Dodum (Yanghee Ryu). 둘 다 SIL Open Font License 1.1 (OFL)';
+export const FONT_CREDIT = '글꼴: 갈무리 Galmuri (Lee Minseo). SIL Open Font License 1.1 (OFL). 쓰는 글자만 남겨 용량을 줄였어요';
 
 type Credit = { file: string; path: string; authors: string[]; licenses: string[]; urls: string[] };
 

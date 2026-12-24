@@ -26,8 +26,8 @@ test('무대 canvas 글', () => {
   expect(stageHtml(6, 'big')).toContain('class="stage-fx big"');
 });
 
-test('무대 그리기는 폰에 가볍게 (계획 18 검토): 화소 비율 1, 초당 30번', async () => {
-  const { STAGE_DPR, STAGE_FPS } = await import('./stage');
-  expect(STAGE_DPR).toBe(1);
-  expect(STAGE_FPS).toBe(30);
+test('무대는 도트로 (계획 25): 1 도트 = 2px, 초당 12번이면 충분', async () => {
+  const { STAGE_DOT, STAGE_FPS } = await import('./stage');
+  expect(STAGE_DOT).toBe(2);
+  expect(STAGE_FPS).toBe(12);
 });

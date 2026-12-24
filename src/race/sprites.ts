@@ -1,5 +1,6 @@
 // 경기 선수 그림 (설계 11): LPC 달리기 그림 부품을 겹치고 공식 팔레트로 다시 칠함. 시험판 lpcSheet 와 같은 순서
 import type { Look } from '../core/race';
+import { outline } from '../ui/pixel';
 import meta from '../assets/lpc/meta.json';
 
 const URLS = import.meta.glob('../assets/lpc/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -77,6 +78,7 @@ export function runnerSheet(look: Look, row: 0 | 1): Promise<HTMLCanvasElement> 
       c.width = 512; c.height = 64;
       const x = c.getContext('2d')!;
       layers.forEach(([f, g, color], i) => x.drawImage(recolored(ims[i], f, row, g, color), 0, 0));
+      if (row) x.putImageData(new ImageData(outline(x.getImageData(0, 0, 512, 64).data, 512) as Uint8ClampedArray<ArrayBuffer>, 512, 64), 0, 0); // 경기 선수: 트랙과 갈라 보이게 테두리
       return c;
     })();
     sheets.set(key, p);

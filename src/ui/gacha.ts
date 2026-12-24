@@ -1,13 +1,13 @@
 // 뽑기: 선수 / 코치, 1회·10연차, 천장, 확률표 (계획 2 작업 11, 연출은 계획 5)
 import { CHARACTERS } from '../data/characters';
 import { COACHES } from '../data/coaches';
-import { dailyPickups, dayNumber, PICKUP_RATE, PULL_COST, pull, type Banner, type PullItem } from '../core/gacha';
+import { dailyPickups, dayNumber, PICKUP_RATE, PITY_MAX, PULL_COST, pull, type Banner, type PullItem } from '../core/gacha';
 import { GACHA_RATES, type Grade } from '../core/grades';
 import type { GameState } from '../core/state';
 import { esc, register } from './app';
 import { athleteCard, defCard } from './card';
 import { pullReveal, RESULT, reveal } from './reveal';
-import { gradeColor, gradeName, pityText } from './format';
+import { gradeColor, gradeName } from './format';
 import { moneyBar } from './hud';
 import { today } from './missions';
 import { record } from '../core/daily';
@@ -30,9 +30,9 @@ function pickupHtml(kind: 'athlete' | 'coach'): string {
   const order = ps.length === 3 ? [ps[0], ps[2], ps[1]] : ps;
   const top = ps[ps.length - 1];
   return `<section class="pickup">${stageHtml(top.grade)}
-    <div class="pickup-cards">${order.map((p) => `<div class="pickup-card${p === top ? ' top' : ''}">${defCard(p.id, 'small')}
-      <span class="grade" style="--grade:${gradeColor(p.grade)}">${gradeName(p.grade)}</span><b class="t">${esc(p.name)}</b></div>`).join('')}</div>
-    <div class="pickup-title"><b class="t">오늘의 픽업</b><small>0시에 바뀌어요</small></div></section>`;
+    <div class="pickup-title"><span>오늘의 픽업, 0시에 바뀌어요</span></div>
+    <div class="pickup-cards">${order.map((p) => defCard(p.id, 'large')).join('')}</div>
+    <div class="pickup-names">${order.map((p) => `<div class="plate${p === top ? ' top' : ''}"><b>${esc(p.name)}</b><span class="grade" style="--grade:${gradeColor(p.grade)}">${gradeName(p.grade)}</span></div>`).join('')}</div></section>`;
 }
 
 register('gacha', {
@@ -42,12 +42,10 @@ register('gacha', {
     return `${moneyBar(s)}
     <div class="seg"><button class="${kind === 'athlete' ? 'on' : ''}" data-act="kind" data-kind="athlete">선수 뽑기</button><button class="${kind === 'coach' ? 'on' : ''}" data-act="kind" data-kind="coach">코치 뽑기</button></div>
     ${pickupHtml(kind)}
-    <ul class="gacha-rules">
-      <li>같은 등급이 나오면 ${PICKUP_RATE * 100}%는 픽업이에요</li>
-      <li>${kind === 'athlete' ? pityText(s).athlete : pityText(s).coach} (200번째엔 픽업 중 한 명이 꼭 나와요)</li>
-      <li>10연차엔 희귀 이상이 꼭 1장</li>
-    </ul>
-    <button class="link" data-act="rates">${showRates ? '확률 접기' : '확률 보기'}</button>
+    <div class="well pity"><div class="row"><span>픽업 중 한 명이 꼭 나오기까지</span><b>${PITY_MAX - s.pity[kind]}번</b></div>
+      <div class="bar"><i style="width:${(s.pity[kind] / PITY_MAX) * 100}%"></i></div>
+      <div class="row"><span>10연차엔 희귀 이상이 꼭 1장</span><button class="link" data-act="rates">확률 보기</button></div>
+      <small>같은 등급이 나오면 ${PICKUP_RATE * 100}%는 픽업이에요</small></div>
     ${showRates ? `<div class="sheet"><div class="sheet-head"><b class="t">확률</b><button class="btn-sub" data-act="rates">닫기</button></div><table>${GACHA_RATES.map((p, g) => `<tr><td>${gradeName(g as Grade)}</td><td>${p}%</td></tr>`).join('')}</table></div>` : ''}
     <div class="pull-btns"><button class="btn-sub" data-act="pull" data-n="1" ${s.gems < PULL_COST ? 'disabled' : ''}>1회<small>${icon('gems')}${PULL_COST}</small></button>
       <button class="btn-main" data-act="pull" data-n="10" ${s.gems < PULL_COST * 10 ? 'disabled' : ''}>10연차<small>${icon('gems')}${(PULL_COST * 10).toLocaleString('en-US')}</small></button></div>

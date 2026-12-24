@@ -17,7 +17,7 @@ export function geneSummary(g: Genome): string {
 }
 const grade = (g: number) => `<span class="grade" style="--grade:${gradeColor(g as never)}">${gradeName(g as never)}</span>`;
 const sellBtn = (act: string, id: string, price: number) =>
-  `<button data-act="${act}" data-id="${esc(id)}">${confirmSellText(id)}<small>자금 +${price}</small></button>`;
+  `<button class="btn-sub" data-act="${act}" data-id="${esc(id)}">${confirmSellText(id)}<small>자금 +${price}</small></button>`;
 const confirmSellText = (id: string) => (confirmSell === id ? '정말 팔까요? 한 번 더' : '팔기');
 
 export function marketHtml(s: GameState, confirm = confirmSell): string {

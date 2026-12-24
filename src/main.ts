@@ -1,5 +1,3 @@
-import '@fontsource/black-han-sans';
-import '@fontsource/gowun-dodum';
 import './tokens.css';
 import './style.css';
 import './ui/lab';

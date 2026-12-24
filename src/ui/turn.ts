@@ -56,11 +56,11 @@ function nextRaceHtml(s: GameState): string {
   const r = upcomingRace(s);
   if (!r) return '<div class="next-strip"><small>이번 시즌 경기는 끝났어요</small></div>';
   const when = r.turn === s.turn ? '<b class="now">이번 턴 경기!</b>' : r.turn === s.turn + 1 ? '<b class="now soon">다음 턴 경기!</b>' : `다음 경기까지 ${r.turn - s.turn}턴`;
-  return `<div class="next-strip">${icon(r.event as never)}<div><small>${when} · ${r.kind === 'cup' ? '컵 대회' : '정규전'} · ${DIST[r.distance]}</small>
-    <b class="t">${esc(r.name)}</b></div><small class="key">중요 ${keyStats(r).map((k) => `<b>${STAT_NAMES[k]}</b>`).join(' ')}</small></div>`;
+  return `<div class="next-strip"><small>${when} ${r.kind === 'cup' ? '컵 대회' : '정규전'}, ${DIST[r.distance]}</small>
+    <b class="t">${esc(r.name)}</b><small class="key">중요 ${keyStats(r).map((k) => `<b>${STAT_NAMES[k]}</b>`).join(' ')}</small></div>`;
 }
 
-const CHOICE_WORD = (c: Action | undefined): string => (!c ? '고르는 중' : c.kind === 'train' ? `${STAT_NAMES[c.stat]} 훈련` : c.kind === 'rest' ? '휴식' : '경기');
+const CHOICE_WORD = (c: Action | undefined): string => (!c ? '훈련을 골라 주세요' : c.kind === 'train' ? `${STAT_NAMES[c.stat]} 훈련` : c.kind === 'rest' ? '휴식' : '경기');
 
 function column(s: GameState, a: Athlete, on: boolean): string {
   const c = a.career, g = grew[a.id] ?? {};
@@ -72,10 +72,10 @@ function column(s: GameState, a: Athlete, on: boolean): string {
   const state = c.injured ? `<span class="pick-state hurt">부상 ${c.injured}턴</span>` : raceToday(s) ? '<span class="pick-state done">출전</span>'
     : `<span class="pick-state${choices[a.id] ? ' done' : ''}">${CHOICE_WORD(choices[a.id])}</span>`;
   return `<div class="duo-col${on ? ' on' : ''}" data-act="focus" data-athlete="${esc(a.id)}">
-    <div class="duo-art">${athleteCard(a, 'large')}</div><div class="duo-id"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
-      <b class="t">${esc(athleteName(a))}</b><small>컨디션 ${CONDITION[c.condition]} · ${c.season}/${c.length}시즌</small></div>
+    <div class="duo-art">${athleteCard(a, 'large')}${state}</div><div class="duo-id"><span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
+      <b class="t">${esc(athleteName(a))}</b><small>컨디션 ${CONDITION[c.condition]}, ${c.season}/${c.length}시즌</small></div>
     <div class="hpline"><small>체력 ${Math.round(c.hp)}</small><span class="energy-bar"><i style="width:${c.hp}%"></i></span></div>
-    ${lines}${state}</div>`;
+    ${lines}</div>`;
 }
 
 // 코치 얼굴: 뽑기 코치는 그 그림, 은퇴 코치는 선수 시절 그림, 없으면 첫 글자
@@ -99,7 +99,7 @@ function trainControls(s: GameState, f: Athlete): string {
   const rest: Action = { kind: 'rest' };
   return `<div class="facil-row">${facil}</div>
     <div class="act-row two"><button class="act${choices[f.id]?.kind === 'rest' ? ' on' : ''}" ${attrs(rest)}>${icon('rest')}휴식<small>+50</small><span class="who-dots">${marks((c) => c?.kind === 'rest')}</span></button>
-      <button class="act" data-act="recommend">${icon('train')}추천대로<small>두 선수 모두</small></button></div>`;
+      <button class="act" data-act="recommend">${icon('train')}추천대로 고르기</button></div>`;
 }
 
 const pickedStrategy = (a: Athlete, race: RaceDef): Strategy => {
@@ -112,7 +112,7 @@ function raceLabel(s: GameState, id: string, owner: string): string {
   return RIVAL_STYLES[owner] ? `${nameOf(s, id)} (${RIVAL_STYLES[owner].short})` : nameOf(s, id);
 }
 
-// 경기 턴: 선수마다 작전(맞춤 ◎○△), 체력 경고, 출전 선수 보기 (12-17 사용자 결정: 상대를 보고 매판 전략)
+// 경기 턴 (계획 25 배치): 경기 이름, 숙적과 마주 선 우리 선수, 선수마다 작전(맞춤 ◎○△)과 체력 경고, 상대 보기 (12-17 사용자 결정: 상대를 보고 매판 전략)
 function raceControls(s: GameState, race: RaceDef): string {
   const mine = s.athletes.filter(canAct), others = rivalEntrants(s, race);
   const counts: Record<Strategy, number> = { front: 0, stalker: 0, mid: 0, closer: 0 };
@@ -121,7 +121,8 @@ function raceControls(s: GameState, race: RaceDef): string {
   const note = fieldNote(counts);
   const rows = mine.map((a) => {
     const p = express(a.genome), st = pickedStrategy(a, race), hp = Math.round(a.career.hp);
-    return `<div class="race-row"><b class="t">${esc(athleteName(a))}</b>${hp < 70 ? `<small class="warn">체력 ${hp} · 막판에 처질 수 있음</small>` : ''}
+    return `<div class="prep-row"><div class="who">${athleteCard(a, 'small')}<div><b>${esc(athleteName(a))}</b> <span class="grade" style="--grade:${gradeColor(a.grade)}">${gradeName(a.grade)}</span>
+      ${hp < 70 ? `<small class="warn">체력 ${hp} · 막판에 처질 수 있음</small>` : `<small>체력 ${hp}, 컨디션 ${CONDITION[a.career.condition]}</small>`}</div></div>
       <div class="seg">${STRATEGIES.map((k) => `<button class="${st === k ? 'on' : ''}" data-act="strategy" data-athlete="${esc(a.id)}" data-strategy="${k}">${APT_NAMES[k]}<small>${fitMark(fitScore(p.aptitude, p.personality, k, race.distance))}</small></button>`).join('')}</div></div>`;
   }).join('');
   const open = openPreview.has('field');
@@ -130,10 +131,14 @@ function raceControls(s: GameState, race: RaceDef): string {
     `<p class="sub"><span class="grade" style="--grade:${gradeColor(grade as never)}">${gradeName(grade as never)}</span> <b>${esc(name)}</b>
       · ${APT_NAMES[st]} · ${PERSONALITY_NAMES[personality] ?? ''} · ${APT_NAMES[race.event]} ${race.event === 'mixed' ? apt.run + apt.swim + apt.fly : apt[race.event]} ${DIST[race.distance]} ${apt[race.distance]}
       ${traits.filter((k) => TRAIT_RACE[k]).map((k) => `· ${TRAIT_NAMES[k]}`).join(' ')}${word ? ` · <b>${word}</b>` : ''}</p>`;
-  return `<div class="race-panel">${nemesisBubble(s, lineOf(NEMESIS_LINES.race, s.season, s.turn))}${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}
-    <p class="sub">${STRATEGIES.map((k) => `${SHORT[k]} ${counts[k]}`).join(' · ')}${note ? ` · <b>${note}</b>` : ''}</p>
-    <button class="link" data-act="preview">상대 ${open ? '접기' : `보기 (${others.length}명)`}</button>
-    ${open ? others.map((e) => row(raceLabel(s, e.id, e.owner), e.grade, e.strategy, e.personality, e.aptitude, e.traits, strengthWord(score(e, race) / me))).join('') : ''}</div>`;
+  const face = mine[0] ?? s.athletes[0];
+  return `<div class="prep-head">이번 턴 경기, ${race.kind === 'cup' ? '컵 대회' : '정규전'} ${DIST[race.distance]}<b class="t">${esc(race.name)}</b><small>중요한 능력 ${keyStats(race).map((k) => STAT_NAMES[k]).join(', ')}</small></div>
+    <section class="versus"><div>${athleteCard(face, 'large')}</div><div>${defCard(NEMESIS_LEADER.characterId, 'large')}</div><b>대결</b></section>
+    ${nemesisBubble(s, lineOf(NEMESIS_LINES.race, s.season, s.turn))}
+    <div class="prep-rows">${rows || '<p class="sub">다친 선수는 이번 경기를 쉬어요</p>'}</div>
+    <div class="well field"><span>${note || STRATEGIES.map((k) => `${SHORT[k]} ${counts[k]}`).join(', ')}</span><button class="link" data-act="preview">상대 ${others.length}명 보기</button></div>
+    ${open ? `<div class="sheet"><div class="sheet-head"><b class="t">상대 선수</b><button class="btn-sub" data-act="preview">닫기</button></div>
+      <p class="sub">${STRATEGIES.map((k) => `${APT_NAMES[k]} ${counts[k]}명`).join(', ')}</p>${others.map((e) => row(raceLabel(s, e.id, e.owner), e.grade, e.strategy, e.personality, e.aptitude, e.traits, strengthWord(score(e, race) / me))).join('')}</div>` : ''}`;
 }
 
 // 숙적 말풍선 (계획 24): 얼굴, 말, 전적
@@ -253,7 +258,7 @@ export function turnHtml(s: GameState): string {
     : `<button class="btn-main" data-act="end" ${s.pending.length ? 'disabled' : ''}>턴 넘기기</button>`;
   const sheets = s.pending.length ? `<div class="sheet">${eventsView(s)}</div>`
     : sheet === 'report' && last ? `<div class="sheet"><div class="sheet-head"><b class="t">${last.seasonEnd ? '시즌 결과' : '지난 턴 결과'}</b><button class="btn-sub" data-act="closeSheet">닫기</button></div>${reportView(s, last)}</div>` : '';
-  return `${head}${duo}${controls}${main}
+  return `${race ? '' : head + duo}${controls}${main}
     ${last && sheet !== 'report' && reportView(s, last) ? '<button class="link last-report" data-act="openReport">지난 턴 결과 보기</button>' : ''}${sheets}`;
 }
 

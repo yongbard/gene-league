@@ -1,4 +1,4 @@
-// 무대 효과 층 (계획 18, 12-22 사용자가 고른 시안 2번): 선수 뒤 등급 색 빛줄기, 떠오르는 불꽃 입자, 발밑 빛 무대, 신화부터 번개.
+// 무대 효과 층 (계획 25, 도트): 떠오르는 불꽃 도트, 신화부터 번개, 유니크 이상 등장 화면(.big)은 등급 색 빛줄기.
 // 화면을 그린 뒤 mountStage 가 canvas.stage-fx 마다 그리기 시작. canvas 가 빠지면 멈추고, 탭이 숨으면 쉼
 import type { Grade } from '../core/grades';
 import { glowOf } from './card';
@@ -6,9 +6,9 @@ import { stillMotion } from './prefs';
 
 export interface StageParams { rays: number; particles: number; bolts: boolean; glow: string }
 
-// 폰 성능 (계획 18 검토): 흐린 빛이라 화소 비율 1 로 충분, 초당 30번만 그림, 입자 그림자 흐림(shadowBlur) 없이 두 겹 원으로
-export const STAGE_DPR = 1;
-export const STAGE_FPS = 30;
+// 1 도트 = 2px, 초당 12번: 도트 그림다운 움직임이고 폰에도 가벼움
+export const STAGE_DOT = 2;
+export const STAGE_FPS = 12;
 
 const RAYS = [0, 0, 6, 8, 10, 12, 14, 16, 16, 18];
 const PARTICLES = [8, 12, 18, 24, 32, 40, 48, 54, 58, 60];
@@ -17,21 +17,29 @@ export const stageParams = (g: Grade): StageParams => ({ rays: RAYS[g], particle
 
 export const stageHtml = (g: Grade, cls = ''): string => `<canvas class="stage-fx${cls ? ` ${cls}` : ''}" data-grade="${g}" aria-hidden="true"></canvas>`;
 
-const rgba = (hex: string, a: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-};
-
-interface Ember { x: number; y: number; r: number; v: number; ph: number }
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 반투명 대신 점무늬로 옅어짐
 
 function run(cv: HTMLCanvasElement): void {
   const ctx = cv.getContext('2d');
-  if (!ctx) return; // 시험 환경(jsdom)
-  const p = stageParams(Number(cv.dataset.grade) as Grade);
-  const still = stillMotion();
+  if (!ctx) return;
+  const p = stageParams(Number(cv.dataset.grade) as Grade), big = cv.classList.contains('big'), still = stillMotion();
+  const [r, g, b] = rgbOf(p.glow), lit = `rgb(${[r, g, b].map((v) => Math.round(v + (255 - v) * 0.6))})`;
+  const embers = Array.from({ length: p.particles }, () => ({ x: Math.random(), y: Math.random(), v: 0.03 + Math.random() * 0.06, ph: Math.random() * 6.28, s: Math.random() < 0.3 ? 2 : 1 }));
+  const bolts = p.bolts ? Array.from({ length: 4 }, () => ({ x: 0.15 + Math.random() * 0.7, y: 0.05 + Math.random() * 0.3, seed: Math.random() })) : [];
   let w = 0, h = 0, drawn = -1e9;
-  const embers: Ember[] = Array.from({ length: p.particles }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, v: 0.02 + Math.random() * 0.05, ph: Math.random() * 6.28 }));
-  const bolts = p.bolts ? Array.from({ length: 4 }, () => ({ x: 0.15 + Math.random() * 0.7, y: 0.08 + Math.random() * 0.35, seed: Math.random() })) : [];
+
+  const rays = (t: number) => {
+    const im = ctx.createImageData(w, h), cx = w / 2, cy = h * 0.42, reach = Math.hypot(w, h) * 0.55;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x - cx, dy = y - cy, turn = ((Math.atan2(dy, dx) / (Math.PI * 2) + t * 0.02) * p.rays % 1 + 1) % 1;
+      const light = 1.15 - Math.hypot(dx, dy) / reach - (turn < 0.5 ? 0 : 0.5);
+      if (light * 16 <= BAYER[(y % 4) * 4 + (x % 4)]) continue;
+      const i = (y * w + x) * 4;
+      im.data[i] = r * 0.55; im.data[i + 1] = g * 0.55; im.data[i + 2] = b * 0.55; im.data[i + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  };
 
   const frame = (ms: number) => {
     if (!cv.isConnected) return;
@@ -39,50 +47,22 @@ function run(cv: HTMLCanvasElement): void {
     if (ms - drawn < 1000 / STAGE_FPS - 2) { requestAnimationFrame(frame); return; }
     drawn = ms;
     const t = ms / 1000;
-    if (cv.clientWidth !== w || cv.clientHeight !== h) {
-      w = cv.clientWidth; h = cv.clientHeight;
-      cv.width = Math.round(w * STAGE_DPR); cv.height = Math.round(h * STAGE_DPR);
-    }
-    ctx.setTransform(STAGE_DPR, 0, 0, STAGE_DPR, 0, 0);
+    w = Math.ceil(cv.clientWidth / STAGE_DOT); h = Math.ceil(cv.clientHeight / STAGE_DOT);
+    if (!w || !h) { requestAnimationFrame(frame); return; }
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     ctx.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h * 0.42, fy = h * 0.88;
-    // 빛줄기: 천천히 돎
-    if (p.rays) {
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.08);
-      const len = Math.max(w, h);
-      for (let i = 0; i < p.rays; i++) {
-        ctx.rotate((Math.PI * 2) / p.rays);
-        const g = ctx.createLinearGradient(0, 0, 0, -len);
-        g.addColorStop(0, rgba(p.glow, 0.3)); g.addColorStop(1, rgba(p.glow, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-len * 0.07, -len); ctx.lineTo(len * 0.07, -len); ctx.fill();
-      }
-      ctx.restore();
-    }
-    // 뒤 빛
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.6);
-    halo.addColorStop(0, rgba(p.glow, 0.35)); halo.addColorStop(1, rgba(p.glow, 0));
-    ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
-    // 발밑 무대와 고리
-    const st = ctx.createRadialGradient(cx, fy, 4, cx, fy, w * 0.45);
-    st.addColorStop(0, rgba(p.glow, 0.85)); st.addColorStop(0.35, rgba(p.glow, 0.35)); st.addColorStop(1, rgba(p.glow, 0));
-    ctx.fillStyle = st; ctx.beginPath(); ctx.ellipse(cx, fy, w * 0.45, h * 0.06, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rgba(p.glow, 0.7 + 0.2 * Math.sin(t * 2)); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(cx, fy, w * 0.3, h * 0.035, 0, 0, Math.PI * 2); ctx.stroke();
-    // 불꽃 입자: 위로 떠오르며 깜빡
+    if (big && p.rays) rays(t);
     for (const e of embers) {
-      const y = ((e.y - t * e.v) % 1 + 1) % 1, x = e.x * w + Math.sin(t + e.ph) * 6, a = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + e.ph));
-      ctx.fillStyle = rgba(p.glow, a * 0.25); ctx.beginPath(); ctx.arc(x, y * h, e.r * 3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = rgba(p.glow, a); ctx.beginPath(); ctx.arc(x, y * h, e.r, 0, Math.PI * 2); ctx.fill();
+      const y = ((e.y - t * e.v) % 1 + 1) % 1, x = e.x * w + Math.sin(t + e.ph) * 3;
+      ctx.fillStyle = Math.sin(t * 3 + e.ph) > 0.3 ? lit : p.glow;
+      ctx.fillRect(Math.round(x), Math.round(y * h), e.s, e.s);
     }
-    // 번개: 잠깐씩 번쩍
-    for (const b of bolts) {
-      if (Math.sin(t * 1.7 + b.seed * 20) < 0.85) continue;
-      ctx.strokeStyle = 'rgba(255,245,200,.9)'; ctx.lineWidth = 2;
-      let x = b.x * w, y = b.y * h;
-      ctx.beginPath(); ctx.moveTo(x, y);
-      for (let k = 0; k < 4; k++) { x += Math.sin(b.seed * 50 + k * 7) * 14; y += 16; ctx.lineTo(x, y); }
-      ctx.stroke();
+    for (const k of bolts) { // 번개: 잠깐씩 번쩍
+      if (Math.sin(t * 1.7 + k.seed * 20) < 0.85) continue;
+      ctx.fillStyle = lit;
+      let x = Math.round(k.x * w);
+      const y = Math.round(k.y * h);
+      for (let j = 0; j < 32; j++) { x += Math.sin(k.seed * 50 + (j >> 3) * 7) > 0 ? 1 : -1; ctx.fillRect(x, y + j, 2, 1); }
     }
     if (!still) requestAnimationFrame(frame);
   };
